@@ -52,7 +52,10 @@
     { k: ['d'], mod: alt, cmd: 'focus-url' },
     { k: ['k', 'e'], mod: ctrl, cmd: 'focus-search' },
     // --- Buscar en la página ---
-    { k: ['f'], mod: ctrl, cmd: 'find', reservado: true },
+    // Sin reservar, como en Chrome: Google Docs, Sheets, Notion o VS Code web
+    // abren su propio buscador (Docs pinta el texto en un canvas y el de Naviris
+    // solo encontraba el título). Si la página no lo usa, abre el de Naviris.
+    { k: ['f'], mod: ctrl, cmd: 'find' },
     { k: ['F3'], mod: sola, cmd: 'find-next', reservado: true },
     { k: ['F3'], mod: mayus, cmd: 'find-prev', reservado: true },
     { k: ['g'], mod: ctrl, cmd: 'find-next' },

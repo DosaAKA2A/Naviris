@@ -1,4 +1,18 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, shell, nativeTheme, session, net, clipboard, safeStorage, dialog, components, protocol, Menu, screen, webContents, webFrameMain } = require('electron');
+
+/* Segundo plano para las pruebas (2026-12-05, Dosa: «estoy haciendo otras
+   cosas y me interrumpes»). Con NAVIRIS_SEGUNDO_PLANO=1 (lo pone
+   test/e2e/naviris.js) ninguna ventana sale en pantalla ni quita el foco: se
+   «muestran» sin activarse, fuera de la pantalla y sin botón en la barra de
+   tareas. Siguen pintando y corriendo como visibles, que es lo que las pruebas
+   necesitan; una ventana oculta de verdad frena sus temporizadores. */
+if (process.env.NAVIRIS_SEGUNDO_PLANO === '1') {
+  const P = BrowserWindow.prototype;
+  const muestra = P.showInactive;
+  P.show = function () { this.setSkipTaskbar(true); this.setPosition(-30000, -30000); muestra.call(this); };
+  P.showInactive = P.show;
+  for (const m of ['focus', 'maximize', 'moveTop', 'restore', 'flashFrame']) P[m] = function () {};
+}
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -2025,12 +2039,23 @@ function menuContextual(contents, host = contents.hostWebContents, ventanita = n
    web, las teclas van al webview y el listener del renderer no las ve nunca (de
    ahí el "F5 funciona a veces sí y a veces no"). Aquí se cortan las RESERVADAS
    antes de que lleguen a la página y se reenvían a la interfaz; las demás las
-   ve primero la web y, si no las usa, el webview se las pasa a la interfaz
+   ve primero la web y, si no las usa, webview-preload se las pasa a la interfaz
    (ver src/atajos.js). Con los atajos desactivados solo quedan F11 y F12. */
+const VISOR_PDF = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/';
+function esVisorPdf(contents) {
+  try { return contents.mainFrame.framesInSubtree.some((f) => String(f.url || '').startsWith(VISOR_PDF)); } catch { return false; }
+}
 function atajosDeWebview(contents) {
   contents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
-    const cmd = atajos.comandoDe(input, { soloReservados: true, activos: settings.atajos !== false });
+    let cmd = atajos.comandoDe(input, { soloReservados: true, activos: settings.atajos !== false });
+    // En un PDF el teclado lo tiene el visor de Chromium (otro marco, sin el
+    // preload que pasa los atajos a la interfaz) y no tiene buscador propio:
+    // ahí Ctrl+F y Ctrl+G siguen siendo de Naviris antes que de la página.
+    if (!cmd) {
+      const c = atajos.comandoDe(input, { activos: settings.atajos !== false });
+      if (c && c.startsWith('find') && esVisorPdf(contents)) cmd = c;
+    }
     if (!cmd) return;
     event.preventDefault();
     contents.hostWebContents?.send('ui:shortcut', cmd);

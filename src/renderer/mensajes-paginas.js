@@ -82,6 +82,15 @@ async function onWebviewMessage(wv, e) {
   if (e.channel === 'naviris-seleccion') { seleccionEnPagina(wv, e.args && e.args[0]); return; }
   // Algo copiado desde un campo de contraseña de la página: el Portapapeles no lo apunta
   if (e.channel === 'naviris-copia-sensible') { if (typeof data === 'string') marcaSensible(data); return; }
+  // Un atajo que la página vio y no usó (ver webview-preload): los reservados ya los cortó main.
+  if (e.channel === 'naviris-tecla') {
+    const i = e.args && e.args[0];
+    if (!i || settings.atajos === false || window.naviAtajos.comandoDe(i, { soloReservados: true })) return;
+    const cmd = window.naviAtajos.comandoDe(i);
+    if (!cmd || (cmd.startsWith('addon-') && !atajosAddon.has(cmd.slice(6)))) return;
+    ejecutaAtajo(cmd);
+    return;
+  }
   // Botones 4/5 del ratón pulsados DENTRO de la página
   if (e.channel === 'naviris-mouse-nav') {
     if (settings.mouseNav === false) return;   // el interruptor vale también con el ratón sobre la web

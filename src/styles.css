@@ -720,7 +720,7 @@ body.sacando-pestana { cursor: copy; }
    (#url-vista); al hacer clic aparece la dirección entera ya seleccionada.
    El foco no anima colores: la hoja de debajo (::before) y el anillo (::after)
    solo cambian de opacidad, 120 y 160 ms. */
-#urlbox { flex: 1; position: relative; isolation: isolate; display: flex; align-items: center; gap: 9px; height: 34px; margin: 0 8px; padding: 0 12px; border-radius: 10px; background: var(--campo); cursor: text; transition: background-color 120ms ease; }
+#urlbox { flex: 1; position: relative; isolation: isolate; z-index: 550; /* sus sugerencias pasan por encima de la página de inicio y los paneles */ display: flex; align-items: center; gap: 9px; height: 34px; margin: 0 8px; padding: 0 12px; border-radius: 10px; background: var(--campo); cursor: text; transition: background-color 120ms ease; }
 #urlbox::before, #urlbox::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; }
 #urlbox::before { z-index: -1; background: var(--hoja); transition: opacity 120ms ease; }
 #urlbox::after { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text) 30%, transparent); transition: opacity 160ms ease; }

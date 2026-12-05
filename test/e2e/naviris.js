@@ -62,7 +62,7 @@ async function conecta(urlWs) {
 // `extra`: más argumentos de línea de comandos (un enlace o un archivo que abrir al arrancar).
 async function arranca(extra = []) {
   const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'naviris-e2e-'));
-  const proc = spawn(require('electron'), ['.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, ...extra], { cwd: RAIZ, stdio: 'ignore' });
+  const proc = spawn(require('electron'), ['.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, ...extra], { cwd: RAIZ, stdio: 'ignore', env: { ...process.env, NAVIRIS_SEGUNDO_PLANO: process.env.NAVIRIS_E2E_VISIBLE === '1' ? '' : '1' } });
   const t = await hasta(async () => (await lista()).find((x) => x.type === 'page' && /index\.html/.test(x.url)), 40000);
   const ui = await conecta(t.webSocketDebuggerUrl);
   await hasta(() => ui.evalua('typeof createTab === "function" && Array.isArray(tabs)'));

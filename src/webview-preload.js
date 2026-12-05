@@ -1204,6 +1204,24 @@ window.addEventListener('mouseup', function (e) {
 }, true);
 window.addEventListener('auxclick', function (e) { if (e.button === 3 || e.button === 4) e.preventDefault(); }, true);
 
+// --- Atajos que la página no usa (2026-12-05) ---
+// Los atajos sin reservar (src/atajos.js) los ve primero la web: Google Docs
+// abre su buscador con Ctrl+F, Slack el suyo con Ctrl+K. Se suponía que si la
+// web no los usaba el webview los pasaba a la interfaz, pero medido con teclado
+// real no llegaba ninguno: con el foco en la página Ctrl+F, Ctrl+K o Ctrl+G no
+// hacían nada. Aquí se mira, cuando la página ya ha tenido su turno, si alguien
+// llamó a preventDefault; si no, la tecla va a la interfaz, que decide si es
+// un atajo suyo.
+if (window === window.top) {
+  window.addEventListener('keydown', function (e) {
+    if (!e.isTrusted || !(e.ctrlKey || e.altKey || /^F\d+$/.test(e.key))) return;
+    setTimeout(function () {
+      if (e.defaultPrevented) return;
+      try { ipcRenderer.sendToHost('naviris-tecla', { key: e.key, control: e.ctrlKey, shift: e.shiftKey, alt: e.altKey }); } catch (err) { /* nada */ }
+    }, 0);
+  }, true);
+}
+
 // --- Texto seleccionado, para la burbuja «Traducir» de la interfaz ---
 // Solo en el marco principal (en un iframe las coordenadas no serían las de la
 // pestaña) y nunca dentro de campos de texto: ahí se escribe, no se lee. Al

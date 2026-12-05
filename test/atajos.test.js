@@ -67,7 +67,7 @@ test('con el foco en la web, main solo corta los reservados', () => {
   assert.equal(r(ctrl('n')), 'new-window');
   assert.equal(r(t('F5')), 'reload');
   // La web los ve primero: Ctrl+K en Docs/Slack, Ctrl+S en un editor, Ctrl+G ir a línea…
-  for (const i of [ctrl('k'), ctrl('e'), ctrl('s'), ctrl('g'), ctrl('u'), ctrl('p'), ctrl('PageDown'), ctrl('PageDown', { shift: true })]) {
+  for (const i of [ctrl('f'), ctrl('k'), ctrl('e'), ctrl('s'), ctrl('g'), ctrl('u'), ctrl('p'), ctrl('PageDown'), ctrl('PageDown', { shift: true })]) {
     assert.equal(r(i), null, i.key);
   }
   // …pero si no los usa, el webview los reenvía y el renderer sí los atiende.
