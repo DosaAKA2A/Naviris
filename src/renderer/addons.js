@@ -121,6 +121,10 @@ const naviris = {
   // solo activeWebview esas pestañas no se tocaban hasta ponerlas en primer plano.
   allWebviews: () => tabs.filter((t) => t.kind === 'web' && !t.asleep && t.webview).map((t) => t.webview),
   savePng: (dataUrl, name) => window.navirisApp.savePng(dataUrl, name),
+  // Minireproductor de un webview, mirando en todos sus marcos (el video puede
+  // estar en un iframe). que: 'alternar' | 'activo' | 'devolver' | 'volumen'
+  // (sin valor lo lee; con 0-100 lo pone). Desde la 3.0.2.
+  pip: (wv, que, valor) => pipDe(wv, que, valor),
   // onUnload: se invoca al retirar la herramienta (desinstalar o actualizar en
   // caliente) para que el addon suelte sus listeners. Sin esto, actualizar dejaba
   // vivos los listeners de la instancia vieja colgando de cada <webview> y acababa

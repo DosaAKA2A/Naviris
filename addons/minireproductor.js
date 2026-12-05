@@ -6,7 +6,10 @@
    sidebar abre un panel con el deslizador (manda sobre el mismo video,
    aunque cambies de pestaña) y el botón de devolverlo a la página.
    El segundo argumento de executeJavaScript es el gesto de usuario: sin él
-   Chromium rechaza la llamada con NotAllowedError. */
+   Chromium rechaza la llamada con NotAllowedError.
+   Desde Naviris 3.0.2 se usa naviris.pip, que busca el video también en los
+   iframes (JKAnime y muchas webs de series lo tienen en uno). En versiones
+   anteriores sigue el camino de siempre, solo con el documento de arriba. */
 (function () {
   const ID = 'minireproductor';
   const REALCE = 'var(--realce, var(--accent))'; // realce del tema: el botón encendido va al tono de la interfaz
@@ -43,15 +46,23 @@
     if (fuera) { document.removeEventListener('mousedown', fuera, true); fuera = null; }
   }
 
+  const nuevo = () => typeof naviris.pip === 'function';
+
+  // Con naviris.pip, las mismas respuestas que el código de abajo: 'ok', 'salido', 'sin-video', 'error:…'
+  const alterna = (wv) => nuevo() ? naviris.pip(wv, 'alternar') : wv.executeJavaScript(PIP_JS, true);
+  const devuelve = (wv) => nuevo() ? naviris.pip(wv, 'devolver') : wv.executeJavaScript('document.exitPictureInPicture()', true);
+  const sigueFlotando = async (wv) => nuevo() ? !!(await naviris.pip(wv, 'activo')) : !!(await wv.executeJavaScript('!!document.pictureInPictureElement'));
+
   async function volumenActual() {
     try {
-      const v = await wvPip.executeJavaScript('document.pictureInPictureElement ? Math.round(document.pictureInPictureElement.volume * 100) : null');
+      const v = nuevo() ? await naviris.pip(wvPip, 'volumen') : await wvPip.executeJavaScript('document.pictureInPictureElement ? Math.round(document.pictureInPictureElement.volume * 100) : null');
       return typeof v === 'number' ? v : null;
     } catch { return null; }
   }
 
   function ponVolumen(pct) {
     // muted a la par: bajar a 0 silencia de verdad y subir lo recupera
+    if (nuevo()) { naviris.pip(wvPip, 'volumen', pct).catch(() => {}); return; }
     try { wvPip.executeJavaScript(`(() => { const v = document.pictureInPictureElement; if (v) { v.volume = ${pct} / 100; v.muted = ${pct} === 0; } })()`); } catch { /* la pestaña pudo cerrarse */ }
   }
 
@@ -78,7 +89,7 @@
     const pct = panel.querySelector('#mrp-pct');
     slider.addEventListener('input', () => { pct.textContent = slider.value + '%'; ponVolumen(Number(slider.value)); });
     panel.querySelector('#mrp-back').addEventListener('click', async () => {
-      try { await wvPip.executeJavaScript('document.exitPictureInPicture()', true); } catch { /* nada */ }
+      try { await devuelve(wvPip); } catch { /* nada */ }
       cerrarPanel(); wvPip = null; pinta(btn, false);
       naviris.toast('Video devuelto a la página');
     });
@@ -106,7 +117,7 @@
       const wv = naviris.activeWebview();
       if (!wv) { naviris.toast('Abre primero una página con video'); return; }
       try {
-        const r = await wv.executeJavaScript(PIP_JS, true);
+        const r = await alterna(wv);
         if (r === 'sin-video') naviris.toast('No hay ningún video en esta página');
         else if (String(r).startsWith('error:')) naviris.toast('Esta página no deja usar el minireproductor');
         else if (r === 'ok') { wvPip = wv; pinta(btn, true); abrirPanel(btn); }
@@ -124,7 +135,7 @@
     if (!btn) { clearInterval(timer); cerrarPanel(); return; }
     if (!wvPip) return; // apagado: nada que comprobar, no se molesta a la página
     let sigue = false;
-    try { sigue = !!(await wvPip.executeJavaScript('!!document.pictureInPictureElement')); } catch { /* pestaña cerrada */ }
+    try { sigue = await sigueFlotando(wvPip); } catch { /* pestaña cerrada */ }
     if (!sigue) { wvPip = null; cerrarPanel(); pinta(btn, false); }
   }, 4000);
 })();

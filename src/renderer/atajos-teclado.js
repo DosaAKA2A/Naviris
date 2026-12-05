@@ -51,30 +51,22 @@ window.addEventListener('keydown', (e) => {
 });
 /* Minireproductor (picture-in-picture). Coge el vídeo que se ve más grande y lo
    saca a la ventanita del sistema, que queda por encima de cualquier otra app;
-   volver a pulsarlo lo devuelve. El segundo argumento de executeJavaScript es
-   el gesto de usuario: sin él Chromium rechaza la llamada.
+   volver a pulsarlo lo devuelve. Lo hace el proceso principal porque el video
+   puede estar en un iframe de otro dominio (JKAnime y muchas webs de series):
+   desde aquí solo se llegaba al documento de arriba (ver src/minireproductor.js).
    Funciona en cualquier web con un <video>, incluidas Netflix o Disney+, salvo
    que la propia web lo desactive con disablePictureInPicture.
    El botón visible vive en el addon "Minireproductor" del catálogo (2.7.3-dev.16);
    en el core quedan la fontanería, el atajo Alt+P y el menú contextual del video. */
-const PIP_JS = `(() => {
-  const v = Array.from(document.querySelectorAll('video'))
-    .filter((x) => x.readyState !== 0 && !x.disablePictureInPicture)
-    .sort((a, b) => {
-      const ra = a.getClientRects()[0] || { width: 0, height: 0 };
-      const rb = b.getClientRects()[0] || { width: 0, height: 0 };
-      return (rb.width * rb.height) - (ra.width * ra.height);
-    })[0];
-  if (document.pictureInPictureElement) { document.exitPictureInPicture(); return 'salido'; }
-  if (!v) return 'sin-video';
-  return v.requestPictureInPicture().then(() => 'ok').catch((e) => 'error:' + e.message);
-})()`;
+function pipDe(wv, que, valor) {
+  return window.navirisApp.pip(wv.getWebContentsId(), que, valor);
+}
 async function miniReproductor() {
   const tab = activeTab();
   const wv = tab && tab.kind === 'web' && !tab.asleep ? tab.webview : null;
   if (!wv) { toast('Abre primero una página con video'); return; }
   try {
-    const r = await wv.executeJavaScript(PIP_JS, true);
+    const r = await pipDe(wv, 'alternar');
     if (r === 'sin-video') toast('No hay ningún video en esta página');
     else if (String(r).startsWith('error:')) toast('Esta página no deja usar el minireproductor');
     else if (r === 'ok') toast('Video en el minireproductor');

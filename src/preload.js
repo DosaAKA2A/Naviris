@@ -157,6 +157,7 @@ contextBridge.exposeInMainWorld('navirisApp', {
   lensImagen: (datos) => ipcRenderer.invoke('lens:imagen', datos),
   sysStats: () => ipcRenderer.invoke('sys:stats'),
   tendenciasMundiales: () => ipcRenderer.invoke('tendencias:mundiales'),
+  pip: (wcId, que, valor) => ipcRenderer.invoke('pip:accion', wcId, que, valor),
   perfTabs: (lista) => ipcRenderer.invoke('perf:tabs', lista),
   // Centro de rendimiento (Ajustes): en vivo, foto de la memoria, equipo y arranque,
   // y el servidor local de las páginas de prueba (true lo enciende, false lo apaga).

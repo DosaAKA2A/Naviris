@@ -17,6 +17,7 @@ const atajos = require('./atajos');             // tabla única de atajos (tambi
 const { crearFreno } = require('./freno-recargas');
 const { aplicacionPara } = require('./externos');
 const abrirDesdeFuera = require('./abrir-desde-fuera'); // enlaces y archivos que llegan de Windows (se prueba en test/)
+const miniRep = require('./minireproductor'); // el video flotante, buscado en todos los marcos (se prueba en test/)
 const protocolo = require('./protocolo'); // la interfaz por naviris://app (se prueba en test/)
 const migraOrigen = require('./migra-origen'); // lo que la interfaz guardaba en file://
 const credenciales = require('./credenciales'); // a qué páginas se ofrece cada contraseña (se prueba en test/)
@@ -2900,6 +2901,14 @@ ipcMain.handle('lens:imagen', soloUI(async (_e, { src, pagina } = {}) => {
 // Memoria de un proceso en KB: la PRIVADA, la que enseña el administrador de
 // tareas (NAV-VIVO-08, ver centro-rendimiento.js).
 const memKb = centroRend.memoriaKb;
+/* Minireproductor de una pestaña (Alt+P, «Ver en miniatura» y el addon): el
+   video puede estar en un iframe, como en JKAnime, y eso solo se alcanza desde
+   aquí (ver minireproductor.js). Solo webviews de la propia interfaz. */
+ipcMain.handle('pip:accion', soloUI(async (e, id, que, valor) => {
+  const wc = webContents.fromId(Number(id));
+  if (!wc || wc.isDestroyed() || wc.getType() !== 'webview' || wc.hostWebContents?.id !== e.sender.id) return que === 'alternar' ? 'sin-video' : null;
+  return miniRep.accion(wc, String(que), valor);
+}));
 // Métricas para el widget Monitor: memoria del sistema + CPU/RAM de Naviris
 // (app.getAppMetrics agrega todos los procesos del navegador).
 /* Tendencias mundiales del widget de X: solo el HTML de trends24.in, que la

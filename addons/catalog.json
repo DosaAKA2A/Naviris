@@ -3,12 +3,12 @@
     {
       "id": "minireproductor",
       "name": "Minireproductor",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "kind": "tool",
       "icon": "pip",
-      "description": "Saca el video de la pestaña activa a una ventanita flotante que queda por encima de cualquier aplicación, para seguir viendo mientras haces otra cosa. Con el video flotando, el botón del sidebar abre un panel con deslizador de volumen que manda sobre la ventanita aunque cambies de pestaña, y el botón de devolver el video a la página. Elige solo el video que se ve más grande y funciona en cualquier sitio con video, incluidas Netflix y Disney+, salvo que la propia página lo bloquee. También responde al atajo Alt+P y a la opción del menú del video. Requiere Naviris 2.5 o superior.",
+      "description": "Saca el video de la pestaña activa a una ventanita flotante que queda por encima de cualquier aplicación, para seguir viendo mientras haces otra cosa. Con el video flotando, el botón del sidebar abre un panel con deslizador de volumen que manda sobre la ventanita aunque cambies de pestaña, y el botón de devolver el video a la página. Elige solo el video que se ve más grande y funciona en cualquier sitio con video, incluidas Netflix y Disney+, salvo que la propia página lo bloquee. Desde Naviris 3.0.2 también encuentra el video cuando la página lo tiene dentro de otro reproductor incrustado, como en JKAnime. También responde al atajo Alt+P y a la opción del menú del video. Requiere Naviris 2.5 o superior.",
       "entry": "https://naviris.site/addons/minireproductor.js",
-      "sha256": "7f6e667abdba4f34550931cbee72c9c638fc7d2b6474c4f3e985da4b6512eb0d"
+      "sha256": "ec69a879f73221d84cfba6008edf42d05b82f288e218c14f587cfc220f10c066"
     },
     {
       "id": "sound-booster",
