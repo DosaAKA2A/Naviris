@@ -118,6 +118,7 @@
       if (!wv) { naviris.toast('Abre primero una página con video'); return; }
       try {
         const r = await alterna(wv);
+        // 'armado' y 'desarmado' (3.0.2) los avisa la propia Naviris
         if (r === 'sin-video') naviris.toast('No hay ningún video en esta página');
         else if (String(r).startsWith('error:')) naviris.toast('Esta página no deja usar el minireproductor');
         else if (r === 'ok') { wvPip = wv; pinta(btn, true); abrirPanel(btn); }

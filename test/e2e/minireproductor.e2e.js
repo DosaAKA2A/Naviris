@@ -2,11 +2,16 @@
 // (jkanime.net/jkplayer/…): antes salía «No hay ningún video en esta página».
 // La página de arriba va por 127.0.0.1 y el reproductor por localhost, que son
 // sitios distintos: el iframe corre en otro proceso, como en la web real.
+// También los casos de «cualquier video»: uno sin cargar hasta darle a play
+// (Dailymotion, archive.org) y uno que la web prohíbe sacar
+// (disablePictureInPicture), los dos dentro del iframe.
 // NAVIRIS_E2E_PUERTO=9441 node --test test/e2e/minireproductor.e2e.js
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
 const { arranca, hasta, espera } = require('./naviris');
 
 // Un video de verdad sin archivos: el lienzo pintado como flujo.
@@ -20,13 +25,28 @@ const REPRODUCTOR = `<!doctype html><meta charset="utf-8"><style>body{margin:0;b
 </script>`;
 const arriba = (puerto) => `<!doctype html><meta charset="utf-8"><title>Capítulo</title>
 <h1>Capítulo 1</h1><iframe id="rep" src="http://localhost:${puerto}/rep" width="660" height="380" allow="autoplay; fullscreen; picture-in-picture"></iframe>`;
+// Sin cargar (preload="none") y con la miniatura prohibida por la web.
+const SIN_CARGAR = `<!doctype html><meta charset="utf-8"><style>body{margin:0}</style>
+<video id="v" width="640" height="360" preload="none" muted disablepictureinpicture src="/clip.webm"></video>`;
+// El <video> existe pero la web aún no le puso fuente: la pone su propio play
+// (Dailymotion, archive.org). Aquí ese «play» llega solo a los 3 s.
+const SIN_FUENTE = `<!doctype html><meta charset="utf-8"><style>body{margin:0}</style><video id="v" width="640" height="360" muted></video>
+<script>setTimeout(() => { const v = document.getElementById('v'); v.src = '/clip.webm'; v.loop = true; v.play(); }, 3000);</script>`;
+const conIframe = (puerto, ruta) => `<!doctype html><meta charset="utf-8"><title>Otro</title>
+<iframe src="http://localhost:${puerto}${ruta}" width="660" height="380"></iframe>`;
+const CLIP = fs.readFileSync(path.join(__dirname, 'paginas', 'clip.webm'));
 const SIN_VIDEO = '<!doctype html><meta charset="utf-8"><title>Nada</title><p>Sin video</p>';
 
 let app, puerto;
 const servidores = [];
 const responde = (req, res) => {
+  const u = req.url;
+  if (u.startsWith('/clip.webm')) { res.setHeader('Content-Type', 'video/webm'); res.end(CLIP); return; }
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.end(req.url.startsWith('/rep') ? REPRODUCTOR : req.url.startsWith('/nada') ? SIN_VIDEO : arriba(puerto));
+  res.end(u.startsWith('/rep') ? REPRODUCTOR : u.startsWith('/nada') ? SIN_VIDEO
+    : u.startsWith('/frio-dentro') ? SIN_CARGAR : u.startsWith('/frio') ? conIframe(puerto, '/frio-dentro')
+    : u.startsWith('/vacio-dentro') ? SIN_FUENTE : u.startsWith('/vacio') ? conIframe(puerto, '/vacio-dentro')
+    : arriba(puerto));
 };
 test.before(async () => {
   // Mismo puerto en 127.0.0.1 y en ::1, para que «localhost» conteste sea cual sea la que elija.
@@ -45,7 +65,7 @@ const pip = (que, valor) => ui().evalua(`pipDe(activeWv(), ${JSON.stringify(que)
 
 async function abre(url) {
   await ui().evalua(`void createTab(${JSON.stringify(url)})`);
-  await hasta(() => ui().evalua(`activeWv() && activeWv().getURL() === ${JSON.stringify(url)} && !activeWv().isLoading()`), 20000);
+  await hasta(() => ui().evalua(`activeWv() && activeWv().getURL() === ${JSON.stringify(url)} && !activeWv().isLoading()`), 40000);
 }
 
 test('saca a la ventanita el video que vive en un iframe de otro sitio y lo devuelve', async () => {
@@ -72,7 +92,25 @@ test('Alt+P desde la interfaz usa el mismo camino y avisa', async () => {
   await pip('devolver');
 });
 
-test('una página sin videos sigue diciendo que no hay ninguno', async () => {
+test('una página sin videos se queda esperando y otra pulsación lo cancela', async () => {
   await abre(`http://127.0.0.1:${puerto}/nada`);
-  assert.equal(await pip('alternar'), 'sin-video');
+  assert.equal(await pip('alternar'), 'armado');
+  assert.equal(await pip('alternar'), 'desarmado');
+});
+
+test('un video sin cargar y con la miniatura prohibida por la web también sale', async () => {
+  await abre(`http://127.0.0.1:${puerto}/frio`);
+  await espera(500);
+  assert.equal(await pip('alternar'), 'ok');
+  assert.equal(await pip('activo'), true);
+  assert.equal(await pip('devolver'), 'salido');
+});
+
+test('un video que la web arranca después sale solo al empezar a sonar', async () => {
+  await abre(`http://127.0.0.1:${puerto}/vacio`);
+  await ui().evalua('void miniReproductor()');
+  await hasta(() => ui().evalua('/Dale a reproducir/.test(els.toast.textContent)'), 6000);
+  assert.equal(await pip('activo'), false);
+  await hasta(() => pip('activo'), 10000, 300);
+  assert.equal(await pip('devolver'), 'salido');
 });

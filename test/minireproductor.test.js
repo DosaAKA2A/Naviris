@@ -4,7 +4,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { accion, MIDE, SACA } = require('../src/minireproductor');
+const { accion, MIDE, SACA, armados } = require('../src/minireproductor');
 
 function marco(nombre, medida, { cuelga = false } = {}) {
   const f = {
@@ -22,7 +22,8 @@ function marco(nombre, medida, { cuelga = false } = {}) {
   };
   return f;
 }
-const pestana = (...marcos) => ({ isDestroyed: () => false, mainFrame: { framesInSubtree: marcos } });
+let ids = 0;
+const pestana = (...marcos) => ({ id: ++ids, isDestroyed: () => false, mainFrame: { framesInSubtree: marcos } });
 
 test('el video del iframe gana aunque arriba no haya ninguno (JKAnime)', async () => {
   const arriba = marco('arriba', { hay: false, area: 0 });
@@ -42,8 +43,37 @@ test('gana el video que más se ve; un iframe oculto (área 0) pierde', async ()
   assert.ok(grande.flotando && !chico.flotando && !oculto.flotando);
 });
 
-test('sin videos en ningún marco: sin-video', async () => {
-  assert.equal(await accion(pestana(marco('a', { hay: false, area: 0 }), marco('b', null)), 'alternar'), 'sin-video');
+test('sin video listo se queda armado; otra pulsación lo cancela', async () => {
+  const p = pestana(marco('a', { hay: false, area: 0 }), marco('b', null));
+  assert.equal(await accion(p, 'alternar'), 'armado');
+  assert.equal(await accion(p, 'alternar'), 'desarmado');
+  assert.equal(armados.size, 0);
+});
+
+test('armado: en cuanto suena un video (aunque su marco aparezca después) lo saca', async () => {
+  const arriba = marco('arriba', { hay: false, area: 0 });
+  const p = pestana(arriba);
+  assert.equal(await accion(p, 'alternar'), 'armado');
+  await new Promise((r) => setTimeout(r, 900));
+  // La persona le da al play: aparece el iframe del reproductor con el video sonando.
+  const rep = marco('rep', { hay: true, listo: true, suena: true, area: 640 * 360 });
+  p.mainFrame.framesInSubtree.push(rep);
+  await new Promise((r) => setTimeout(r, 1600));
+  assert.ok(rep.flotando, 'salió solo');
+  assert.equal(rep.llamadas.find((l) => l.codigo === SACA).gesto, true);
+  assert.equal(armados.size, 0, 'se soltó al conseguirlo');
+});
+
+test('armado: un video pausado o que no se ve no cuenta', async () => {
+  const q = pestana(marco('a', { hay: false, area: 0 }));
+  assert.equal(await accion(q, 'alternar'), 'armado');
+  // listo: false para que la pulsación no lo hubiera sacado; aquí solo cuenta «suena»
+  q.mainFrame.framesInSubtree.push(marco('callado', { hay: true, listo: false, suena: false, area: 1000 }));
+  q.mainFrame.framesInSubtree.push(marco('oculto', { hay: true, listo: true, suena: true, area: 0 }));
+  await new Promise((r) => setTimeout(r, 1600));
+  assert.ok(!q.mainFrame.framesInSubtree.some((f) => f.flotando));
+  assert.equal(armados.size, 1, 'sigue esperando');
+  assert.equal(await accion(q, 'alternar'), 'desarmado');
 });
 
 test('si uno ya flota, alternar lo devuelve; activo, volumen y devolver hablan con ESE marco', async () => {
@@ -77,4 +107,11 @@ test('los marcos que se están yendo no se tocan', async () => {
   await accion(pestana(ido, rep), 'alternar');
   assert.equal(ido.llamadas.length, 0);
   assert.ok(rep.flotando);
+});
+
+test('uno ya cargado gana a uno más grande sin cargar', async () => {
+  const frio = marco('frio', { hay: true, listo: false, area: 1280 * 720 });
+  const suena = marco('suena', { hay: true, listo: true, area: 400 * 225 });
+  await accion(pestana(frio, suena), 'alternar');
+  assert.ok(suena.flotando && !frio.flotando);
 });

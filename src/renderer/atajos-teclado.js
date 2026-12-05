@@ -67,7 +67,9 @@ async function miniReproductor() {
   if (!wv) { toast('Abre primero una página con video'); return; }
   try {
     const r = await pipDe(wv, 'alternar');
-    if (r === 'sin-video') toast('No hay ningún video en esta página');
+    if (r === 'armado') toast('Dale a reproducir al video y saldrá solo en el minireproductor');
+    else if (r === 'desarmado') toast('Minireproductor cancelado');
+    else if (r === 'sin-video') toast('No hay ningún video en esta página');
     else if (String(r).startsWith('error:')) toast('Esta página no deja usar el minireproductor');
     else if (r === 'ok') toast('Video en el minireproductor');
   } catch { toast('No se pudo abrir el minireproductor'); }
