@@ -228,12 +228,13 @@ window.navirisApp.onContextAction(({ tipo, datos }) => {
     els.dialName.focus(); els.dialName.select();
     return;
   }
+  // Una foto bajada con Rat Tool desde el menú: va directa a Descargas.
+  if (tipo === 'rat-imagen') { toggleDownloads(true); toast('Descargando la imagen…'); return; }
   if (tipo === 'rat') {
     // El Rat Tool prefiere la URL de la página (así reconoce YouTube, TikTok…);
     // la del propio <video> solo sirve de repuesto para archivos sueltos.
     const url = /^https?:/.test(datos.pagina || '') ? datos.pagina : (datos.src || '');
     if (!url) { toast('No se pudo identificar ese video'); return; }
-    if (els.ratPop.classList.contains('hidden')) els.sbRat.click();
-    setTimeout(() => { els.ratUrl.value = url; updateRatPlat(); els.ratQrow.classList.add('hidden'); loadRatQualities(); }, 60);
+    abreRatCon(url);
   }
 });

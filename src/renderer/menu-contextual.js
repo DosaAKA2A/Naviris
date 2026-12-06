@@ -44,7 +44,7 @@ function showCtxMenu(x, y, items, op = {}) {
     b.setAttribute('role', 'menuitem'); b.tabIndex = -1; b.disabled = !!it.disabled;
     if (it.label.length > 40) b.title = it.label;   // las muy largas se cortan con puntos suspensivos
     b.innerHTML = `<span class="ctx-ic">${it.icon ? window.icon(it.icon) : ''}</span><span class="ctx-tx">${escapeHtml(it.label)}</span>` + (it.kbd ? `<kbd>${escapeHtml(it.kbd)}</kbd>` : '');
-    b.addEventListener('click', (ev) => { ev.stopPropagation(); closeCtxMenu(); it.action(); });
+    b.addEventListener('click', (ev) => { ev.stopPropagation(); closeCtxMenu(!it.abrePanel); it.action(); });
     m.appendChild(b);
   }
   if (m.lastElementChild?.classList.contains('ctx-sep')) m.lastElementChild.remove();
@@ -94,7 +94,7 @@ window.navirisApp.onMenu((m) => {
     foco = pestanaDeWebContents(m.wc)?.webview;
     if (!foco) return;
   }
-  const items = m.items.map((it) => it.sep ? { sep: true } : { label: it.label, icon: it.icon, kbd: it.kbd, disabled: it.disabled, action: () => window.navirisApp.eligeMenu(m.id, it.n) });
+  const items = m.items.map((it) => it.sep ? { sep: true } : { label: it.label, icon: it.icon, kbd: it.kbd, disabled: it.disabled, abrePanel: !!it.abrePanel, action: () => window.navirisApp.eligeMenu(m.id, it.n) });
   showCtxMenu(x, y, items, { foco, teclado: !!m.teclado, titulo: m.wc != null ? 'Menú de la página' : 'Menú del campo' });
 });
 // Abre una URL en una pestaña de fondo, sin cambiar la pestaña actual

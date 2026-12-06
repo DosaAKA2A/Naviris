@@ -225,6 +225,16 @@ function resolveMediaUrl() {
 // ¿La pestaña activa es Twitch?
 function activeIsTwitch() { const t = activeTab(); return t?.kind === 'web' && /(^|\.)twitch\.tv$/.test(hostOf(t.url)); }
 
+// El enlace que trae el clic derecho («Descargar el video con Rat Tool»): manda
+// sobre lo que el panel detecta solo, que llega tarde (la página y el
+// portapapeles se leen con await) y antes lo pisaba.
+let ratPedida = null;
+function abreRatCon(url) {
+  ratPedida = url;
+  if (els.ratPop.classList.contains('hidden')) { els.sbRat.click(); return; }
+  ratPedida = null;
+  els.ratUrl.value = url; updateRatPlat(); els.ratQrow.classList.add('hidden'); loadRatQualities();
+}
 els.sbRat.addEventListener('click', async (e) => {
   e.stopPropagation();
   const open = els.ratPop.classList.contains('hidden'); els.ratPop.classList.toggle('hidden'); els.sbRat.classList.toggle('open', open);
@@ -232,12 +242,15 @@ els.sbRat.addEventListener('click', async (e) => {
   anclarPop(els.ratPop, els.sbRat);
   const tab = activeTab();
   els.ratHeadsub.textContent = 'Descargar video o audio';
-  let url = tab?.kind === 'web' ? tab.url : '';
-  // 1º: el vídeo de la PÁGINA ACTUAL (así, al pasar de TikTok a YouTube, detecta YouTube)
-  if (tab?.kind === 'web' && tab.webview) { try { const real = await tab.webview.executeJavaScript(`(${resolveMediaUrl.toString()})()`); if (real) url = real; } catch {} }
-  // 2º: solo si la página actual NO es un vídeo, usa el enlace copiado (útil en Instagram: copiar enlace → detectar)
-  if (!window.ratTool.esVideo(url)) {
-    try { const clip = (await window.navirisApp.readClipboard() || '').trim(); if (/^https?:\/\/\S+$/i.test(clip)) url = clip; } catch {}
+  const pedida = ratPedida; ratPedida = null;
+  let url = pedida || (tab?.kind === 'web' ? tab.url : '');
+  if (!pedida) {
+    // 1º: el vídeo de la PÁGINA ACTUAL (así, al pasar de TikTok a YouTube, detecta YouTube)
+    if (tab?.kind === 'web' && tab.webview) { try { const real = await tab.webview.executeJavaScript(`(${resolveMediaUrl.toString()})()`); if (real) url = real; } catch {} }
+    // 2º: solo si la página actual NO es un vídeo, usa el enlace copiado (útil en Instagram: copiar enlace → detectar)
+    if (!window.ratTool.esVideo(url)) {
+      try { const clip = (await window.navirisApp.readClipboard() || '').trim(); if (/^https?:\/\/\S+$/i.test(clip)) url = clip; } catch {}
+    }
   }
   els.ratUrl.value = url; updateRatPlat();
   els.ratXcheck.checked = !!settings.xRevealSensitive;

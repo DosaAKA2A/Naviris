@@ -31,6 +31,7 @@ const atajos = require('./atajos');             // tabla única de atajos (tambi
 const { crearFreno } = require('./freno-recargas');
 const { aplicacionPara } = require('./externos');
 const abrirDesdeFuera = require('./abrir-desde-fuera'); // enlaces y archivos que llegan de Windows (se prueba en test/)
+const medioBajoClic = require('./medio-bajo-clic'); // la foto o el video bajo una capa (Instagram, Facebook), para el menú contextual
 const miniRep = require('./minireproductor'); // el video flotante, buscado en todos los marcos (se prueba en test/)
 const protocolo = require('./protocolo'); // la interfaz por naviris://app (se prueba en test/)
 const migraOrigen = require('./migra-origen'); // lo que la interfaz guardaba en file://
@@ -1878,8 +1879,10 @@ function muestraMenu(host, items, donde, antes) {
   const id = ++ultimoMenu, clicks = [];
   const lista = items.map((it) => {
     if (it.type === 'separator') return { sep: true };
-    clicks.push(it.click);
-    return { n: clicks.length - 1, label: it.label, icon: it.icon || '', kbd: teclaVisible(it.accelerator), disabled: it.enabled === false };
+    // `abrePanel`: la opción abre un panel de la interfaz (Rat Tool). Devolver el
+    // foco a la página lo cerraría al momento (el webview cierra los paneles al enfocarse).
+    clicks.push(it.abrePanel ? Object.assign(() => it.click(), { abrePanel: true }) : it.click);
+    return { n: clicks.length - 1, label: it.label, icon: it.icon || '', kbd: teclaVisible(it.accelerator), disabled: it.enabled === false, abrePanel: !!it.abrePanel };
   });
   menusAbiertos.set(host.id, { id, clicks, antes });
   host.send('ctx:menu', { id, items: lista, ...donde });
@@ -1889,7 +1892,7 @@ ipcMain.on('ctx:elige', soloUI((e, id, n) => {
   if (!m || m.id !== id || typeof m.clicks[n] !== 'function') return;
   menusAbiertos.delete(e.sender.id);
   // La pestaña puede haberse cerrado con el menú abierto: sin cuadros de error.
-  try { m.antes?.(); m.clicks[n](); } catch (err) { console.warn('[Naviris] acción del menú:', err.message); }
+  try { if (!m.clicks[n].abrePanel) m.antes?.(); m.clicks[n](); } catch (err) { console.warn('[Naviris] acción del menú:', err.message); }
 }));
 
 const puedeAtras = (c) => { try { return c.navigationHistory ? c.navigationHistory.canGoBack() : c.canGoBack(); } catch { return false; } };
@@ -1927,7 +1930,25 @@ ipcMain.on('tab:guardar', soloUI((e, id) => {
    que no tiene interfaz propia. Se pinta con el menú del sistema dentro de ella
    y lo que abre pestañas va a `host`, la interfaz de la pestaña que la abrió. */
 function menuContextual(contents, host = contents.hostWebContents, ventanita = null) {
-  contents.on('context-menu', (_e, p) => {
+  contents.on('context-menu', async (_e, p) => {
+    /* La foto o el video bajo el clic aunque una capa los tape (Instagram,
+       Facebook…; ver src/medio-bajo-clic.js), y el enlace de su publicación
+       para Rat Tool. Solo en el marco principal, donde valen las coordenadas. */
+    let tapada = false, enlace = null;
+    if (p.mediaType !== 'audio' && !p.isEditable && !p.selectionText && (!p.frame || p.frame === contents.mainFrame)) {
+      const m = await medioBajoClic.buscar(contents.mainFrame, p.x, p.y);
+      if (contents.isDestroyed()) return;
+      if (m) {
+        enlace = m.enlace;
+        if (p.mediaType === 'none' || !p.mediaType) {
+          tapada = true;
+          p = { ...p, mediaType: m.tipo === 'video' ? 'video' : 'image', srcURL: m.src || '' };
+        } else if (p.mediaType === 'image' && m.tipo === 'imagen') {
+          // Chromium ya la vio (a veces atraviesa la capa), pero da la del tamaño de la pantalla.
+          p = { ...p, srcURL: m.src };
+        }
+      }
+    }
     const aRenderer = (tipo, datos) => host?.send('ctx:accion', { tipo, datos });
     const items = [];
     const sep = () => { if (items.length && items[items.length - 1].type !== 'separator') items.push({ type: 'separator' }); };
@@ -1991,16 +2012,20 @@ function menuContextual(contents, host = contents.hostWebContents, ventanita = n
           click: () => aRenderer('lens', { src: p.srcURL, pagina: contents.getURL() })
         });
       }
-      items.push({ label: 'Copiar la imagen', icon: 'copy', click: () => contents.copyImageAt(p.x, p.y) });
+      // copyImageAt copiaría la capa de encima, no la foto: en las tapadas no se ofrece.
+      if (!tapada) items.push({ label: 'Copiar la imagen', icon: 'copy', click: () => contents.copyImageAt(p.x, p.y) });
+      else items.push({ label: 'Abrir la imagen en una pestaña nueva', icon: 'plus', click: () => host?.send('tab:open-url', { url: p.srcURL, background: true, origen: contents.id }) });
       items.push({ label: 'Copiar la dirección de la imagen', icon: 'link', click: () => clipboard.writeText(p.srcURL) });
       items.push({ label: 'Guardar la imagen como…', icon: 'download', click: () => descargaPreguntando(contents, p.srcURL) });
+      // Directa a Descargas, sin preguntar (las data: también: se guardan como archivo).
+      items.push({ label: 'Descargar la imagen con Rat Tool', icon: 'mouse', click: () => { descargaPedida((u) => contents.downloadURL(u), p.srcURL, false); aRenderer('rat-imagen'); } });
       sep();
     }
     if (p.mediaType === 'video' || p.mediaType === 'audio') {
       const esVideo = p.mediaType === 'video';
       items.push({
-        label: 'Descargar ' + (esVideo ? 'el video' : 'el audio') + ' con Rat Tool', icon: 'mouse',
-        click: () => aRenderer('rat', { pagina: contents.getURL(), src: p.srcURL || '' })
+        label: 'Descargar ' + (esVideo ? 'el video' : 'el audio') + ' con Rat Tool', icon: 'mouse', abrePanel: true,
+        click: () => aRenderer('rat', { pagina: enlace || contents.getURL(), src: p.srcURL || '' })
       });
       // La miniatura y la pantalla completa son de la pestaña activa: en una ventanita no.
       if (esVideo && !ventanita) {
