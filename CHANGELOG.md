@@ -2,6 +2,14 @@
 
 Lo que cambia en cada versión de Naviris para escritorio, de la más nueva a la más vieja. Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.1 · dev · 6 de diciembre de 2026
+
+- **Guardar fotos y videos de Instagram, Facebook y compañía**: con clic derecho sale «Descargar la imagen con Rat Tool» (directa a Descargas, en su tamaño más grande) y «Descargar el video con Rat Tool», aunque la web los tape con una capa. En el feed, Rat Tool recibe el enlace de esa publicación.
+- **El minireproductor encuentra cualquier video**: también el que va dentro de otro reproductor (JKAnime y muchas webs de series), el que aún no ha cargado y el que la web no deja sacar. Si el video todavía no ha empezado, sale solo en cuanto le das a reproducir.
+- **Ctrl+F en Google Docs** abre el buscador de Docs, que encuentra todo el texto. En el resto de páginas y en los PDF abre el de Naviris.
+- **Los atajos funcionan con el cursor dentro de una web**: Ctrl+K, Ctrl+G, Ctrl+P, Ctrl+S y demás no hacían nada.
+- **Las sugerencias de la barra de direcciones** ya no salen cortadas en la página de inicio.
+
 ## 3.0.1 · estable · 17 de noviembre de 2026
 
 Todo lo de la 3.0.1-dev.1 y la 3.0.1-dev.2 (abajo) llega a todos:
