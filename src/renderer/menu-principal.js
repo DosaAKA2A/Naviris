@@ -58,10 +58,20 @@ els.navReload.addEventListener('click', () => { const wv = activeTab()?.webview;
 els.newtabBtn.addEventListener('click', () => createTab());
 
 /* ============ Menú ============ */
+// Dos vistas: la principal y «Ajustes avanzados» (index.html). Al abrir el menú
+// siempre se empieza por la principal.
+function vistaMenu(avanzado, enfocar = false) {
+  $('#menu-vista-principal').classList.toggle('hidden', avanzado);
+  $('#menu-vista-avanzado').classList.toggle('hidden', !avanzado);
+  els.menuPop.scrollTop = 0;
+  if (enfocar) (avanzado ? $('#menu-volver') : $('#menu-ir-avanzado')).focus({ preventScroll: true });
+}
+$('#menu-ir-avanzado').addEventListener('click', () => vistaMenu(true, true));
+$('#menu-volver').addEventListener('click', () => vistaMenu(false, true));
 els.navMenu.addEventListener('click', (e) => {
   e.stopPropagation(); els.menuPop.classList.toggle('hidden');
   // Si la última vez se abrió desde el riel, vuelve a su sitio bajo el ⋮.
-  if (!els.menuPop.classList.contains('hidden')) { els.menuPop.style.left = els.menuPop.style.top = els.menuPop.style.bottom = ''; els.menuPop.scrollTop = 0; }
+  if (!els.menuPop.classList.contains('hidden')) { els.menuPop.style.left = els.menuPop.style.top = els.menuPop.style.bottom = ''; vistaMenu(false); }
 });
 document.addEventListener('click', (e) => {
   if (!els.menuPop.contains(e.target) && !els.navMenu.contains(e.target) && !els.sbSettings.contains(e.target)) els.menuPop.classList.add('hidden');

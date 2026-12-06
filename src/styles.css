@@ -774,7 +774,7 @@ body.sacando-pestana { cursor: copy; }
    salia por abajo y lo de mas abajo —incluido BUSCAR ACTUALIZACIONES— no habia
    forma de tocarlo: el usuario se quedaba sin poder actualizar. Ahora se limita
    al alto disponible y hace scroll dentro. */
-#menu-pop { top: calc(var(--titlebar-h) + var(--navbar-h) + 8px); right: 10px; width: 270px; padding: 6px; display: flex; flex-direction: column;
+#menu-pop { top: calc(var(--titlebar-h) + var(--navbar-h) + 8px); right: 10px; width: 304px; padding: 6px; display: flex; flex-direction: column;
   max-height: calc(100vh - var(--titlebar-h) - var(--navbar-h) - 20px); overflow-y: auto; overscroll-behavior: contain; }
 #menu-pop button { display: flex; justify-content: space-between; border: none; background: transparent; color: var(--text); font-size: 13px; text-align: left; padding: 9px 10px; border-radius: var(--r-s); cursor: pointer; }
 #menu-pop button:hover { background: var(--wash); }
@@ -786,6 +786,19 @@ body.sacando-pestana { cursor: copy; }
   background: var(--realce); box-shadow: 0 0 0 2px var(--bg-2); }
 #menu-pop button.destacado { color: var(--realce); font-weight: 600; }
 #menu-pop .kbd { color: var(--dim); font-size: 11px; }
+/* Menú en dos vistas (2026-12-06): principal y «Ajustes avanzados». Márgenes
+   iguales en todas las filas: 10 px a la izquierda y 12 a la derecha, para que
+   los interruptores y el selector no toquen el borde ni la barra de scroll. */
+#menu-pop .menu-vista { display: flex; flex-direction: column; }
+#menu-pop button, #menu-pop .menu-toggle { padding: 8px 12px 8px 10px; }
+#menu-pop .kbd { margin-left: 12px; white-space: nowrap; }
+#menu-pop .menu-toggle > span:first-child { flex: 1; min-width: 0; line-height: 1.35; }
+#menu-pop .menu-toggle small { display: inline-block; margin-top: 2px; font-size: 11.5px; line-height: 1.35; }
+#menu-pop .menu-select select { max-width: 120px; }
+#menu-pop .menu-nav { align-items: center; }
+#menu-pop .menu-nav-ico { display: inline-flex; color: var(--text-dim); }
+#menu-pop .menu-nav-ico svg { width: 14px; height: 14px; }
+#menu-pop .menu-volver { justify-content: flex-start; gap: 8px; font-weight: 600; }
 .menu-toggle { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; font-size: 13px; cursor: pointer; border-radius: var(--r-s); }
 .menu-toggle:hover { background: var(--wash); }
 .menu-toggle small { color: var(--text-dim); }

@@ -351,41 +351,54 @@
 
   <!-- ===== Menú ===== -->
   <div id="menu-pop" class="hidden">
-    <button data-action="newtab">Nueva pestaña <span class="kbd">Ctrl+T</span></button>
-    <button data-action="newwindow">Nueva ventana <span class="kbd">Ctrl+N</span></button>
-    <button data-action="private">Nueva ventana privada <span class="kbd">Ctrl+Shift+N</span></button>
-    <button data-action="bookmarks">Ver todos los marcadores</button>
-    <button data-action="toggle-bookmarks">Mostrar/ocultar barra de marcadores</button>
-    <button data-action="permissions">Permisos de sitios…</button>
-    <button data-action="centro">Centro de rendimiento</button>
-    <button data-action="borrar-datos">Borrar datos de navegación…</button>
-    <button data-action="predeterminado" class="menu-toggle"><span>Hacer de Naviris el navegador predeterminado<br /><small id="menu-predet-estado">Se elige en Configuración de Windows</small></span></button>
-    <hr />
-    <label class="menu-toggle menu-select"><span>Buscador<br /><small>El que usa la barra de direcciones</small></span><select id="opt-buscador"></select></label>
-    <label class="menu-toggle"><span><span class="mt-ico" data-ico="sun"></span>Modo claro<br /><small>Tema claro para la interfaz de Naviris</small></span><input type="checkbox" id="opt-light" /></label>
-    <label class="menu-toggle"><span>Búsqueda inteligente<br /><small>Autocompleta la barra con tus sitios</small></span><input type="checkbox" id="opt-smartsearch" /></label>
-    <label class="menu-toggle"><span>Bloquear claves de acceso<br /><small>Evita la ventana de Windows Hello · reinicia pestaña</small></span><input type="checkbox" id="opt-passkeys" /></label>
-    <label class="menu-toggle"><span>Continuar donde lo dejaste<br /><small>Reabre las pestañas al iniciar</small></span><input type="checkbox" id="opt-restore" /></label>
-    <label class="menu-toggle"><span>Preguntar dónde guardar<br /><small>Cada descarga abre el cuadro de Guardar</small></span><input type="checkbox" id="opt-preguntar-descargas" /></label>
-    <label class="menu-toggle"><span>Ahorro de energía<br /><small>Duerme las pestañas que no usas · nunca las que suenan, usan la cámara o tienen un formulario a medias</small></span><input type="checkbox" id="opt-powersaver" /></label>
-    <label class="menu-toggle menu-select"><span>Dormir pestañas tras<br /><small>Sin usarlas · un sitio se puede excluir con clic derecho en su pestaña</small></span><select id="opt-dormir"><option value="5">5 min</option><option value="10">10 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option></select></label>
-    <label class="menu-toggle"><span>Atajos de teclado<br /><small>Ctrl+T, Ctrl+W, Ctrl+R… · F11 y F12 siguen activos</small></span><input type="checkbox" id="opt-atajos" /></label>
-    <label class="menu-toggle"><span>Pestañas en vertical<br /><small>En una columna a la izquierda, con mucho más sitio para el título</small></span><input type="checkbox" id="opt-vtabs" /></label>
-    <label class="menu-toggle"><span>Botones laterales del mouse<br /><small>Los de atrás y adelante</small></span><input type="checkbox" id="opt-mousenav" /></label>
-    <label class="menu-toggle"><span>Burbuja para traducir<br /><small>Sale al seleccionar texto en una página · el clic derecho sigue teniendo «Traducir»</small></span><input type="checkbox" id="opt-traducir" /></label>
-    <label class="menu-toggle"><span>Sonidos<br /><small>Al abrir Naviris, al terminar una descarga y en los recordatorios</small></span><input type="checkbox" id="opt-sonidos" /></label>
-    <label class="menu-toggle"><span>Aceleración por GPU<br /><small>Requiere reiniciar</small></span><input type="checkbox" id="opt-gpu" /></label>
-    <label class="menu-toggle"><span>Modo agente (CDP)<br /><small>Mientras esté encendido, cualquier programa de tu equipo puede controlar Naviris por completo, sin pedir clave · reinicia</small></span><input type="checkbox" id="opt-agent" /></label>
-    <label class="menu-toggle"><span>Actualizaciones automáticas<br /><small>Se bajan solas y se instalan al cerrar · apagado: te avisa y decides tú</small></span><input type="checkbox" id="opt-updauto" /></label>
-    <hr />
-    <!-- Sin "Buscar actualizaciones" (Dosa, 2026-08-18): las dos líneas se
-         actualizan solas en su canal. Esta entrada vive OCULTA y solo aparece
-         cuando hay algo que hacer: "Reiniciar e instalar la X" si ya se bajó
-         sola, o "Actualizar a la X" si el usuario tiene las actualizaciones en
-         manual (Ajustes, 2026-09-09) — es la parte persistente del aviso. -->
-    <button id="menu-update" data-action="update" class="hidden">Buscar actualizaciones</button>
-    <button data-action="novedades">Novedades de esta versión</button>
-    <button data-action="about">Acerca de Naviris</button>
+    <!-- Dos vistas (2026-12-06, Dosa: «el scroll es larguísimo, incluyamos solo
+         los ajustes relevantes y creamos los ajustes avanzados»): la principal
+         con lo de todos los días y «Ajustes avanzados» con el resto. Cada
+         ajuste conserva su id: menu-principal.js no cambia. -->
+    <div id="menu-vista-principal" class="menu-vista">
+      <button data-action="newtab">Nueva pestaña <span class="kbd">Ctrl+T</span></button>
+      <button data-action="newwindow">Nueva ventana <span class="kbd">Ctrl+N</span></button>
+      <button data-action="private">Nueva ventana privada <span class="kbd">Ctrl+Shift+N</span></button>
+      <button data-action="bookmarks">Ver todos los marcadores</button>
+      <button data-action="toggle-bookmarks">Mostrar/ocultar barra de marcadores</button>
+      <button data-action="borrar-datos">Borrar datos de navegación…</button>
+      <hr />
+      <label class="menu-toggle menu-select"><span>Buscador<br /><small>El que usa la barra de direcciones</small></span><select id="opt-buscador"></select></label>
+      <label class="menu-toggle"><span><span class="mt-ico" data-ico="sun"></span>Modo claro<br /><small>Tema claro para la interfaz de Naviris</small></span><input type="checkbox" id="opt-light" /></label>
+      <label class="menu-toggle"><span>Continuar donde lo dejaste<br /><small>Reabre las pestañas al iniciar</small></span><input type="checkbox" id="opt-restore" /></label>
+      <label class="menu-toggle"><span>Ahorro de energía<br /><small>Duerme las pestañas que no usas · nunca las que suenan, usan la cámara o tienen un formulario a medias</small></span><input type="checkbox" id="opt-powersaver" /></label>
+      <label class="menu-toggle"><span>Pestañas en vertical<br /><small>En una columna a la izquierda, con mucho más sitio para el título</small></span><input type="checkbox" id="opt-vtabs" /></label>
+      <hr />
+      <button type="button" id="menu-ir-avanzado" class="menu-nav">Ajustes avanzados<span class="menu-nav-ico" data-ico="chevron-right"></span></button>
+      <hr />
+      <!-- Sin "Buscar actualizaciones" (Dosa, 2026-08-18): las dos líneas se
+           actualizan solas en su canal. Esta entrada vive OCULTA y solo aparece
+           cuando hay algo que hacer: "Reiniciar e instalar la X" si ya se bajó
+           sola, o "Actualizar a la X" si el usuario tiene las actualizaciones en
+           manual (Ajustes, 2026-09-09) — es la parte persistente del aviso. -->
+      <button id="menu-update" data-action="update" class="hidden">Buscar actualizaciones</button>
+      <button data-action="novedades">Novedades de esta versión</button>
+      <button data-action="about">Acerca de Naviris</button>
+    </div>
+    <div id="menu-vista-avanzado" class="menu-vista hidden">
+      <button type="button" id="menu-volver" class="menu-nav menu-volver"><span class="menu-nav-ico" data-ico="chevron-left"></span>Ajustes avanzados</button>
+      <hr />
+      <button data-action="permissions">Permisos de sitios…</button>
+      <button data-action="centro">Centro de rendimiento</button>
+      <button data-action="predeterminado" class="menu-toggle"><span>Hacer de Naviris el navegador predeterminado<br /><small id="menu-predet-estado">Se elige en Configuración de Windows</small></span></button>
+      <hr />
+      <label class="menu-toggle"><span>Búsqueda inteligente<br /><small>Autocompleta la barra con tus sitios</small></span><input type="checkbox" id="opt-smartsearch" /></label>
+      <label class="menu-toggle menu-select"><span>Dormir pestañas tras<br /><small>Sin usarlas · un sitio se puede excluir con clic derecho en su pestaña</small></span><select id="opt-dormir"><option value="5">5 min</option><option value="10">10 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option></select></label>
+      <label class="menu-toggle"><span>Preguntar dónde guardar<br /><small>Cada descarga abre el cuadro de Guardar</small></span><input type="checkbox" id="opt-preguntar-descargas" /></label>
+      <label class="menu-toggle"><span>Atajos de teclado<br /><small>Ctrl+T, Ctrl+W, Ctrl+R… · F11 y F12 siguen activos</small></span><input type="checkbox" id="opt-atajos" /></label>
+      <label class="menu-toggle"><span>Botones laterales del mouse<br /><small>Los de atrás y adelante</small></span><input type="checkbox" id="opt-mousenav" /></label>
+      <label class="menu-toggle"><span>Burbuja para traducir<br /><small>Sale al seleccionar texto en una página · el clic derecho sigue teniendo «Traducir»</small></span><input type="checkbox" id="opt-traducir" /></label>
+      <label class="menu-toggle"><span>Sonidos<br /><small>Al abrir Naviris, al terminar una descarga y en los recordatorios</small></span><input type="checkbox" id="opt-sonidos" /></label>
+      <label class="menu-toggle"><span>Bloquear claves de acceso<br /><small>Evita la ventana de Windows Hello · reinicia pestaña</small></span><input type="checkbox" id="opt-passkeys" /></label>
+      <label class="menu-toggle"><span>Actualizaciones automáticas<br /><small>Se bajan solas y se instalan al cerrar · apagado: te avisa y decides tú</small></span><input type="checkbox" id="opt-updauto" /></label>
+      <label class="menu-toggle"><span>Aceleración por GPU<br /><small>Requiere reiniciar</small></span><input type="checkbox" id="opt-gpu" /></label>
+      <label class="menu-toggle"><span>Modo agente (CDP)<br /><small>Mientras esté encendido, cualquier programa de tu equipo puede controlar Naviris por completo, sin pedir clave · reinicia</small></span><input type="checkbox" id="opt-agent" /></label>
+    </div>
   </div>
 
   <!-- ===== AutoLoot (herramienta independiente, aparece solo en Twitch) ===== -->

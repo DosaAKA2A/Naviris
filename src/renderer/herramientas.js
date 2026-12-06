@@ -379,5 +379,5 @@ els.sbHome.addEventListener('click', () => { const h = tabsVisibles().find((t) =
 // El mismo menú que el ⋮ de la barra, pero pegado a su botón del riel (y desde arriba de la lista).
 els.sbSettings.addEventListener('click', (e) => {
   e.stopPropagation(); els.menuPop.classList.toggle('hidden');
-  if (!els.menuPop.classList.contains('hidden')) { anclarPop(els.menuPop, els.sbSettings); els.menuPop.scrollTop = 0; }
+  if (!els.menuPop.classList.contains('hidden')) { vistaMenu(false); anclarPop(els.menuPop, els.sbSettings); }
 });

@@ -9,6 +9,7 @@ Lo que cambia en cada versión de Naviris para escritorio, de la más nueva a la
 - **Ctrl+F en Google Docs** abre el buscador de Docs, que encuentra todo el texto. En el resto de páginas y en los PDF abre el de Naviris.
 - **Los atajos funcionan con el cursor dentro de una web**: Ctrl+K, Ctrl+G, Ctrl+P, Ctrl+S y demás no hacían nada.
 - **Las sugerencias de la barra de direcciones** ya no salen cortadas en la página de inicio.
+- **Menú más corto**: arriba lo de todos los días (buscador, modo claro, continuar donde lo dejaste, ahorro de energía y pestañas en vertical) y el resto en «Ajustes avanzados». Márgenes arreglados.
 
 ## 3.0.1 · estable · 17 de noviembre de 2026
 

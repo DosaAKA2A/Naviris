@@ -47,7 +47,7 @@ $('#upd-dev-btn').addEventListener('click', () => chooseLine('dev'));
 function marcaActualizacion(version) {
   const boton = $('#nav-menu');
   if (boton) { boton.classList.add('hay-update'); boton.title = 'Menú — hay una versión nueva (' + version + ')'; }
-  const pop = $('#menu-pop'), entrada = $('#menu-update');
+  const pop = $('#menu-vista-principal'), entrada = $('#menu-update');
   if (pop && entrada) {
     entrada.classList.remove('hidden'); // nace oculta: sin esto el aviso manual no se veía
     entrada.classList.add('destacado');
@@ -63,7 +63,7 @@ function marcaActualizacion(version) {
 function marcaListaParaInstalar(version) {
   const boton = $('#nav-menu');
   if (boton) { boton.classList.add('hay-update'); boton.title = 'Menú — Naviris ' + version + ' lista para instalar'; }
-  const pop = $('#menu-pop'), entrada = $('#menu-update');
+  const pop = $('#menu-vista-principal'), entrada = $('#menu-update');
   if (pop && entrada) {
     entrada.classList.remove('hidden');
     entrada.classList.add('destacado');
