@@ -54,7 +54,9 @@ exports.default = async function (context) {
   }
   console.log('[EVS] Firmando VMP (Widevine) con', python, 'en', appOutDir);
   try {
-    execFileSync(python, ['-m', 'castlabs_evs.vmp', 'sign-pkg', appOutDir], { stdio: 'inherit' });
+    // -n: sin preguntas. Si la sesión EVS caducó, falla al momento en vez de quedarse esperando
+    // una contraseña que nadie ve (06/12: dos horas colgado). Arreglo: python -m castlabs_evs.account reauth
+    execFileSync(python, ['-m', 'castlabs_evs.vmp', '-n', 'sign-pkg', appOutDir], { stdio: 'inherit', timeout: 10 * 60_000 });
     execFileSync(python, ['-m', 'castlabs_evs.vmp', 'verify-pkg', appOutDir], { stdio: 'inherit' });
   } catch (e) {
     throw new Error('[EVS] Falló la firma/verificación VMP: ' + (e && e.message) +
