@@ -125,9 +125,10 @@
   var $ = function (id) { return document.getElementById(id); };
   // El tema lo dice la app (el WebView no siempre sigue al modo oscuro de Naviris)
   var oscuro = matchMedia('(prefers-color-scheme: dark)').matches;
-  var num = 1 + Math.floor(Math.random() * 3);
+  // Una de las 12 fotos de Naviris: las 3 primeras en claro u oscuro, las demás de color
+  var num = 1 + Math.floor(Math.random() * 12);
   var foto;
-  function tema(o) { oscuro = o; document.documentElement.classList.toggle('claro', !o); foto = 'fondos/' + (o ? 'oscuro-' : 'claro-') + num + '.jpg'; }
+  function tema(o) { oscuro = o; document.documentElement.classList.toggle('claro', !o); foto = 'fondos/' + (num > 3 ? 'color-' : o ? 'oscuro-' : 'claro-') + num + '.jpg'; }
   tema(oscuro);
   var puesto = null;
   function ponFondo(css) {

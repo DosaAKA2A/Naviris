@@ -398,7 +398,15 @@ class MainActivity : AppCompatActivity() {
         return t
     }
 
-    private fun crearWebView(): NavWebView = NavWebView(this).apply {
+    /** Las webs con tema oscuro lo usan cuando Naviris está en oscuro, aunque el móvil esté en claro:
+     *  el WebView mira el modo del contexto con el que se crea, así que se le da el de Naviris. */
+    private fun contextoWeb(): Context {
+        val modo = if (esOscuro()) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        val conf = Configuration().apply { uiMode = modo or (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) }
+        return android.view.ContextThemeWrapper(this, R.style.Theme_Naviris).apply { applyOverrideConfiguration(conf) }
+    }
+
+    private fun crearWebView(): NavWebView = NavWebView(contextoWeb()).apply {
         layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
     }
 
@@ -1373,11 +1381,14 @@ class MainActivity : AppCompatActivity() {
     private var fondoGaleriaCache: String? = null
     private fun archivoFondo() = File(filesDir, "fondo_inicio.jpg")
 
+    /** Las fotos de Naviris: las 3 primeras tienen versión clara y oscura; las demás valen para los dos temas. */
+    private fun fotoNaviris(n: Int) = if (n <= 3) "fondos/${if (esOscuro()) "oscuro" else "claro"}-$n.jpg" else "fondos/color-$n.jpg"
+
     /** Lo que se pinta de fondo: null = una de las fotos de Naviris, la que toque. */
     private fun fondoHub(): String? {
-        val modo = if (esOscuro()) "oscuro" else "claro"
-        return when (val f = prefs.getString("fondoInicio", "fotos")) {
-            "foto1", "foto2", "foto3" -> "fondos/$modo-${f.last()}.jpg"
+        val f = prefs.getString("fondoInicio", "fotos")
+        f?.removePrefix("foto")?.toIntOrNull()?.takeIf { it in 1..FOTOS_NAVIRIS }?.let { return fotoNaviris(it) }
+        return when (f) {
             "ordenador" -> Cuenta.fondo(esOscuro())
             "liso" -> "liso"
             "galeria" -> fondoGaleriaCache ?: try {
@@ -1415,10 +1426,13 @@ class MainActivity : AppCompatActivity() {
     private fun elegirFondo() {
         val (d, col) = Hojas.nueva(this, "Fondo de la página de inicio")
         val actual = prefs.getString("fondoInicio", "fotos")
-        val modo = if (esOscuro()) "oscuro" else "claro"
-        // Las tres fotos de Naviris, en miniatura
-        val fila = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(Hojas.dp(this@MainActivity, 16f), 0, Hojas.dp(this@MainActivity, 16f), Hojas.dp(this@MainActivity, 8f)) }
-        for (n in 1..3) {
+        // Las fotos de Naviris, en miniatura y en una tira que se desliza
+        val tira = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false
+            setPadding(Hojas.dp(this@MainActivity, 16f), 0, Hojas.dp(this@MainActivity, 16f), Hojas.dp(this@MainActivity, 8f)) }
+        val fila = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tira.addView(fila)
+        var marcoElegido: View? = null
+        for (n in 1..FOTOS_NAVIRIS) {
             val sel = actual == "foto$n"
             val marco = FrameLayout(this).apply {
                 background = android.graphics.drawable.GradientDrawable().apply {
@@ -1432,19 +1446,21 @@ class MainActivity : AppCompatActivity() {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 shapeAppearanceModel = shapeAppearanceModel.withCornerSize(Hojas.dp(this@MainActivity, 13f).toFloat())
                 try {
-                    assets.open("fondos/$modo-$n.jpg").use {
+                    assets.open(fotoNaviris(n)).use {
                         setImageBitmap(android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }))
                     }
                 } catch (e: Exception) {}
             }
             marco.addView(img, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            fila.addView(marco, LinearLayout.LayoutParams(0, Hojas.dp(this, 170f), 1f).apply {
+            fila.addView(marco, LinearLayout.LayoutParams(Hojas.dp(this, 96f), Hojas.dp(this, 170f)).apply {
                 marginStart = Hojas.dp(this@MainActivity, 4f); marginEnd = Hojas.dp(this@MainActivity, 4f)
             })
+            if (sel) marcoElegido = marco
         }
-        col.addView(fila)
+        col.addView(tira)
+        marcoElegido?.let { m -> tira.post { tira.scrollTo(maxOf(0, m.left - Hojas.dp(this, 120f)), 0) } }
         val filas = mutableListOf(
-            Fila(if (actual == "fotos") R.drawable.ic_marcado else R.drawable.ic_sincronizar, "Una distinta cada vez", "Las tres fotos de Naviris") { ponerFondo("fotos") },
+            Fila(if (actual == "fotos") R.drawable.ic_marcado else R.drawable.ic_sincronizar, "Una distinta cada vez", "Entre las $FOTOS_NAVIRIS fotos de Naviris") { ponerFondo("fotos") },
             Fila(if (actual == "galeria") R.drawable.ic_marcado else R.drawable.ic_descargas, "Elegir una foto tuya", "De la galería del móvil") { elegirFoto.launch("image/*") }
         )
         if (Cuenta.fondo(esOscuro()) != null)
@@ -1621,8 +1637,8 @@ class MainActivity : AppCompatActivity() {
                     prefs.getString("tema", "sistema")!!) { v -> prefs.edit().putString("tema", v).apply(); aplicarTema() }
             },
             Fila(R.drawable.ic_inicio, "Fondo de la página de inicio", when (prefs.getString("fondoInicio", "fotos")) {
-                "foto1", "foto2", "foto3" -> "Una foto de Naviris"; "galeria" -> "Una foto tuya"; "ordenador" -> "El del ordenador"
-                "liso" -> "Sin foto"; else -> "Una distinta cada vez"
+                "galeria" -> "Una foto tuya"; "ordenador" -> "El del ordenador"
+                "liso" -> "Sin foto"; "fotos", null -> "Una distinta cada vez"; else -> "Una foto de Naviris"
             }) { elegirFondo() },
             Fila(R.drawable.ic_buscar, "Buscador", BUSCADORES[buscador]!!.first) {
                 elegir("Buscador", BUSCADORES.map { it.key to it.value.first }, buscador) { v ->
@@ -2249,6 +2265,8 @@ class MainActivity : AppCompatActivity() {
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
     companion object {
+        /** Fotos de fondo en assets/fondos: 1-3 en claro y oscuro, 4-12 de color. */
+        const val FOTOS_NAVIRIS = 12
         /** Lo cosmético genérico: la página dice qué clases e ids usa y el motor devuelve cuáles esconder. */
         private const val JS_COSMETICO = """(function(){try{if(window.__navAB||!window.NavirisAB)return;window.__navAB=1;
 var AB=window.NavirisAB;
