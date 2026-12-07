@@ -1,6 +1,8 @@
 package com.estudiodeiris.naviris
 
 import android.Manifest
+import android.animation.ObjectAnimator
+import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.app.PictureInPictureParams
 import android.content.BroadcastReceiver
@@ -11,8 +13,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -23,9 +26,13 @@ import android.os.Looper
 import android.os.Message
 import android.provider.Settings
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
+import android.util.Base64
 import android.util.Rational
+import android.view.Gravity
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -37,17 +44,23 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.os.BundleCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.RecyclerView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.webkit.ScriptHandler
+import androidx.webkit.ServiceWorkerClientCompat
+import androidx.webkit.ServiceWorkerControllerCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.snackbar.Snackbar
 import org.json.JSONArray
 import org.json.JSONObject
@@ -55,9 +68,15 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 class MainActivity : AppCompatActivity() {
+
+    /** Una ventana que abrió una web y aún no se sabe si es publicidad (ver [onCreateWindow]). */
+    private class Pendiente(val abre: Tab, val enlace: String?, val tocoEnlace: Boolean, val permitido: Boolean)
 
     private class Tab(var web: NavWebView) {
         var title: String = "Nueva pestaña"
@@ -69,15 +88,29 @@ class MainActivity : AppCompatActivity() {
         var ultimoUso = System.currentTimeMillis()
         val bloqueados = AtomicInteger(0)
         @Volatile var hostPagina = ""
+        @Volatile var urlPagina = ""
+        /** El bloqueador está apagado en esta web (lista blanca de la cuenta). */
+        @Volatile var sinBloqueo = false
+        /** Script de lo cosmético genérico (en todas las webs) y los de cada sitio: origen → script. */
         var scriptGeneral: ScriptHandler? = null
+        val sitios = LinkedHashMap<String, ScriptHandler?>()
+        var miniatura: Bitmap? = null
+        var pendiente: Pendiente? = null
+        /** La web no se desplaza ella misma (apps tipo WhatsApp): sin tirar para recargar. */
+        var sinTirar = false
     }
 
     private lateinit var container: FrameLayout
     private lateinit var barra: View
+    private lateinit var barraAbajo: View
+    private lateinit var rayaAbajo: View
     private lateinit var urlBar: AutoCompleteTextView
+    private lateinit var icSitio: ImageView
     private lateinit var progress: ProgressBar
-    private lateinit var btnTabs: Button
-    private lateinit var btnBookmark: ImageButton
+    private lateinit var numPestanas: TextView
+    private lateinit var escudoN: TextView
+    private lateinit var icEscudo: ImageView
+    private lateinit var refresco: SwipeRefreshLayout
     private lateinit var findBar: LinearLayout
     private lateinit var findInput: EditText
     private lateinit var findCount: TextView
@@ -112,6 +145,11 @@ class MainActivity : AppCompatActivity() {
     private var enPrimerPlano = false
     private var ultimaRevisionSueno = 0L
 
+    /** Contadores de la página de inicio, como los de Brave: lo bloqueado desde que usas Naviris. */
+    private val totalBloqueados = AtomicLong(0)
+    private val KB_POR_BLOQUEO = 28.0      // lo que pesa de media un anuncio o rastreador
+    private val SEG_POR_BLOQUEO = 0.05     // y lo que tarda en cargar
+
     // Vídeo que suena en la pestaña actual (para el minireproductor)
     private var videoAncho = 0
     private var videoAlto = 0
@@ -142,43 +180,59 @@ class MainActivity : AppCompatActivity() {
     private var digestActualizacion: String? = null
     private var apkPendiente: File? = null
 
+    private val scriptsAlEmpezar by lazy { WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         aplicarTema()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        Cuenta.iniciar(this)
 
         container = findViewById(R.id.webContainer)
         barra = findViewById(R.id.barra)
+        barraAbajo = findViewById(R.id.barraAbajo)
+        rayaAbajo = findViewById(R.id.rayaAbajo)
         urlBar = findViewById(R.id.urlBar)
+        icSitio = findViewById(R.id.icSitio)
         progress = findViewById(R.id.progress)
-        btnTabs = findViewById(R.id.btnTabs)
-        btnBookmark = findViewById(R.id.btnBookmark)
+        numPestanas = findViewById(R.id.numPestanas)
+        escudoN = findViewById(R.id.escudoN)
+        icEscudo = findViewById(R.id.icEscudo)
+        refresco = findViewById(R.id.refresco)
         findBar = findViewById(R.id.findBar)
         findInput = findViewById(R.id.findInput)
         findCount = findViewById(R.id.findCount)
         adblock = prefs.getBoolean("adblock", true)
         buscador = prefs.getString("buscador", "google")!!.takeIf { it in BUSCADORES } ?: "google"
         sugerenciasOnline = prefs.getBoolean("sugerencias", true)
+        totalBloqueados.set(prefs.getLong("statsN", 0L))
 
-        findViewById<ImageButton>(R.id.btnBack).setOnClickListener { if (web.canGoBack()) web.goBack() }
-        findViewById<ImageButton>(R.id.btnFwd).setOnClickListener { if (web.canGoForward()) web.goForward() }
-        findViewById<ImageButton>(R.id.btnReload).setOnClickListener { web.reload() }
-        findViewById<ImageButton>(R.id.btnMenu).setOnClickListener { showMenu(it) }
-        btnTabs.setOnClickListener { showTabs() }
-        btnBookmark.setOnClickListener { toggleBookmark() }
-        btnBookmark.setOnLongClickListener { showBookmarks(); true }
+        findViewById<View>(R.id.btnBack).setOnClickListener { if (web.canGoBack()) web.goBack() }
+        findViewById<View>(R.id.btnFwd).setOnClickListener { if (web.canGoForward()) web.goForward() }
+        findViewById<View>(R.id.btnReload).setOnClickListener { web.reload() }
+        findViewById<View>(R.id.btnMenu).setOnClickListener { mostrarMenu() }
+        findViewById<View>(R.id.btnNueva).setOnClickListener { newTab(HOME) }
+        findViewById<View>(R.id.btnNueva).setOnLongClickListener { web.loadUrl(HOME); true }
+        findViewById<View>(R.id.btnTabs).setOnClickListener { mostrarPestanas() }
+        findViewById<View>(R.id.btnEscudo).setOnClickListener { mostrarEscudo() }
+
+        refresco.setColorSchemeColors(getColor(R.color.marca))
+        refresco.setProgressBackgroundColorSchemeColor(getColor(R.color.bg3))
+        refresco.setOnChildScrollUpCallback { _, _ -> tabs.isEmpty() || tab.sinTirar || web.scrollY > 0 || vistaCompleta != null }
+        refresco.setOnRefreshListener { web.reload(); handler.postDelayed({ refresco.isRefreshing = false }, 700) }
 
         urlBar.setOnEditorActionListener { _, actionId, event ->
             if (actionId == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) {
                 go(urlBar.text.toString()); true
             } else false
         }
+        urlBar.setOnFocusChangeListener { _, f -> pintarIconoSitio(f) }
         // Sugerencias: historial + marcadores y, si se quiere, las del buscador elegido
         refreshSuggestions()
         urlBar.setOnItemClickListener { parent, _, pos, _ ->
             val url = (parent.getItemAtPosition(pos) as? String ?: "").substringAfterLast('\n')
             urlBar.dismissDropDown()
-            if (url.isNotBlank()) { web.loadUrl(url); hideKeyboard(); web.requestFocus() }
+            if (url.isNotBlank()) { cargar(url); hideKeyboard(); web.requestFocus() }
         }
 
         setupFindBar()
@@ -195,15 +249,20 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        // Bloqueador: monta las listas guardadas y las refresca si tienen más de un día
+        // Bloqueador: carga el motor guardado y refresca las listas si tienen más de un día
         Adblock.iniciar(this) { runOnUiThread { tabs.forEach { registrarCssGeneral(it) } } }
+        bloqueoEnServiceWorkers()
+
+        // La cuenta: lo que llega del ordenador se ve al momento en la página de inicio
+        Cuenta.alCambiar = { refreshSuggestions(); tabs.forEach { t -> if (t.web.url == HOME) pintarHub(t.web) } }
+        Cuenta.bajar()
 
         val guardadas = savedInstanceState?.let { BundleCompat.getParcelableArrayList(it, "pestanas", Bundle::class.java) }
         if (!guardadas.isNullOrEmpty()) {
             restaurarPestanas(guardadas, savedInstanceState!!.getInt("actual", 0))
         } else {
             val data = intent?.data?.toString()
-            newTab(if (!data.isNullOrBlank()) data else HOME)
+            newTab(if (!data.isNullOrBlank()) data else HOME, enfocar = data.isNullOrBlank())
         }
 
         ContextCompat.registerReceiver(
@@ -221,7 +280,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val data = intent.data?.toString()
-        if (!data.isNullOrBlank()) newTab(data)
+        if (!data.isNullOrBlank()) newTab(data, enfocar = false)
     }
 
     override fun onResume() {
@@ -234,11 +293,14 @@ class MainActivity : AppCompatActivity() {
         if (pendiente != null && (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) {
             apkPendiente = null; instalar(pendiente)
         }
+        // Al volver a la app: lo que hayas cambiado en el ordenador mientras tanto
+        Cuenta.bajar()
     }
 
     override fun onPause() {
         super.onPause()
         enPrimerPlano = false
+        guardarContadores()
     }
 
     override fun onStop() {
@@ -253,6 +315,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         try { unregisterReceiver(descargaTerminada) } catch (e: Exception) {}
+        if (Cuenta.alCambiar != null) Cuenta.alCambiar = null
         tabs.forEach { porWeb.remove(it.web); it.web.destroy() }
         super.onDestroy()
     }
@@ -291,6 +354,8 @@ class MainActivity : AppCompatActivity() {
         switchTab(actual.coerceIn(0, tabs.size - 1))
     }
 
+    private fun guardarContadores() { prefs.edit().putLong("statsN", totalBloqueados.get()).apply() }
+
     // ---------- Tema ----------
 
     private fun aplicarTema() {
@@ -300,6 +365,14 @@ class MainActivity : AppCompatActivity() {
             else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         }
         if (AppCompatDelegate.getDefaultNightMode() != modo) AppCompatDelegate.setDefaultNightMode(modo)
+    }
+
+    // Desde el ajuste y no desde resources: al crear un WebView, Android vuelve a poner en
+    // resources el modo del sistema y el de Naviris se pierde
+    private fun esOscuro() = when (prefs.getString("tema", "sistema")) {
+        "oscuro" -> true
+        "claro" -> false
+        else -> (android.content.res.Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     }
 
     private fun aplicarOscurecer(wv: WebView) {
@@ -324,32 +397,50 @@ class MainActivity : AppCompatActivity() {
         layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
     }
 
-    private fun newTab(url: String) {
+    private fun newTab(url: String, enfocar: Boolean = url == HOME) {
+        if (tabs.isNotEmpty()) capturar(tab)
         val t = crearPestana()
         switchTab(tabs.size - 1)
-        t.web.loadUrl(url)
+        cargar(url, t)
         // Pestaña nueva → el foco va directo a la barra, como en el escritorio
-        if (url == HOME) urlBar.post {
+        if (enfocar) urlBar.post {
             urlBar.requestFocus()
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                 .showSoftInput(urlBar, InputMethodManager.SHOW_IMPLICIT)
         }
     }
 
+    /** Carga una dirección dejando listos antes el CSS y los scriptlets de esa web. */
+    private fun cargar(url: String, t: Tab = tab) {
+        if (url.startsWith("http")) prepararSitio(t, url, esperar = false)
+        t.web.loadUrl(url)
+    }
+
     private fun switchTab(index: Int) {
         if (index !in tabs.indices) return
+        val anterior = tabs.getOrNull(current)
         current = index
         val t = tabs[index]
         if (t.dormida) despertar(t)
         t.ultimoUso = System.currentTimeMillis()
-        for ((i, x) in tabs.withIndex()) x.web.visibility = if (i == index) View.VISIBLE else View.GONE
+        for ((i, x) in tabs.withIndex()) {
+            if (i == index) {
+                if (x.web.visibility != View.VISIBLE) {
+                    // Entrada suave de la pestaña que se abre
+                    x.web.alpha = 0f
+                    x.web.visibility = View.VISIBLE
+                    x.web.animate().alpha(1f).setDuration(if (anterior == null || anterior === x) 0 else 180).start()
+                }
+            } else x.web.visibility = View.GONE
+        }
         val url = web.url ?: t.urlDormida
         urlBar.setText(if (url == null || url == HOME) "" else url)
-        progress.visibility = View.GONE
+        pintarIconoSitio(false)
+        progress.visibility = View.INVISIBLE
         videoAncho = 0; videoAlto = 0
         closeFindBar()
         updateTabsBtn()
-        updateBookmarkBtn()
+        pintarEscudo()
     }
 
     private fun closeTab(index: Int) {
@@ -358,24 +449,107 @@ class MainActivity : AppCompatActivity() {
         container.removeView(t.web)
         porWeb.remove(t.web)
         t.web.destroy()
-        if (tabs.isEmpty()) { newTab(HOME); return }
-        switchTab(if (index <= current && current > 0) current - 1 else current.coerceAtMost(tabs.size - 1))
+        t.miniatura = null
+        if (tabs.isEmpty()) { newTab(HOME, enfocar = false); return }
+        current = current.coerceAtMost(tabs.size - 1)
+        switchTab(if (index < current || current >= tabs.size) (current - 1).coerceAtLeast(0) else current.coerceAtMost(tabs.size - 1))
     }
 
-    private fun updateTabsBtn() { btnTabs.text = tabs.size.toString() }
+    private fun updateTabsBtn() {
+        numPestanas.text = if (tabs.size > 99) ":D" else tabs.size.toString()
+        numPestanas.animate().scaleX(1.15f).scaleY(1.15f).setDuration(90).withEndAction {
+            numPestanas.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+        }.start()
+    }
 
-    private fun showTabs() {
-        val labels = tabs.mapIndexed { i, t ->
-            (if (i == current) "● " else "") + (if (t.dormida) "☾ " else "") +
-                (t.title.ifBlank { t.web.url ?: t.urlDormida ?: "Nueva pestaña" })
-        }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Pestañas")
-            .setItems(labels) { _, i -> switchTab(i) }
-            .setPositiveButton("Nueva pestaña") { _, _ -> newTab(HOME) }
-            .setNeutralButton("Cerrar actual") { _, _ -> closeTab(current) }
-            .setNegativeButton("Cancelar", null)
-            .show()
+    /** Una foto pequeña de la página, para la vista de pestañas. */
+    private fun capturar(t: Tab) {
+        val w = t.web
+        if (t.dormida || w.width == 0 || w.height == 0 || w.visibility != View.VISIBLE) return
+        try {
+            val escala = 0.35f
+            // Solo lo de arriba (con la forma de la tarjeta): así se ve el principio de la página
+            val alto = minOf(w.height, (w.width * 1.25f).toInt())
+            val bmp = Bitmap.createBitmap((w.width * escala).toInt(), (alto * escala).toInt(), Bitmap.Config.RGB_565)
+            val c = Canvas(bmp)
+            c.scale(escala, escala)
+            c.translate(-w.scrollX.toFloat(), -w.scrollY.toFloat())
+            w.draw(c)
+            t.miniatura = bmp
+        } catch (e: Throwable) { /* sin memoria para la foto: la tarjeta sale sin ella */ }
+    }
+
+    // ---------- Vista de pestañas: tarjetas con la foto de cada página ----------
+
+    private fun mostrarPestanas() {
+        capturar(tab)
+        val (d, col) = Hojas.nueva(this, alta = true)
+        val cab = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(Hojas.dp(this@MainActivity, 22f), 0, Hojas.dp(this@MainActivity, 12f), Hojas.dp(this@MainActivity, 8f))
+        }
+        val titulo = TextView(this).apply {
+            textSize = 17f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.text))
+        }
+        fun pintaTitulo() { titulo.text = if (tabs.size == 1) "1 pestaña" else "${tabs.size} pestañas" }
+        pintaTitulo()
+        cab.addView(titulo, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        cab.addView(com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Cerrar todas"; setTextColor(getColor(R.color.text)); isAllCaps = false
+            setOnClickListener {
+                d.dismiss()
+                AlertDialog.Builder(this@MainActivity).setTitle("Cerrar todas las pestañas")
+                    .setPositiveButton("Cerrar") { _, _ -> while (tabs.size > 1) closeTab(tabs.size - 1); closeTab(0) }
+                    .setNegativeButton("Cancelar", null).show()
+            }
+        })
+        cab.addView(com.google.android.material.button.MaterialButton(this).apply {
+            text = "Nueva"; isAllCaps = false; setIconResource(R.drawable.ic_mas)
+            setBackgroundColor(getColor(R.color.marca)); setTextColor(getColor(R.color.bg)); iconTint = android.content.res.ColorStateList.valueOf(getColor(R.color.bg))
+            setOnClickListener { d.dismiss(); newTab(HOME) }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = Hojas.dp(this@MainActivity, 8f) })
+        col.addView(cab)
+
+        val rv = RecyclerView(this)
+        rv.layoutManager = GridLayoutManager(this, 2)
+        rv.isNestedScrollingEnabled = false
+        val ad = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            override fun getItemCount() = tabs.size
+            override fun onCreateViewHolder(p: ViewGroup, vt: Int) = object : RecyclerView.ViewHolder(LayoutInflater.from(p.context).inflate(R.layout.tarjeta_pestana, p, false)) {}
+            override fun onBindViewHolder(h: RecyclerView.ViewHolder, pos: Int) {
+                val t = tabs[pos]
+                val v = h.itemView
+                v.setBackgroundResource(if (pos == current) R.drawable.tarjeta_activa else R.drawable.tarjeta)
+                val u = if (t.dormida) t.urlDormida else t.web.url
+                v.findViewById<TextView>(R.id.tTitulo).text = if (u == null || u == HOME) "Nueva pestaña" else t.title.ifBlank { u }
+                v.findViewById<TextView>(R.id.tSitio).text = if (u == null || u == HOME) "Inicio" else (Uri.parse(u).host?.removePrefix("www.") ?: u) + if (t.dormida) " · dormida" else ""
+                val img = v.findViewById<ImageView>(R.id.tFoto)
+                if (t.miniatura != null) img.setImageBitmap(t.miniatura) else img.setImageDrawable(null)
+                v.setOnClickListener { val i = h.bindingAdapterPosition; if (i >= 0) { d.dismiss(); switchTab(i) } }
+                v.findViewById<View>(R.id.tCerrar).setOnClickListener {
+                    val i = h.bindingAdapterPosition
+                    if (i < 0) return@setOnClickListener
+                    if (tabs.size == 1) { d.dismiss(); closeTab(i); return@setOnClickListener }
+                    closeTab(i); notifyItemRemoved(i); notifyItemRangeChanged(0, tabs.size); pintaTitulo()
+                }
+            }
+        }
+        rv.adapter = ad
+        // Deslizar una tarjeta hacia un lado la cierra
+        ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT) {
+            override fun onMove(r: RecyclerView, a: RecyclerView.ViewHolder, b: RecyclerView.ViewHolder) = false
+            override fun onSwiped(h: RecyclerView.ViewHolder, dir: Int) {
+                val i = h.bindingAdapterPosition
+                if (i < 0) return
+                if (tabs.size == 1) { d.dismiss(); closeTab(i); return }
+                closeTab(i); ad.notifyItemRemoved(i); ad.notifyItemRangeChanged(0, tabs.size); pintaTitulo()
+            }
+        }).attachToRecyclerView(rv)
+        col.addView(rv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = Hojas.dp(this@MainActivity, 10f); marginEnd = Hojas.dp(this@MainActivity, 10f)
+        })
+        d.show()
+        rv.post { rv.scrollToPosition(current) }
     }
 
     // ---------- Dormir pestañas (como en el escritorio: no duerme si suena algo) ----------
@@ -393,6 +567,7 @@ class MainActivity : AppCompatActivity() {
         vieja.destroy()
         t.web = nueva
         t.scriptGeneral = null
+        synchronized(t.sitios) { t.sitios.clear() }
         porWeb[nueva] = t
         setupWebView(t)
         if (t.desktopMode) nueva.settings.userAgentString = DESKTOP_UA
@@ -404,6 +579,7 @@ class MainActivity : AppCompatActivity() {
     private fun despertar(t: Tab) {
         t.dormida = false
         val st = t.estado
+        t.urlDormida?.let { if (it.startsWith("http")) prepararSitio(t, it, esperar = false) }
         val ok = st != null && t.web.restoreState(st) != null
         if (!ok) t.web.loadUrl(t.urlDormida ?: HOME)
         t.estado = null
@@ -418,7 +594,7 @@ class MainActivity : AppCompatActivity() {
             val u = t.web.url
             if (u == null || u == HOME) return@forEachIndexed
             t.web.evaluateJavascript(JS_SUENA) { r ->
-                if (r != "true" && tabs.indexOf(t) != current && !t.dormida) dormir(t)
+                if (r != "true" && tabs.indexOf(t) != current && !t.dormida) { capturar(t); dormir(t) }
             }
         }
     }
@@ -435,13 +611,30 @@ class MainActivity : AppCompatActivity() {
                 actualizarPipAuto()
             }
             val ahora = System.currentTimeMillis()
-            if (ahora - ultimaRevisionSueno > 60_000L) { ultimaRevisionSueno = ahora; revisarSueno() }
+            if (ahora - ultimaRevisionSueno > 60_000L) { ultimaRevisionSueno = ahora; revisarSueno(); guardarContadores() }
             handler.postDelayed(this, 2000)
         }
     }
 
     // ---------- WebView ----------
 
+    /** Lo que la página de inicio necesita para pintarse: cuenta, accesos, contadores y fondo. */
+    private fun pintarHub(v: WebView) {
+        val n = totalBloqueados.get()
+        val d = JSONObject()
+            .put("version", appVersion())
+            .put("oscuro", esOscuro())
+            .put("buscador", BUSCADORES[buscador]!!.first)
+            .put("sesion", Cuenta.sesion)
+            .put("nombre", Cuenta.nombre)
+            .put("foto", Cuenta.foto ?: JSONObject.NULL)
+            .put("accesos", Cuenta.accesos())
+            .put("fondo", Cuenta.fondo(esOscuro()) ?: JSONObject.NULL)
+            .put("stats", JSONObject().put("n", n).put("mb", n * KB_POR_BLOQUEO / 1024.0).put("s", n * SEG_POR_BLOQUEO))
+        v.evaluateJavascript("window.naviris&&window.naviris($d)", null)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     private fun setupWebView(t: Tab) {
         val wv = t.web
         wv.settings.apply {
@@ -461,36 +654,50 @@ class MainActivity : AppCompatActivity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
         aplicarOscurecer(wv)
         wv.alTraducir = { texto -> traducirTexto(texto) }
+        // Lo cosmético genérico: la página manda las clases e ids que usa y el motor dice cuáles esconder
+        wv.addJavascriptInterface(PuenteBloqueador(t), "NavirisAB")
         registrarCssGeneral(t)
 
         wv.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                if (!adblock || request.isForMainFrame) return null
                 val u = request.url
                 val scheme = u.scheme ?: return null
                 if (scheme != "http" && scheme != "https") return null
-                val host = u.host ?: return null
-                val tt = porWeb[view]
-                val bq = Adblock.bloquear(u.toString(), host, tt?.hostPagina ?: "")
-                if (bq) {
-                    tt?.bloqueados?.incrementAndGet()
-                    // Sin cuerpo: el WebView la da como «no encontrada» (404) y la web no carga el anuncio
-                    return WebResourceResponse("text/plain", "utf-8", null)
-                }
-                return null
+                val tt = porWeb[view] ?: return null
+                val url = u.toString()
+                // La página en sí nunca se bloquea aquí (eso lo decide shouldOverrideUrlLoading)
+                if (request.isForMainFrame) { tt.urlPagina = url; tt.hostPagina = u.host ?: ""; prepararSitio(tt, url, esperar = true); return null }
+                if (!adblock || tt.sinBloqueo) return null
+                val tipo = tipoDe(request)
+                if (tipo == "sub_frame") prepararSitio(tt, url, esperar = true)
+                return bloqueo(url, tt.urlPagina, tipo, tt)
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
+                val tt = porWeb[view]
                 // Enlaces propios del hub (esquema propio en vez de exponer un JavascriptInterface
-                // al que podría llamar cualquier web abierta en el navegador)
-                if (url.startsWith("naviris://update")) { checkUpdate(false); return true }
-                if (url.startsWith("naviris://buscar")) {
-                    val q = request.url.getQueryParameter("q") ?: ""
-                    if (q.isNotBlank()) view.loadUrl(urlDeBusqueda(q))
+                // con poderes a cualquier web): solo valen desde la propia página de inicio
+                if (url.startsWith("naviris://")) {
+                    if (view.url == HOME || view.url == null) enlaceHub(request.url, view)
                     return true
                 }
-                if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("file://")) return false
+                // Ventana nueva de una web: aún no se sabe si es publicidad
+                if (tt?.pendiente != null && request.isForMainFrame && url.startsWith("http")) return !resolverPendiente(tt, url)
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    if (tt != null && request.isForMainFrame) {
+                        // Webs que al tocar te mandan a un anuncio: se queda donde estabas
+                        val origen = view.url ?: ""
+                        if (adblock && !tt.sinBloqueo && origen.startsWith("http") && Adblock.bloquearNavegacion(url, origen)) {
+                            contar(tt)
+                            avisoRedireccion(view, url)
+                            return true
+                        }
+                        prepararSitio(tt, url, esperar = false)
+                    }
+                    return false
+                }
+                if (url.startsWith("file://") || url.startsWith("about:")) return false
                 // intent://, mailto:, tel:, whatsapp:… → la app que toque
                 try {
                     val i = if (url.startsWith("intent:")) Intent.parseUri(url, Intent.URI_INTENT_SCHEME) else Intent(Intent.ACTION_VIEW, Uri.parse(url))
@@ -503,26 +710,40 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
 
-            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                val tt = view?.let { porWeb[it] }
-                tt?.hostPagina = url?.let { Uri.parse(it).host } ?: ""
-                tt?.bloqueados?.set(0)
-                if (view == tabs.getOrNull(current)?.web && url != null && url != HOME) urlBar.setText(url)
-                if (view == tabs.getOrNull(current)?.web) updateBookmarkBtn()
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                val tt = view?.let { porWeb[it] } ?: return
+                if (tt.pendiente != null && url != null && url.startsWith("http")) { if (!resolverPendiente(tt, url)) return }
+                val host = url?.let { Uri.parse(it).host } ?: ""
+                tt.hostPagina = host
+                tt.urlPagina = url ?: ""
+                tt.sinBloqueo = host.isNotEmpty() && Cuenta.bloqueadorApagadoEn(host)
+                tt.bloqueados.set(0)
+                tt.sinTirar = false
+                // Si la web llegó sin pasar por las comprobaciones de antes (la sirvió su service worker),
+                // su CSS y sus scriptlets entran ahora, algo tarde pero entran
+                if (url != null && url.startsWith("http")) prepararSitio(tt, url, esperar = false)?.let { view.evaluateJavascript(it, null) }
+                if (view == tabs.getOrNull(current)?.web) {
+                    if (url != null && url != HOME && !urlBar.hasFocus()) urlBar.setText(url)
+                    if (url == HOME && !urlBar.hasFocus()) urlBar.setText("")
+                    pintarIconoSitio(urlBar.hasFocus())
+                    pintarEscudo()
+                }
             }
 
-            override fun onPageCommitVisible(view: WebView, url: String?) { inyectarCss(view, url) }
+            override fun onPageCommitVisible(view: WebView, url: String?) {
+                if (url == HOME) pintarHub(view)
+            }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 recordHistory(url, view?.title)
-                if (view == tabs.getOrNull(current)?.web) updateBookmarkBtn()
-                if (view != null) inyectarCss(view, url)
-                // La versión y el buscador elegido se pintan en el hub
-                if (url == HOME) view?.evaluateJavascript(
-                    "(function(){var e=document.getElementById('ver');if(e)e.textContent='Naviris ${appVersion()}';" +
-                        "var i=document.querySelector('input[name=q]');if(i)i.placeholder='Buscar en ${BUSCADORES[buscador]!!.first}';})()", null
-                )
-                if (adblock && (url ?: "").contains("youtube.com")) {
+                if (url == HOME) view?.let { pintarHub(it) }
+                val tt = view?.let { porWeb[it] }
+                // ¿La web se desplaza ella sola (por dentro)? Entonces tirar hacia abajo no recarga
+                if (tt != null && url != null && url.startsWith("http")) view.evaluateJavascript(
+                    "(function(){var s=document.scrollingElement;return !!s&&s.scrollHeight<=innerHeight+4&&document.body&&document.body.scrollHeight<=innerHeight+4})()"
+                ) { r -> tt.sinTirar = r == "true" }
+                if (adblock && tt?.sinBloqueo != true && (url ?: "").contains("youtube.com")) {
+                    // Por si los scriptlets de YouTube no alcanzan un anuncio: se salta solo
                     view?.evaluateJavascript(
                         "(function(){if(window.__cbYT)return;window.__cbYT=1;setInterval(function(){try{var p=document.querySelector('.html5-video-player');var v=document.querySelector('video');if(p&&p.classList.contains('ad-showing')&&v){v.muted=true;if(isFinite(v.duration))v.currentTime=v.duration;}var b=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button');if(b)b.click();}catch(e){}},400);})();",
                         null
@@ -534,29 +755,44 @@ class MainActivity : AppCompatActivity() {
         wv.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 if (view != tabs.getOrNull(current)?.web) return
-                progress.progress = newProgress
-                progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                if (newProgress in 1..99) {
+                    if (progress.visibility != View.VISIBLE) { progress.alpha = 1f; progress.progress = 0; progress.visibility = View.VISIBLE }
+                    progress.setProgress(newProgress * 10, true)
+                } else if (progress.visibility == View.VISIBLE) {
+                    progress.setProgress(1000, true)
+                    progress.animate().alpha(0f).setStartDelay(150).setDuration(220).withEndAction { progress.visibility = View.INVISIBLE; progress.alpha = 1f }.start()
+                }
             }
 
             override fun onReceivedTitle(view: WebView?, title: String?) {
                 if (!title.isNullOrBlank()) { t.title = title }
             }
 
-            // Ventanas nuevas: con un toque (enlaces «abrir en otra pestaña») van a una pestaña;
-            // las que abre la web sola se bloquean, como en el escritorio
+            // Ventanas nuevas. Las que la web abre sola (sin que toques nada) se bloquean siempre;
+            // las que abre al tocar, se miran antes de enseñarlas: si van a publicidad no salen
             override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
-                val host = porWeb[view]?.hostPagina ?: ""
-                if (!isUserGesture && host !in emergentesPermitidas()) { avisoEmergente(host); return false }
-                val nueva = crearPestana()
-                switchTab(tabs.size - 1)
+                val abre = porWeb[view] ?: return false
+                val host = abre.hostPagina
+                val permitido = host in emergentesPermitidas()
+                if (!isUserGesture && !permitido) { contar(abre); avisoEmergente(host, null, "Ventana emergente bloqueada"); return false }
+                val hit = view.hitTestResult
+                val tocoEnlace = hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
+                val enlace = if (hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE) hit.extra else null
+                val nueva = Tab(crearWebView())
+                porWeb[nueva.web] = nueva
+                setupWebView(nueva)
+                nueva.pendiente = Pendiente(abre, enlace, tocoEnlace, permitido)
                 (resultMsg.obj as WebView.WebViewTransport).webView = nueva.web
                 resultMsg.sendToTarget()
+                // Si en un rato no ha ido a ninguna parte (las que se abren en blanco y luego saltan a un anuncio)
+                handler.postDelayed({ if (nueva.pendiente != null) resolverPendiente(nueva, nueva.web.url ?: "about:blank", fin = true) }, 3000)
                 return true
             }
 
             override fun onCloseWindow(window: WebView) {
                 val i = tabs.indexOfFirst { it.web == window }
                 if (i >= 0) closeTab(i)
+                else porWeb[window]?.let { if (it.pendiente != null) descartarPendiente(it) }
             }
 
             override fun onShowCustomView(view: View, callback: CustomViewCallback) { entrarPantallaCompleta(view, callback) }
@@ -607,31 +843,278 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------- Bloqueador: CSS que esconde los huecos de anuncios ----------
-
-    /** El CSS general entra al empezar cada documento (también en iframes), antes de pintar nada. */
-    private fun registrarCssGeneral(t: Tab) {
-        if (!adblock || t.scriptGeneral != null || !Adblock.listo) return
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
-        val js = Adblock.jsEstilo("nav-ab-g", Adblock.cssGeneral())
-        if (js.isEmpty()) return
-        try { t.scriptGeneral = WebViewCompat.addDocumentStartJavaScript(t.web, js, setOf("*")) } catch (e: Exception) {}
-    }
-
-    private fun quitarCssGeneral() {
-        tabs.forEach { t -> try { t.scriptGeneral?.remove() } catch (e: Exception) {}; t.scriptGeneral = null }
-    }
-
-    private fun inyectarCss(view: WebView, url: String?) {
-        if (!adblock || !Adblock.listo || url == null || !url.startsWith("http")) return
-        val host = Uri.parse(url).host ?: return
-        val t = porWeb[view]
-        if (t?.scriptGeneral == null) {
-            val g = Adblock.jsEstilo("nav-ab-g", Adblock.cssGeneral())
-            if (g.isNotEmpty()) view.evaluateJavascript(g, null)
+    /** Los enlaces naviris:// de la página de inicio. */
+    private fun enlaceHub(u: Uri, view: WebView) {
+        when (u.host) {
+            "update" -> checkUpdate(false)
+            "buscar" -> { val q = u.getQueryParameter("q") ?: ""; if (q.isNotBlank()) cargar(urlDeBusqueda(q), porWeb[view] ?: tab) }
+            "cuenta" -> mostrarCuenta()
+            "escudo" -> mostrarEscudo()
+            "acceso" -> editarAcceso(u.getQueryParameter("i")?.toIntOrNull() ?: -1)
         }
-        val d = Adblock.jsEstilo("nav-ab-d", Adblock.cssDe(host))
-        if (d.isNotEmpty()) view.evaluateJavascript(d, null)
+    }
+
+    // ---------- Bloqueador ----------
+
+    /** El motor decide; aquí se cuenta y se da la respuesta al WebView. */
+    private fun bloqueo(url: String, origen: String, tipo: String, t: Tab?): WebResourceResponse? {
+        var r = Adblock.comprobar(url, origen, tipo.ifEmpty { "script" })
+        if (r == null && tipo.isEmpty()) r = Adblock.comprobar(url, origen, "xmlhttprequest")
+        r ?: return null
+        if (t != null) contar(t) else totalBloqueados.incrementAndGet()
+        if (r.startsWith("data:")) respuestaData(r)?.let { return it }
+        // Con un error HTTP la web ve que no cargó (onerror en scripts e imágenes). fetch y XHR
+        // los corta antes JS_COSMETICO, para que fallen como con la red caída, igual que en Brave
+        return WebResourceResponse("text/plain", "utf-8", 403, "Blocked", mapOf("Cache-Control" to "no-store"), java.io.ByteArrayInputStream(ByteArray(0)))
+    }
+
+    private fun contar(t: Tab) {
+        t.bloqueados.incrementAndGet()
+        totalBloqueados.incrementAndGet()
+        if (t === tabs.getOrNull(current)) handler.removeCallbacks(pintaEscudoLuego).also { handler.postDelayed(pintaEscudoLuego, 250) }
+    }
+    private val pintaEscudoLuego = Runnable { pintarEscudo() }
+
+    /** Los sustitutos de `$redirect` (un vídeo vacío, un script que no hace nada…) para que la web no se rompa. */
+    private fun respuestaData(d: String): WebResourceResponse? = try {
+        val cab = d.substringAfter("data:").substringBefore(',')
+        val cuerpo = d.substringAfter(',')
+        val mime = cab.substringBefore(';').ifBlank { "text/plain" }
+        val bytes = if (cab.endsWith(";base64")) Base64.decode(cuerpo, Base64.DEFAULT) else Uri.decode(cuerpo).toByteArray()
+        WebResourceResponse(mime, "utf-8", java.io.ByteArrayInputStream(bytes))
+    } catch (e: Exception) { null }
+
+    /** De qué tipo es una petición (el motor de Brave lo necesita). "" = no se sabe: script o datos. */
+    private fun tipoDe(r: WebResourceRequest): String {
+        val h = r.requestHeaders
+        (h["Sec-Fetch-Dest"] ?: h["sec-fetch-dest"])?.let {
+            return when (it) {
+                "script", "serviceworker", "sharedworker", "worker" -> "script"
+                "image" -> "image"; "style" -> "stylesheet"; "iframe", "frame", "embed", "object" -> "sub_frame"
+                "font" -> "font"; "video", "audio", "track" -> "media"; "empty" -> "xmlhttprequest"
+                else -> "other"
+            }
+        }
+        val accept = h["Accept"] ?: h["accept"] ?: ""
+        if (accept.startsWith("text/html")) return "sub_frame"
+        if (accept.startsWith("image/")) return "image"
+        if (accept.startsWith("text/css")) return "stylesheet"
+        val p = (r.url.path ?: "").lowercase()
+        return when {
+            p.endsWith(".js") || p.endsWith(".mjs") -> "script"
+            p.endsWith(".css") -> "stylesheet"
+            Regex("\\.(png|jpe?g|gif|webp|avif|svg|ico|bmp)$").containsMatchIn(p) -> "image"
+            Regex("\\.(mp4|webm|m3u8|mpd|ts|m4s|mp3|m4a|aac|ogg)$").containsMatchIn(p) -> "media"
+            Regex("\\.(woff2?|ttf|otf|eot)$").containsMatchIn(p) -> "font"
+            else -> ""
+        }
+    }
+
+    /** Lo que hacen los service workers (YouTube, por ejemplo, sirve mucho desde el suyo) también pasa por el bloqueador. */
+    private fun bloqueoEnServiceWorkers() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE) ||
+            !WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST)) return
+        try {
+            ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(object : ServiceWorkerClientCompat() {
+                override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? {
+                    if (!adblock) return null
+                    val u = request.url
+                    if (u.scheme != "http" && u.scheme != "https") return null
+                    if (Cuenta.bloqueadorApagadoEn(u.host ?: "")) return null
+                    return bloqueo(u.toString(), "${u.scheme}://${u.host}/", tipoDe(request), null)
+                }
+            })
+        } catch (e: Exception) {}
+    }
+
+    private fun origenDe(u: Uri): String? {
+        val s = u.scheme; val h = u.host ?: return null
+        if (s != "http" && s != "https") return null
+        return "$s://$h" + if (u.port > 0) ":${u.port}" else ""
+    }
+
+    /**
+     * Deja registrados, para cuando se cree el documento de esa web (en la pestaña o en un iframe),
+     * su CSS y sus scriptlets. Va ANTES de que la página exista, así los scriptlets llegan a tiempo
+     * y no les afecta la CSP de la web. Devuelve el JS si es la primera vez para esa web (para
+     * meterlo también a mano si el documento ya existía), o null.
+     */
+    private fun prepararSitio(t: Tab, url: String, esperar: Boolean): String? {
+        if (!adblock || !scriptsAlEmpezar || !Adblock.listo) return null
+        val u = Uri.parse(url)
+        val o = origenDe(u) ?: return null
+        if (Cuenta.bloqueadorApagadoEn(u.host ?: "")) return null
+        synchronized(t.sitios) { if (t.sitios.containsKey(o)) return null; t.sitios[o] = null }
+        val c = Adblock.cosmetico(url)
+        val js = Adblock.jsEstilo("nav-ab-s", c.css) + c.script
+        if (js.isEmpty()) return null
+        val w = t.web
+        val registrar = Runnable {
+            if (t.web !== w) return@Runnable
+            try {
+                val hnd = WebViewCompat.addDocumentStartJavaScript(w, js, setOf(o))
+                synchronized(t.sitios) {
+                    t.sitios[o] = hnd
+                    // Tope por pestaña: los de las webs más viejas se quitan
+                    while (t.sitios.size > 80) { val k = t.sitios.keys.first(); try { t.sitios.remove(k)?.remove() } catch (e: Exception) {} }
+                }
+            } catch (e: Exception) {}
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) registrar.run()
+        else {
+            val l = CountDownLatch(1)
+            handler.post { registrar.run(); l.countDown() }
+            // La petición del documento espera un instante a que el script quede puesto
+            if (esperar) try { l.await(400, TimeUnit.MILLISECONDS) } catch (e: Exception) {}
+        }
+        return js
+    }
+
+    /** El script genérico va en todas las webs (también en iframes), antes de pintar nada. */
+    private fun registrarCssGeneral(t: Tab) {
+        if (!adblock || t.scriptGeneral != null || !Adblock.listo || !scriptsAlEmpezar) return
+        try { t.scriptGeneral = WebViewCompat.addDocumentStartJavaScript(t.web, JS_COSMETICO, setOf("*")) } catch (e: Exception) {}
+    }
+
+    private fun quitarScripts(t: Tab) {
+        try { t.scriptGeneral?.remove() } catch (e: Exception) {}
+        t.scriptGeneral = null
+        synchronized(t.sitios) { t.sitios.values.forEach { try { it?.remove() } catch (e: Exception) {} }; t.sitios.clear() }
+    }
+
+    /** Lo único que ve una web de Naviris: le pasa sus clases e ids y recibe qué esconder. */
+    private inner class PuenteBloqueador(private val t: Tab) {
+        /** ¿Se corta este fetch/XHR? (sí → la web lo ve fallar como sin red) */
+        @JavascriptInterface
+        fun bloq(url: String?, pagina: String?): Boolean {
+            if (!adblock || t.sinBloqueo || url == null || !url.startsWith("http")) return false
+            val r = try { Adblock.comprobar(url, pagina ?: t.urlPagina, "xmlhttprequest") } catch (e: Throwable) { null }
+            if (r != "") return false // nada que bloquear, o tiene sustituto (eso lo da shouldInterceptRequest)
+            contar(t)
+            return true
+        }
+
+        @JavascriptInterface
+        fun sel(url: String?, clases: String?, ids: String?): String {
+            if (!adblock || url == null || !url.startsWith("http")) return ""
+            val host = try { Uri.parse(url).host ?: "" } catch (e: Exception) { "" }
+            if (Cuenta.bloqueadorApagadoEn(host)) return ""
+            return try { Adblock.claseId(url, clases ?: "[]", ids ?: "[]") } catch (e: Throwable) { "" }
+        }
+    }
+
+    // ---------- Ventanas emergentes y redirecciones de publicidad ----------
+
+    /** Webs donde un inicio de sesión abre una ventana de otra web (Google, Apple, PayPal…). */
+    private val SITIOS_DE_ENTRADA = setOf(
+        "google.com", "apple.com", "microsoftonline.com", "live.com", "microsoft.com", "facebook.com", "github.com",
+        "discord.com", "twitter.com", "x.com", "paypal.com", "stripe.com", "spotify.com", "twitch.tv", "steamcommunity.com",
+        "steampowered.com", "auth0.com", "okta.com", "yahoo.com", "amazon.com", "tiktok.com", "instagram.com", "linkedin.com",
+        "mercadopago.com", "mercadolibre.com", "epicgames.com", "playstation.com", "xbox.com", "riotgames.com"
+    )
+
+    /**
+     * Decide qué hacer con una ventana que abrió una web, en cuanto se sabe adónde va.
+     * true = se enseña como pestaña; false = era publicidad y se cerró.
+     */
+    private fun resolverPendiente(t: Tab, url: String, fin: Boolean = false): Boolean {
+        val p = t.pendiente ?: return true
+        val enBlanco = url.isBlank() || url.startsWith("about:")
+        if (enBlanco && !fin) return true // aún no va a ninguna parte
+        t.pendiente = null
+        if (enBlanco) {
+            // Se abrió en blanco y no fue a ningún sitio: si nadie tocó un enlace, fuera
+            if (p.tocoEnlace || p.permitido) aceptarPendiente(t) else descartarPendiente(t)
+            return p.tocoEnlace || p.permitido
+        }
+        val sitio = p.abre.hostPagina
+        val conBloqueo = adblock && !p.abre.sinBloqueo
+        val host = Uri.parse(url).host ?: ""
+        val mismoSitio = host.isNotEmpty() && Adblock.base(host) == Adblock.base(sitio)
+        val deEnlace = p.enlace?.let { Uri.parse(it).host }?.let { Adblock.base(it) == Adblock.base(host) } ?: false
+        val esEntrada = Adblock.base(host) in SITIOS_DE_ENTRADA
+        when {
+            conBloqueo && Adblock.bloquearEmergente(url, p.abre.urlPagina) -> {
+                descartarPendiente(t); contar(p.abre)
+                avisoEmergente(sitio, url, "Ventana de publicidad bloqueada")
+                return false
+            }
+            // Tocaste algo que no era ese enlace y la web abrió OTRA web: así funcionan los anuncios
+            // de las webs de series y películas («al tocar el vídeo se abre una pestaña»)
+            conBloqueo && !p.permitido && !mismoSitio && !deEnlace && !esEntrada -> {
+                descartarPendiente(t); contar(p.abre)
+                avisoEmergente(sitio, url, "Ventana emergente bloqueada")
+                return false
+            }
+        }
+        aceptarPendiente(t)
+        return true
+    }
+
+    private fun aceptarPendiente(t: Tab) {
+        if (tabs.contains(t)) return
+        capturar(tab)
+        container.addView(t.web)
+        t.web.visibility = View.GONE
+        tabs.add(t)
+        switchTab(tabs.size - 1)
+    }
+
+    private fun descartarPendiente(t: Tab) {
+        t.pendiente = null
+        porWeb.remove(t.web)
+        handler.post { try { t.web.stopLoading(); t.web.destroy() } catch (e: Exception) {} }
+    }
+
+    private fun emergentesPermitidas(): Set<String> = prefs.getStringSet("emergentes", emptySet())!!
+    private var ultimoAviso = 0L
+
+    private fun avisoEmergente(host: String, url: String?, texto: String) {
+        val ahora = System.currentTimeMillis()
+        if (host.isEmpty() || ahora - ultimoAviso < 2500) return
+        ultimoAviso = ahora
+        Snackbar.make(container, texto, Snackbar.LENGTH_LONG)
+            .setAnchorView(barraAbajo)
+            .setAction("Permitir aquí") {
+                prefs.edit().putStringSet("emergentes", emergentesPermitidas() + host).apply()
+                if (url != null) newTab(url, enfocar = false) else toast("Ventanas permitidas en $host")
+            }.show()
+    }
+
+    private fun avisoRedireccion(view: WebView, url: String) {
+        val ahora = System.currentTimeMillis()
+        if (ahora - ultimoAviso < 2500) return
+        ultimoAviso = ahora
+        Snackbar.make(container, "Redirección a publicidad bloqueada", Snackbar.LENGTH_LONG)
+            .setAnchorView(barraAbajo)
+            .setAction("Abrir igual") { view.loadUrl(url) } // loadUrl no vuelve a pasar por el bloqueo
+            .show()
+    }
+
+    // ---------- Barra de arriba ----------
+
+    private fun pintarIconoSitio(enfocada: Boolean) {
+        val u = if (tabs.isEmpty()) null else web.url
+        icSitio.setImageResource(
+            when {
+                enfocada || u == null || u == HOME -> R.drawable.ic_buscar
+                u.startsWith("https://") -> R.drawable.ic_candado
+                else -> R.drawable.ic_info
+            }
+        )
+    }
+
+    private fun pintarEscudo() {
+        if (tabs.isEmpty()) return
+        val apagado = !adblock || tab.sinBloqueo
+        icEscudo.imageTintList = android.content.res.ColorStateList.valueOf(getColor(if (apagado) R.color.dim else R.color.marca))
+        val n = tab.bloqueados.get()
+        if (apagado || n <= 0) escudoN.visibility = View.GONE
+        else {
+            val txt = if (n > 99) "99+" else n.toString()
+            if (escudoN.visibility != View.VISIBLE) { escudoN.scaleX = 0f; escudoN.scaleY = 0f; escudoN.visibility = View.VISIBLE; escudoN.animate().scaleX(1f).scaleY(1f).setDuration(160).start() }
+            escudoN.text = txt
+        }
     }
 
     private fun urlDeBusqueda(q: String) = BUSCADORES[buscador]!!.second + Uri.encode(q)
@@ -645,24 +1128,10 @@ class MainActivity : AppCompatActivity() {
             else -> urlDeBusqueda(t)
         }
         urlBar.dismissDropDown()
-        web.loadUrl(url)
+        cargar(url)
         hideKeyboard()
+        urlBar.clearFocus()
         web.requestFocus()
-    }
-
-    // ---------- Ventanas emergentes ----------
-
-    private fun emergentesPermitidas(): Set<String> = prefs.getStringSet("emergentes", emptySet())!!
-    private var ultimoAvisoEmergente = ""
-
-    private fun avisoEmergente(host: String) {
-        if (host.isEmpty() || ultimoAvisoEmergente == host) return
-        ultimoAvisoEmergente = host
-        Snackbar.make(container, "Ventana emergente bloqueada", Snackbar.LENGTH_LONG)
-            .setAction("Permitir en este sitio") {
-                prefs.edit().putStringSet("emergentes", emergentesPermitidas() + host).apply()
-                toast("Ventanas permitidas en $host")
-            }.show()
     }
 
     // ---------- Permisos de las webs (cámara, micro, ubicación), recordados por sitio ----------
@@ -855,64 +1324,198 @@ class MainActivity : AppCompatActivity() {
         web.loadUrl("https://translate.google.com/translate?sl=auto&tl=${Traductor.idiomaDestino()}&u=" + Uri.encode(u))
     }
 
-    // ---------- Menú ----------
+    // ---------- Menú: hoja con botones grandes, como Brave y Edge ----------
 
-    private fun showMenu(anchor: View) {
-        val pm = PopupMenu(this, anchor)
-        pm.menu.add("Inicio")
-        pm.menu.add("Nueva pestaña")
-        pm.menu.add("Marcadores")
-        pm.menu.add("Historial")
-        pm.menu.add("Descargas")
-        pm.menu.add("Rat Tool — descargar vídeo")
-        pm.menu.add("Minireproductor")
-        pm.menu.add("Traducir página")
-        pm.menu.add("Contraseñas")
-        pm.menu.add("Buscar en página")
-        pm.menu.add(if (tab.desktopMode) "Modo escritorio: ON" else "Modo escritorio: OFF")
-        val n = tab.bloqueados.get()
-        pm.menu.add(if (adblock) "Bloqueo de anuncios: ON" + (if (n > 0) " · $n en esta página" else "") else "Bloqueo de anuncios: OFF")
-        pm.menu.add("Compartir")
-        pm.menu.add("Ajustes")
-        // La versión va en el propio texto: así se ve cuál tienes sin entrar en «Acerca de»
-        pm.menu.add("Buscar actualización · tienes la ${appVersion()}")
-        pm.menu.add("Acerca de Naviris")
-        pm.setOnMenuItemClickListener { item ->
-            val title = item.title.toString()
-            when {
-                title == "Inicio" -> web.loadUrl(HOME)
-                title == "Nueva pestaña" -> newTab(HOME)
-                title == "Marcadores" -> showBookmarks()
-                title == "Historial" -> showHistory()
-                title == "Descargas" -> showDownloads()
-                title.startsWith("Rat Tool") -> openRatTool()
-                title == "Minireproductor" -> entrarMinireproductor(true)
-                title == "Traducir página" -> traducirPagina()
-                title == "Contraseñas" -> startActivity(Intent(this, PasswordActivity::class.java))
-                title == "Buscar en página" -> openFindBar()
-                title.startsWith("Modo escritorio") -> toggleDesktopMode()
-                title.startsWith("Bloqueo") -> cambiarBloqueador(!adblock)
-                title == "Compartir" -> shareUrl()
-                title == "Ajustes" -> showAjustes()
-                title.startsWith("Buscar actualización") -> checkUpdate(false)
-                title.startsWith("Acerca de") -> showAbout()
-            }
-            true
-        }
-        pm.show()
+    private fun mostrarMenu() {
+        val (d, col) = Hojas.nueva(this)
+        val u = currentBookmarkable()
+        val marcado = u != null && Cuenta.tieneMarcador(u)
+        val acciones = listOf(
+            Accion(if (marcado) R.drawable.ic_marcado else R.drawable.ic_marcar, if (marcado) "Guardado" else "Guardar", marcado) { toggleBookmark() },
+            Accion(R.drawable.ic_marcadores, "Marcadores") { showBookmarks() },
+            Accion(R.drawable.ic_historial, "Historial") { showHistory() },
+            Accion(R.drawable.ic_descargas, "Descargas") { showDownloads() },
+            Accion(R.drawable.ic_traducir, "Traducir") { traducirPagina() },
+            Accion(R.drawable.ic_pip, "Minirepro­ductor") { entrarMinireproductor(true) },
+            Accion(R.drawable.ic_rat, "Rat Tool") { openRatTool() },
+            Accion(R.drawable.ic_buscarpagina, "Buscar en la página") { openFindBar() },
+            Accion(R.drawable.ic_escritorio, "Versión de escritorio", tab.desktopMode) { toggleDesktopMode() },
+            Accion(R.drawable.ic_compartir, "Compartir") { shareUrl() },
+            Accion(R.drawable.ic_claves, "Contraseñas") { startActivity(Intent(this, PasswordActivity::class.java)) },
+            Accion(R.drawable.ic_ajustes, "Ajustes") { showAjustes() }
+        )
+        col.addView(Hojas.rejilla(this, acciones) { d.dismiss() })
+        col.addView(Hojas.separador(this))
+        col.addView(Hojas.fila(this, Fila(R.drawable.ic_cuenta,
+            if (Cuenta.sesion) Cuenta.nombre else "Iniciar sesión",
+            if (Cuenta.sesion) "Marcadores y accesos sincronizados con el ordenador" else "Sincroniza con Naviris del ordenador") { mostrarCuenta() }) { d.dismiss() })
+        col.addView(Hojas.fila(this, Fila(R.drawable.ic_actualizar, "Buscar actualización", "Tienes la ${appVersion()}") { checkUpdate(false) }) { d.dismiss() })
+        col.addView(Hojas.fila(this, Fila(R.drawable.ic_info, "Acerca de Naviris") { showAbout() }) { d.dismiss() })
+        d.show()
     }
 
     private fun cambiarBloqueador(on: Boolean) {
         adblock = on
         prefs.edit().putBoolean("adblock", adblock).apply()
-        if (on) tabs.forEach { registrarCssGeneral(it) } else quitarCssGeneral()
-        toast(if (adblock) "Bloqueador activado" else "Bloqueador desactivado")
+        if (on) tabs.forEach { registrarCssGeneral(it) } else tabs.forEach { quitarScripts(it) }
+        pintarEscudo()
         web.reload()
     }
 
-    // ---------- Ajustes ----------
+    // ---------- Escudo: lo bloqueado en esta página y el interruptor por sitio ----------
 
-    private fun siNo(b: Boolean) = if (b) "Sí" else "No"
+    private fun mostrarEscudo() {
+        val host = tab.hostPagina.removePrefix("www.")
+        val enWeb = host.isNotEmpty() && (web.url ?: "").startsWith("http")
+        val (d, col) = Hojas.nueva(this)
+        val cab = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(Hojas.dp(this@MainActivity, 22f), Hojas.dp(this@MainActivity, 4f), Hojas.dp(this@MainActivity, 22f), Hojas.dp(this@MainActivity, 12f))
+        }
+        val n = tab.bloqueados.get()
+        cab.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_escudo)
+            imageTintList = android.content.res.ColorStateList.valueOf(getColor(if (!adblock || tab.sinBloqueo) R.color.dim else R.color.marca))
+        }, LinearLayout.LayoutParams(Hojas.dp(this, 40f), Hojas.dp(this, 40f)))
+        cab.addView(TextView(this).apply {
+            text = if (enWeb) host else "Bloqueador de Naviris"
+            textSize = 17f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.text)); gravity = Gravity.CENTER
+            setPadding(0, Hojas.dp(this@MainActivity, 8f), 0, 0)
+        })
+        cab.addView(TextView(this).apply {
+            text = when {
+                !adblock -> "El bloqueador está apagado"
+                tab.sinBloqueo -> "Apagado en esta web"
+                !enWeb -> "${"%,d".format(totalBloqueados.get()).replace(',', '.')} anuncios y rastreadores bloqueados en total"
+                n == 0 -> "Nada bloqueado en esta página"
+                n == 1 -> "1 anuncio o rastreador bloqueado en esta página"
+                else -> "$n anuncios y rastreadores bloqueados en esta página"
+            }
+            textSize = 13.5f; setTextColor(getColor(R.color.muted)); gravity = Gravity.CENTER
+            setPadding(0, Hojas.dp(this@MainActivity, 4f), 0, 0)
+        })
+        col.addView(cab)
+        col.addView(Hojas.separador(this))
+        if (enWeb && adblock) col.addView(Hojas.fila(this, Fila(R.drawable.ic_escudo, "Bloquear anuncios en esta web",
+            "Si una web no funciona bien, apágalo solo aquí. Se sincroniza con el ordenador", interruptor = !tab.sinBloqueo) {
+            val apagar = !tab.sinBloqueo
+            Cuenta.cambiarListaBlanca(host, apagar)
+            tabs.filter { it.hostPagina.removePrefix("www.").endsWith(host) }.forEach { it.sinBloqueo = apagar }
+            pintarEscudo()
+            d.setOnDismissListener { web.reload() }
+        }) { d.dismiss() })
+        if (enWeb && adblock) {
+            val permitidas = tab.hostPagina in emergentesPermitidas()
+            col.addView(Hojas.fila(this, Fila(R.drawable.ic_pestana, "Permitir ventanas emergentes", "Solo en esta web", interruptor = permitidas) {
+                val s = emergentesPermitidas().toMutableSet()
+                if (!s.remove(tab.hostPagina)) s.add(tab.hostPagina)
+                prefs.edit().putStringSet("emergentes", s).apply()
+            }) { d.dismiss() })
+        }
+        col.addView(Hojas.fila(this, Fila(R.drawable.ic_escudo, "Bloqueador en todas las webs",
+            "${"%,d".format(Adblock.reglas).replace(',', '.')} reglas · las mismas listas que Brave", interruptor = adblock) {
+            d.setOnDismissListener { cambiarBloqueador(!adblock) }
+        }) { d.dismiss() })
+        d.show()
+    }
+
+    // ---------- Cuenta: la misma del Naviris del ordenador ----------
+
+    private fun mostrarCuenta() {
+        if (!Cuenta.sesion) { entrarEnCuenta(); return }
+        val cuando = Cuenta.ultimaSync.let {
+            if (it == 0L) "aún no" else java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale("es")).format(java.util.Date(it))
+        }
+        Hojas.lista(this, Cuenta.nombre, listOf(
+            Fila(R.drawable.ic_cuenta, Cuenta.email ?: "", "Marcadores, accesos, fondo y webs sin bloqueador") {},
+            Fila(R.drawable.ic_sincronizar, "Sincronizar ahora", "Última vez: $cuando") {
+                Cuenta.bajar(); Cuenta.subirLuego(); toast("Sincronizando…")
+            },
+            Fila(R.drawable.ic_cerrar, "Cerrar sesión", "Lo guardado en el móvil se queda", peligro = true) {
+                Cuenta.salir(); toast("Sesión cerrada"); tabs.forEach { t -> if (t.web.url == HOME) pintarHub(t.web) }
+            }
+        ))
+    }
+
+    private fun entrarEnCuenta() {
+        val (d, col) = Hojas.nueva(this, "Tu cuenta de Naviris")
+        val pad = Hojas.dp(this, 22f)
+        col.addView(TextView(this).apply {
+            text = "La misma del Naviris del ordenador: tus marcadores, accesos y fondo, en los dos sitios."
+            textSize = 13.5f; setTextColor(getColor(R.color.muted)); setPadding(pad, 0, pad, Hojas.dp(this@MainActivity, 14f))
+        })
+        fun campo(pista: String, tipo: Int) = EditText(this).apply {
+            // setSingleLine antes que inputType: al revés quita el ocultar de la contraseña
+            hint = pista; setSingleLine(true); inputType = tipo
+            setBackgroundResource(R.drawable.pildora); setPadding(pad, 0, pad, 0)
+            setTextColor(getColor(R.color.text)); setHintTextColor(getColor(R.color.dim)); textSize = 15f
+        }
+        val correo = campo("Correo", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        val clave = campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD).apply {
+            transformationMethod = android.text.method.PasswordTransformationMethod.getInstance(); typeface = android.graphics.Typeface.DEFAULT
+        }
+        val lp = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Hojas.dp(this, 50f)).apply { marginStart = Hojas.dp(this@MainActivity, 18f); marginEnd = Hojas.dp(this@MainActivity, 18f); bottomMargin = Hojas.dp(this@MainActivity, 10f) } }
+        col.addView(correo, lp()); col.addView(clave, lp())
+        val error = TextView(this).apply { textSize = 13f; setTextColor(getColor(R.color.danger)); setPadding(pad, 0, pad, Hojas.dp(this@MainActivity, 6f)); visibility = View.GONE }
+        col.addView(error)
+        val botones = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(Hojas.dp(this@MainActivity, 18f), Hojas.dp(this@MainActivity, 4f), Hojas.dp(this@MainActivity, 18f), 0) }
+        val crear = com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Crear cuenta"; isAllCaps = false; setTextColor(getColor(R.color.text))
+        }
+        val entrar = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Entrar"; isAllCaps = false; setBackgroundColor(getColor(R.color.marca)); setTextColor(getColor(R.color.bg))
+        }
+        botones.addView(crear, LinearLayout.LayoutParams(0, Hojas.dp(this, 52f), 1f).apply { marginEnd = Hojas.dp(this@MainActivity, 8f) })
+        botones.addView(entrar, LinearLayout.LayoutParams(0, Hojas.dp(this, 52f), 1f))
+        col.addView(botones)
+        fun ir(nueva: Boolean) {
+            val c = correo.text.toString().trim(); val k = clave.text.toString()
+            if (!c.contains('@') || k.length < 6) { error.text = "Escribe tu correo y una contraseña de 6 letras o más"; error.visibility = View.VISIBLE; return }
+            entrar.isEnabled = false; crear.isEnabled = false; error.visibility = View.GONE
+            Cuenta.entrar(c, k, nueva) { e ->
+                entrar.isEnabled = true; crear.isEnabled = true
+                if (e == null) {
+                    d.dismiss(); hideKeyboard(); toast("Sesión iniciada: sincronizado con el ordenador")
+                    tabs.forEach { t -> if (t.web.url == HOME) pintarHub(t.web) }
+                    refreshSuggestions()
+                } else { error.text = e; error.visibility = View.VISIBLE }
+            }
+        }
+        entrar.setOnClickListener { ir(false) }
+        crear.setOnClickListener { ir(true) }
+        clave.setOnEditorActionListener { _, _, _ -> ir(false); true }
+        d.show()
+    }
+
+    // ---------- Accesos de la página de inicio (los mismos que en el ordenador) ----------
+
+    private fun editarAcceso(i: Int) {
+        val arr = Cuenta.accesos()
+        val actual = arr.optJSONObject(i)
+        val caja = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Hojas.dp(this@MainActivity, 22f), Hojas.dp(this@MainActivity, 8f), Hojas.dp(this@MainActivity, 22f), 0) }
+        val nombre = EditText(this).apply { hint = "Nombre"; setSingleLine(true); setText(actual?.optString("name") ?: "") }
+        val url = EditText(this).apply { hint = "Dirección"; setSingleLine(true); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; setText(actual?.optString("url") ?: "") }
+        caja.addView(nombre); caja.addView(url)
+        val b = AlertDialog.Builder(this)
+            .setTitle(if (actual == null) "Añadir acceso" else "Cambiar acceso")
+            .setView(caja)
+            .setPositiveButton("Guardar") { _, _ ->
+                var u = url.text.toString().trim()
+                if (u.isEmpty()) return@setPositiveButton
+                if (!u.startsWith("http")) u = "https://$u"
+                val n = nombre.text.toString().trim().ifEmpty { Uri.parse(u).host?.removePrefix("www.")?.substringBefore('.')?.replaceFirstChar { it.uppercase() } ?: u }
+                val o = JSONObject().put("name", n).put("url", u)
+                if (actual == null) arr.put(o) else arr.put(i, o)
+                Cuenta.guardarAccesos(arr); pintarHub(web)
+            }
+            .setNegativeButton("Cancelar", null)
+        if (actual != null) b.setNeutralButton("Quitar") { _, _ ->
+            arr.remove(i); Cuenta.guardarAccesos(arr); pintarHub(web)
+        }
+        b.show()
+    }
+
+    // ---------- Ajustes ----------
 
     private fun showAjustes() {
         val tema = when (prefs.getString("tema", "sistema")) { "claro" -> "Claro"; "oscuro" -> "Oscuro"; else -> "Como el sistema" }
@@ -920,131 +1523,101 @@ class MainActivity : AppCompatActivity() {
         val fechaListas = Adblock.actualizado(this).let {
             if (it == 0L) "sin bajar aún" else java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale("es")).format(java.util.Date(it))
         }
-        val items = arrayOf(
-            "Tema: $tema",
-            "Buscador: ${BUSCADORES[buscador]!!.first}",
-            "Sugerencias del buscador al escribir: ${siNo(sugerenciasOnline)}",
-            "Dormir pestañas sin usar: " + if (dormirMin <= 0) "Nunca" else "tras $dormirMin min",
-            "Minireproductor al salir con un vídeo: ${siNo(prefs.getBoolean("pipAuto", true))}",
-            "Oscurecer las webs en modo oscuro: ${siNo(prefs.getBoolean("oscurecerWebs", false))}",
-            "Bloqueador: ${"%,d".format(Adblock.reglas).replace(',', '.')} reglas · listas del $fechaListas (tocar para actualizar)",
-            "Borrar permisos y ventanas permitidas de los sitios"
-        )
-        AlertDialog.Builder(this)
-            .setTitle("Ajustes")
-            .setItems(items) { _, i ->
-                when (i) {
-                    0 -> elegir("Tema", listOf("sistema" to "Como el sistema", "claro" to "Claro", "oscuro" to "Oscuro"),
-                        prefs.getString("tema", "sistema")!!) { v -> prefs.edit().putString("tema", v).apply(); aplicarTema() }
-                    1 -> elegir("Buscador", BUSCADORES.map { it.key to it.value.first }, buscador) { v ->
-                        buscador = v; prefs.edit().putString("buscador", v).apply(); showAjustes()
-                    }
-                    2 -> { sugerenciasOnline = !sugerenciasOnline; prefs.edit().putBoolean("sugerencias", sugerenciasOnline).apply(); showAjustes() }
-                    3 -> elegir("Dormir pestañas sin usar", listOf("15" to "Tras 15 min", "30" to "Tras 30 min", "60" to "Tras 1 hora", "0" to "Nunca"),
-                        dormirMin.toString()) { v -> prefs.edit().putInt("dormirMin", v.toInt()).apply(); showAjustes() }
-                    4 -> { prefs.edit().putBoolean("pipAuto", !prefs.getBoolean("pipAuto", true)).apply(); actualizarPipAuto(); showAjustes() }
-                    5 -> {
-                        prefs.edit().putBoolean("oscurecerWebs", !prefs.getBoolean("oscurecerWebs", false)).apply()
-                        tabs.forEach { aplicarOscurecer(it.web) }
-                        if (!WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING))
-                            toast("Tu versión de WebView no lo permite: actualiza «Android System WebView»")
-                        showAjustes()
-                    }
-                    6 -> {
-                        toast("Actualizando las listas del bloqueador…")
-                        Adblock.iniciar(this, forzar = true) {
-                            runOnUiThread {
-                                quitarCssGeneral(); tabs.forEach { registrarCssGeneral(it) }
-                                toast("Bloqueador al día: ${Adblock.reglas} reglas")
-                            }
-                        }
-                    }
-                    7 -> AlertDialog.Builder(this)
-                        .setTitle("Borrar permisos")
-                        .setMessage("Las webs volverán a preguntar antes de usar la cámara, el micrófono o la ubicación, y se bloquearán otra vez sus ventanas emergentes.")
-                        .setPositiveButton("Borrar") { _, _ ->
-                            prefs.edit().remove("permisosSitio").remove("emergentes").apply()
-                            GeolocationPermissions.getInstance().clearAll()
-                            toast("Permisos borrados")
-                        }
-                        .setNegativeButton("Cancelar", null)
-                        .show()
+        Hojas.lista(this, "Ajustes", listOf(
+            Fila(R.drawable.ic_oscuro, "Tema", tema) {
+                elegir("Tema", listOf("sistema" to "Como el sistema", "claro" to "Claro", "oscuro" to "Oscuro"),
+                    prefs.getString("tema", "sistema")!!) { v -> prefs.edit().putString("tema", v).apply(); aplicarTema() }
+            },
+            Fila(R.drawable.ic_buscar, "Buscador", BUSCADORES[buscador]!!.first) {
+                elegir("Buscador", BUSCADORES.map { it.key to it.value.first }, buscador) { v ->
+                    buscador = v; prefs.edit().putString("buscador", v).apply(); showAjustes()
                 }
+            },
+            Fila(R.drawable.ic_buscar, "Sugerencias del buscador al escribir", null, interruptor = sugerenciasOnline) {
+                sugerenciasOnline = !sugerenciasOnline; prefs.edit().putBoolean("sugerencias", sugerenciasOnline).apply()
+            },
+            Fila(R.drawable.ic_pestana, "Dormir pestañas sin usar", if (dormirMin <= 0) "Nunca" else "Tras $dormirMin min") {
+                elegir("Dormir pestañas sin usar", listOf("15" to "Tras 15 min", "30" to "Tras 30 min", "60" to "Tras 1 hora", "0" to "Nunca"),
+                    dormirMin.toString()) { v -> prefs.edit().putInt("dormirMin", v.toInt()).apply(); showAjustes() }
+            },
+            Fila(R.drawable.ic_pip, "Minireproductor al salir con un vídeo", null, interruptor = prefs.getBoolean("pipAuto", true)) {
+                prefs.edit().putBoolean("pipAuto", !prefs.getBoolean("pipAuto", true)).apply(); actualizarPipAuto()
+            },
+            Fila(R.drawable.ic_oscuro, "Oscurecer las webs en modo oscuro", null, interruptor = prefs.getBoolean("oscurecerWebs", false)) {
+                prefs.edit().putBoolean("oscurecerWebs", !prefs.getBoolean("oscurecerWebs", false)).apply()
+                tabs.forEach { aplicarOscurecer(it.web) }
+                if (!WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING))
+                    toast("Tu versión de WebView no lo permite: actualiza «Android System WebView»")
+            },
+            Fila(R.drawable.ic_escudo, "Actualizar listas del bloqueador",
+                "${"%,d".format(Adblock.reglas).replace(',', '.')} reglas · del $fechaListas") {
+                toast("Actualizando las listas del bloqueador…")
+                Adblock.iniciar(this, forzar = true) {
+                    runOnUiThread {
+                        tabs.forEach { quitarScripts(it); registrarCssGeneral(it) }
+                        toast("Bloqueador al día: ${"%,d".format(Adblock.reglas).replace(',', '.')} reglas")
+                    }
+                }
+            },
+            Fila(R.drawable.ic_candado, "Borrar permisos de los sitios", "Cámara, micrófono, ubicación y ventanas permitidas") {
+                AlertDialog.Builder(this)
+                    .setTitle("Borrar permisos")
+                    .setMessage("Las webs volverán a preguntar antes de usar la cámara, el micrófono o la ubicación, y se bloquearán otra vez sus ventanas emergentes.")
+                    .setPositiveButton("Borrar") { _, _ ->
+                        prefs.edit().remove("permisosSitio").remove("emergentes").apply()
+                        GeolocationPermissions.getInstance().clearAll()
+                        toast("Permisos borrados")
+                    }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
             }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        ))
     }
 
     private fun elegir(titulo: String, opciones: List<Pair<String, String>>, actual: String, alElegir: (String) -> Unit) {
-        val idx = opciones.indexOfFirst { it.first == actual }
-        AlertDialog.Builder(this)
-            .setTitle(titulo)
-            .setSingleChoiceItems(opciones.map { it.second }.toTypedArray(), idx) { d, i -> d.dismiss(); alElegir(opciones[i].first) }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        Hojas.lista(this, titulo, opciones.map { (k, v) ->
+            Fila(if (k == actual) R.drawable.ic_marcado else null, v) { if (k != actual) alElegir(k) }
+        })
     }
 
-    // ---------- Marcadores (mismo ciclo que el escritorio: vacío → lleno → quitar en rojo) ----------
+    // ---------- Marcadores: los mismos que el escritorio (con sus carpetas) ----------
 
     private fun currentBookmarkable(): String? {
+        if (tabs.isEmpty()) return null
         val u = web.url
         return if (u == null || u == HOME || u.startsWith("file://")) null else u
     }
 
-    private fun isBookmarked(url: String) = prefs.getStringSet("bookmarks", emptySet())!!.contains(url)
-
-    private fun updateBookmarkBtn() {
-        val u = currentBookmarkable()
-        val saved = u != null && isBookmarked(u)
-        btnBookmark.setImageResource(if (saved) R.drawable.ic_bookmark_added else R.drawable.ic_bookmark_add)
-        btnBookmark.imageTintList = ColorStateList.valueOf(getColor(if (saved) R.color.accent else R.color.muted))
-    }
-
     private fun toggleBookmark() {
         val u = currentBookmarkable() ?: run { toast("Abre una página primero"); return }
-        val set = prefs.getStringSet("bookmarks", emptySet())!!.toMutableSet()
-        if (set.contains(u)) {
-            btnBookmark.setImageResource(R.drawable.ic_bookmark_remove)
-            btnBookmark.imageTintList = ColorStateList.valueOf(getColor(R.color.danger))
-            AlertDialog.Builder(this)
-                .setTitle("Quitar marcador")
-                .setMessage(u)
-                .setPositiveButton("Quitar") { _, _ ->
-                    set.remove(u)
-                    prefs.edit().putStringSet("bookmarks", set).apply()
-                    toast("Marcador quitado"); refreshSuggestions(); updateBookmarkBtn()
-                }
-                .setNegativeButton("Cancelar") { _, _ -> updateBookmarkBtn() }
-                .setOnCancelListener { updateBookmarkBtn() }
-                .show()
+        if (Cuenta.tieneMarcador(u)) {
+            Cuenta.quitarMarcador(u)
+            Snackbar.make(container, "Marcador quitado", Snackbar.LENGTH_SHORT).setAnchorView(barraAbajo)
+                .setAction("Deshacer") { Cuenta.anadirMarcador(tab.title, u); refreshSuggestions() }.show()
         } else {
-            set.add(u)
-            prefs.edit().putStringSet("bookmarks", set).apply()
-            toast("Marcador guardado"); refreshSuggestions(); updateBookmarkBtn()
+            Cuenta.anadirMarcador(web.title?.ifBlank { null } ?: tab.title, u)
+            Snackbar.make(container, "Guardado en marcadores", Snackbar.LENGTH_SHORT).setAnchorView(barraAbajo).show()
         }
+        refreshSuggestions()
     }
 
     private fun showBookmarks() {
-        val urls = prefs.getStringSet("bookmarks", emptySet())!!.toList()
-        if (urls.isEmpty()) { toast("No tienes marcadores"); return }
-        val labels = urls.map { Uri.parse(it).host ?: it }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Marcadores")
-            .setItems(labels) { _, i -> web.loadUrl(urls[i]) }
-            .setNeutralButton("Eliminar…") { _, _ -> deleteBookmarks(urls, labels) }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        val lista = Cuenta.enlaces()
+        if (lista.isEmpty()) { toast("No tienes marcadores"); return }
+        Hojas.lista(this, "Marcadores", lista.map { (titulo, url, carpeta) ->
+            val host = Uri.parse(url).host?.removePrefix("www.") ?: url
+            Fila(R.drawable.ic_marcadores, titulo.ifBlank { host }, if (carpeta != null) "$carpeta · $host" else host) { cargar(url) }
+        } + Fila(R.drawable.ic_cerrar, "Quitar marcadores…") { deleteBookmarks(lista) })
     }
 
-    private fun deleteBookmarks(urls: List<String>, labels: Array<String>) {
-        val checked = BooleanArray(urls.size)
+    private fun deleteBookmarks(lista: List<Triple<String, String, String?>>) {
+        val checked = BooleanArray(lista.size)
         AlertDialog.Builder(this)
-            .setTitle("Eliminar marcadores")
-            .setMultiChoiceItems(labels, checked) { _, i, on -> checked[i] = on }
-            .setPositiveButton("Eliminar") { _, _ ->
-                val keep = urls.filterIndexed { i, _ -> !checked[i] }.toSet()
-                prefs.edit().putStringSet("bookmarks", keep).apply()
-                toast("Marcadores actualizados")
+            .setTitle("Quitar marcadores")
+            .setMultiChoiceItems(lista.map { it.first.ifBlank { it.second } }.toTypedArray(), checked) { _, i, on -> checked[i] = on }
+            .setPositiveButton("Quitar") { _, _ ->
+                lista.forEachIndexed { i, m -> if (checked[i]) Cuenta.quitarMarcador(m.second) }
+                refreshSuggestions(); toast("Marcadores actualizados")
             }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -1103,7 +1676,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshSuggestions() {
         val items = LinkedHashSet<String>()
-        for (u in prefs.getStringSet("bookmarks", emptySet())!!) items.add("★ ${Uri.parse(u).host ?: u}\n$u")
+        for ((t, u, _) in Cuenta.enlaces()) items.add("★ ${t.ifBlank { Uri.parse(u).host ?: u }}\n$u")
         try {
             val arr = JSONArray(prefs.getString("history", "[]"))
             for (i in 0 until arr.length()) {
@@ -1118,23 +1691,16 @@ class MainActivity : AppCompatActivity() {
     private fun showHistory() {
         val arr = try { JSONArray(prefs.getString("history", "[]")) } catch (e: Exception) { JSONArray() }
         if (arr.length() == 0) { toast("El historial está vacío"); return }
-        val urls = ArrayList<String>(arr.length())
-        val labels = ArrayList<String>(arr.length())
-        for (i in 0 until arr.length()) {
+        val filas = ArrayList<Fila>()
+        for (i in 0 until minOf(arr.length(), 120)) {
             val o = arr.getJSONObject(i)
-            urls.add(o.optString("url"))
-            val host = Uri.parse(o.optString("url")).host ?: ""
-            labels.add(o.optString("title").ifBlank { o.optString("url") } + if (host.isNotEmpty()) "\n$host" else "")
+            val u = o.optString("url")
+            filas.add(Fila(null, o.optString("title").ifBlank { u }, Uri.parse(u).host?.removePrefix("www.") ?: "") { cargar(u) })
         }
-        AlertDialog.Builder(this)
-            .setTitle("Historial")
-            .setItems(labels.toTypedArray()) { _, i -> web.loadUrl(urls[i]) }
-            .setNeutralButton("Borrar historial") { _, _ ->
-                prefs.edit().remove("history").apply()
-                toast("Historial borrado")
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
+        filas.add(Fila(R.drawable.ic_cerrar, "Borrar historial", peligro = true) {
+            prefs.edit().remove("history").apply(); refreshSuggestions(); toast("Historial borrado")
+        })
+        Hojas.lista(this, "Historial", filas)
     }
 
     // ---------- Buscar en página ----------
@@ -1151,9 +1717,9 @@ class MainActivity : AppCompatActivity() {
         findInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) { web.findNext(true); true } else false
         }
-        findViewById<Button>(R.id.findNext).setOnClickListener { web.findNext(true) }
-        findViewById<Button>(R.id.findPrev).setOnClickListener { web.findNext(false) }
-        findViewById<Button>(R.id.findClose).setOnClickListener { closeFindBar() }
+        findViewById<View>(R.id.findNext).setOnClickListener { web.findNext(true) }
+        findViewById<View>(R.id.findPrev).setOnClickListener { web.findNext(false) }
+        findViewById<View>(R.id.findClose).setOnClickListener { closeFindBar() }
     }
 
     private fun openFindBar() {
@@ -1587,6 +2153,25 @@ class MainActivity : AppCompatActivity() {
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
 
     companion object {
+        /** Lo cosmético genérico: la página dice qué clases e ids usa y el motor devuelve cuáles esconder. */
+        private const val JS_COSMETICO = """(function(){try{if(window.__navAB||!window.NavirisAB)return;window.__navAB=1;
+var AB=window.NavirisAB;
+function corta(u){try{return AB.bloq(new URL(u,location.href).href,location.href)}catch(e){return false}}
+var F=window.fetch;if(F)window.fetch=function(i){var u=typeof i==='string'?i:(i&&i.url)||String(i);if(corta(u))return Promise.reject(new TypeError('Failed to fetch'));return F.apply(this,arguments)};
+var XP=window.XMLHttpRequest&&XMLHttpRequest.prototype;if(XP){var XO=XP.open;XP.open=function(m,u){var a=Array.prototype.slice.call(arguments);if(corta(String(u)))a[1]='https://0.0.0.0/';return XO.apply(this,a)}}
+var SB=navigator.sendBeacon;if(SB)navigator.sendBeacon=function(u){if(corta(String(u)))return false;return SB.apply(navigator,arguments)};
+var vc={},vi={},pc=[],pi=[],st=null,css=[],t=0;
+function rec(e){if(!e||e.nodeType!==1)return;var c=e.classList;if(c)for(var i=0;i<c.length;i++){var k=c[i];if(!vc[k]){vc[k]=1;pc.push(k)}}var id=e.id;if(id&&typeof id==='string'&&!vi[id]){vi[id]=1;pi.push(id)}}
+function scan(r){if(!r||r.nodeType!==1)return;rec(r);var l=r.querySelectorAll('[class],[id]');for(var i=0;i<l.length;i++)rec(l[i])}
+function put(){if(!st){st=document.createElement('style');st.id='nav-ab-g'}st.textContent=css.join(' ');var r=document.head||document.documentElement;if(r&&st.parentNode!==r)r.appendChild(st)}
+function flush(){t=0;if(!pc.length&&!pi.length)return;var a=pc,b=pi;pc=[];pi=[];var s=AB.sel(location.href,JSON.stringify(a),JSON.stringify(b));
+if(s){var p=s.split(',');for(var i=0;i<p.length;i+=40)css.push(p.slice(i,i+40).join(',')+'{display:none!important}');put()}}
+function later(){if(!t)t=setTimeout(flush,50)}
+new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var m=ms[i];if(m.type==='attributes')rec(m.target);else for(var j=0;j<m.addedNodes.length;j++)scan(m.addedNodes[j])}later()})
+.observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['class','id']});
+scan(document.documentElement);later();
+document.addEventListener('DOMContentLoaded',function(){scan(document.documentElement);flush()});
+}catch(e){}})();"""
         /** ¿Suena algo en la página? (no se duerme una pestaña con música o vídeo) */
         private const val JS_SUENA =
             "(function(){return Array.prototype.some.call(document.querySelectorAll('video,audio'),function(m){return !m.paused&&!m.muted})})()"
@@ -1625,3 +2210,4 @@ class MainActivity : AppCompatActivity() {
                 "document.documentElement.style.removeProperty('overflow')})()"
     }
 }
+

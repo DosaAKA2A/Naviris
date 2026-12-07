@@ -1,0 +1,24 @@
+[package]
+name = "motorbrave"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Puente JNI entre la app de Android y el motor del bloqueador de Brave
+# (el crate `adblock`, el mismo que usa Naviris de escritorio por adblock-rs).
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Sin "single-thread": el WebView consulta el motor desde varios hilos a la vez
+adblock = { version = "=0.13.2", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
+jni = { version = "0.21", default-features = false }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

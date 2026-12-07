@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Una pestaña en la vista de pestañas: foto de la página, título y botón de cerrar -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="6dp"
+    android:orientation="vertical"
+    android:background="@drawable/tarjeta"
+    android:padding="6dp"
+    android:foreground="?attr/selectableItemBackground">
+
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="34dp"
+        android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="6dp">
+        <LinearLayout
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView android:id="@+id/tTitulo"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/text" android:textSize="12.5sp" android:textStyle="bold"
+                android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/tSitio"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/muted" android:textSize="10.5sp"
+                android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+        <ImageButton android:id="@+id/tCerrar"
+            android:layout_width="30dp" android:layout_height="30dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_cerrar" android:scaleType="centerInside" android:padding="6dp"
+            app:tint="@color/muted"
+            android:contentDescription="Cerrar pestaña" />
+    </LinearLayout>
+
+    <ImageView android:id="@+id/tFoto"
+        android:layout_width="match_parent" android:layout_height="190dp"
+        android:layout_marginTop="4dp"
+        android:background="@color/bg"
+        android:scaleType="centerCrop"
+        android:importantForAccessibility="no" />
+</LinearLayout>

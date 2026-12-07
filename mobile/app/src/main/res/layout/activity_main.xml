@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Arriba la barra de direcciones con el escudo; abajo los botones al alcance del pulgar,
+     como en Brave y Edge para Android -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/raiz"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -9,86 +12,91 @@
 
     <LinearLayout android:id="@+id/barra"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="60dp"
         android:orientation="horizontal"
         android:background="@color/bg2"
         android:gravity="center_vertical"
-        android:paddingHorizontal="6dp">
+        android:paddingStart="10dp"
+        android:paddingEnd="4dp">
 
-        <ImageButton android:id="@+id/btnBack"
-            android:layout_width="40dp" android:layout_height="40dp"
+        <FrameLayout
+            android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1"
+            android:background="@drawable/pildora">
+
+            <ImageView android:id="@+id/icSitio"
+                android:layout_width="18dp" android:layout_height="18dp"
+                android:layout_gravity="center_vertical|start"
+                android:layout_marginStart="14dp"
+                android:src="@drawable/ic_buscar"
+                app:tint="@color/muted"
+                android:importantForAccessibility="no" />
+
+            <AutoCompleteTextView android:id="@+id/urlBar"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:background="@android:color/transparent"
+                android:paddingStart="42dp" android:paddingEnd="14dp"
+                android:textColor="@color/text" android:textColorHint="@color/dim"
+                android:textSize="15sp" android:hint="Busca o escribe una dirección"
+                android:inputType="textUri" android:imeOptions="actionGo"
+                android:maxLines="1" android:singleLine="true"
+                android:completionThreshold="1"
+                android:popupBackground="@color/bg3"
+                android:dropDownVerticalOffset="10dp"
+                android:selectAllOnFocus="true" android:importantForAutofill="no" />
+        </FrameLayout>
+
+        <FrameLayout android:id="@+id/btnEscudo"
+            android:layout_width="46dp" android:layout_height="46dp"
+            android:layout_marginStart="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_back" android:scaleType="fitCenter"
-            android:padding="11dp" app:tint="@color/muted"
-            android:contentDescription="Atrás" />
+            android:contentDescription="Bloqueador de anuncios">
 
-        <ImageButton android:id="@+id/btnFwd"
-            android:layout_width="40dp" android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_fwd" android:scaleType="fitCenter"
-            android:padding="11dp" app:tint="@color/muted"
-            android:contentDescription="Adelante" />
+            <ImageView android:id="@+id/icEscudo"
+                android:layout_width="24dp" android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_escudo"
+                app:tint="@color/marca"
+                android:importantForAccessibility="no" />
 
-        <AutoCompleteTextView android:id="@+id/urlBar"
-            android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1"
-            android:layout_marginHorizontal="4dp"
-            android:background="@drawable/urlbar_bg"
-            android:paddingHorizontal="14dp"
-            android:textColor="@color/text" android:textColorHint="@color/dim"
-            android:textSize="14sp" android:hint="Busca o escribe una dirección"
-            android:inputType="textUri" android:imeOptions="actionGo"
-            android:maxLines="1" android:singleLine="true"
-            android:completionThreshold="1"
-            android:popupBackground="@color/bg3"
-            android:dropDownVerticalOffset="6dp"
-            android:selectAllOnFocus="true" android:importantForAutofill="no" />
-
-        <ImageButton android:id="@+id/btnBookmark"
-            android:layout_width="40dp" android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_bookmark_add" android:scaleType="fitCenter"
-            android:padding="10dp" app:tint="@color/muted"
-            android:contentDescription="Marcador" />
+            <TextView android:id="@+id/escudoN"
+                android:layout_width="wrap_content" android:layout_height="16dp"
+                android:minWidth="16dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="5dp" android:layout_marginEnd="3dp"
+                android:background="@drawable/insignia"
+                android:gravity="center"
+                android:paddingHorizontal="4dp"
+                android:textColor="@color/bg"
+                android:textSize="9.5sp" android:textStyle="bold"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <ImageButton android:id="@+id/btnReload"
-            android:layout_width="40dp" android:layout_height="40dp"
+            android:layout_width="46dp" android:layout_height="46dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_reload" android:scaleType="fitCenter"
-            android:padding="10dp" app:tint="@color/muted"
+            android:src="@drawable/ic_recargar" android:scaleType="center"
+            app:tint="@color/text"
             android:contentDescription="Recargar" />
-
-        <Button android:id="@+id/btnTabs" style="?attr/borderlessButtonStyle"
-            android:layout_width="40dp" android:layout_height="40dp"
-            android:text="1" android:textSize="14sp" android:textColor="@color/accent"
-            android:background="@drawable/urlbar_bg"
-            android:layout_marginEnd="2dp"
-            android:minWidth="0dp" android:insetLeft="4dp" android:insetRight="4dp" android:insetTop="6dp" android:insetBottom="6dp" android:padding="0dp" />
-
-        <ImageButton android:id="@+id/btnMenu"
-            android:layout_width="40dp" android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_menu" android:scaleType="fitCenter"
-            android:padding="9dp" app:tint="@color/muted"
-            android:contentDescription="Menú" />
     </LinearLayout>
 
     <ProgressBar android:id="@+id/progress"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent" android:layout_height="2dp"
-        android:progressTint="@color/accent" android:visibility="gone"
-        android:max="100" />
+        android:progressTint="@color/marca" android:progressBackgroundTint="@android:color/transparent"
+        android:visibility="invisible"
+        android:max="1000" />
 
     <LinearLayout android:id="@+id/findBar"
-        android:layout_width="match_parent" android:layout_height="46dp"
+        android:layout_width="match_parent" android:layout_height="52dp"
         android:orientation="horizontal" android:background="@color/bg2"
-        android:gravity="center_vertical" android:paddingHorizontal="6dp"
+        android:gravity="center_vertical" android:paddingHorizontal="8dp"
         android:visibility="gone">
 
         <EditText android:id="@+id/findInput"
-            android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1"
+            android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
             android:layout_marginHorizontal="4dp"
-            android:background="@drawable/urlbar_bg"
-            android:paddingHorizontal="14dp"
+            android:background="@drawable/pildora"
+            android:paddingHorizontal="16dp"
             android:textColor="@color/text" android:textColorHint="@color/dim"
             android:textSize="14sp" android:hint="Buscar en la página"
             android:inputType="text" android:imeOptions="actionSearch"
@@ -101,21 +109,79 @@
             android:paddingHorizontal="6dp" />
 
         <Button android:id="@+id/findPrev" style="?attr/borderlessButtonStyle"
-            android:layout_width="36dp" android:layout_height="36dp"
-            android:text="∧" android:textSize="16sp" android:textColor="@color/muted"
+            android:layout_width="40dp" android:layout_height="40dp"
+            android:text="∧" android:textSize="16sp" android:textColor="@color/text"
             android:minWidth="0dp" android:insetLeft="0dp" android:insetRight="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:padding="0dp" />
 
         <Button android:id="@+id/findNext" style="?attr/borderlessButtonStyle"
-            android:layout_width="36dp" android:layout_height="36dp"
-            android:text="∨" android:textSize="16sp" android:textColor="@color/muted"
+            android:layout_width="40dp" android:layout_height="40dp"
+            android:text="∨" android:textSize="16sp" android:textColor="@color/text"
             android:minWidth="0dp" android:insetLeft="0dp" android:insetRight="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:padding="0dp" />
 
-        <Button android:id="@+id/findClose" style="?attr/borderlessButtonStyle"
-            android:layout_width="36dp" android:layout_height="36dp"
-            android:text="✕" android:textSize="14sp" android:textColor="@color/muted"
-            android:minWidth="0dp" android:insetLeft="0dp" android:insetRight="0dp" android:insetTop="0dp" android:insetBottom="0dp" android:padding="0dp" />
+        <ImageButton android:id="@+id/findClose"
+            android:layout_width="40dp" android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_cerrar" app:tint="@color/text"
+            android:contentDescription="Cerrar" />
     </LinearLayout>
 
-    <FrameLayout android:id="@+id/webContainer"
-        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout android:id="@+id/refresco"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+
+        <FrameLayout android:id="@+id/webContainer"
+            android:layout_width="match_parent" android:layout_height="match_parent" />
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+    <View android:id="@+id/rayaAbajo"
+        android:layout_width="match_parent" android:layout_height="1dp"
+        android:background="@color/line" />
+
+    <LinearLayout android:id="@+id/barraAbajo"
+        android:layout_width="match_parent" android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:background="@color/bg2"
+        android:gravity="center_vertical">
+
+        <ImageButton android:id="@+id/btnBack"
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_atras" android:scaleType="center"
+            app:tint="@color/text"
+            android:contentDescription="Atrás" />
+
+        <ImageButton android:id="@+id/btnFwd"
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_adelante" android:scaleType="center"
+            app:tint="@color/text"
+            android:contentDescription="Adelante" />
+
+        <ImageButton android:id="@+id/btnNueva"
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_mas" android:scaleType="center"
+            app:tint="@color/text"
+            android:contentDescription="Nueva pestaña" />
+
+        <FrameLayout android:id="@+id/btnTabs"
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Pestañas">
+
+            <TextView android:id="@+id/numPestanas"
+                android:layout_width="22dp" android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:background="@drawable/cuadro_pestanas"
+                android:gravity="center"
+                android:text="1" android:textColor="@color/text"
+                android:textSize="11.5sp" android:textStyle="bold" />
+        </FrameLayout>
+
+        <ImageButton android:id="@+id/btnMenu"
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_menu3" android:scaleType="center"
+            app:tint="@color/text"
+            android:contentDescription="Menú" />
+    </LinearLayout>
 </LinearLayout>

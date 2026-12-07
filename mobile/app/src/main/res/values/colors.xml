@@ -12,4 +12,6 @@
     <color name="accent">#FF16161A</color>
     <color name="danger">#FFD93A3F</color>
     <color name="ok">#FF2F9E5B</color>
+    <!-- Color de marca (el lila del logo): escudo activo, enlaces -->
+    <color name="marca">#FF6E5BC4</color>
 </resources>

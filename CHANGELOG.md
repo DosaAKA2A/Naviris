@@ -2,6 +2,15 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## Android 3.1.0 · 7 de diciembre de 2026
+
+- **Adiós a los anuncios que saltan al tocar**: si al tocar un vídeo o un botón una web intenta abrir otra pestaña o mandarte a publicidad, Naviris no lo deja y te avisa, con un botón por si sí querías ir. Las ventanas que se abren solas tampoco salen. Los enlaces normales y los inicios de sesión (Google, Apple, PayPal…) funcionan como siempre.
+- **El bloqueador de Brave**: el móvil usa ahora el mismo motor y las mismas listas que el escritorio, con sus arreglos para YouTube y otras webs.
+- **Página de inicio nueva**: con fondo, tu cuenta arriba, lo bloqueado y el tiempo y los datos que te has ahorrado, y tus accesos. Mantén pulsado un acceso para cambiarlo. Sin reloj.
+- **Sincroniza con el ordenador**: entra con tu cuenta de Naviris y tienes los mismos marcadores, accesos, fondo y webs sin bloqueador en el móvil y en el ordenador.
+- **Botones abajo, al alcance del pulgar**: atrás, adelante, nueva pestaña, pestañas y menú. Arriba quedan la barra de direcciones y el escudo, que cuenta lo bloqueado en la página. Tócalo para apagar el bloqueador solo en esa web.
+- **Más fluida**: el menú, los ajustes y la vista de pestañas suben desde abajo y se cierran deslizando. Las pestañas se ven como tarjetas con la página y se cierran deslizándolas. Tira hacia abajo para recargar.
+
 ## Android 3.0.0 · 7 de diciembre de 2026
 
 La app del móvil se pone al día con lo del escritorio:
