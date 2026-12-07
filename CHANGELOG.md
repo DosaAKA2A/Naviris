@@ -1,6 +1,20 @@
 # Historial de cambios
 
-Lo que cambia en cada versión de Naviris para escritorio, de la más nueva a la más vieja. Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
+Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
+
+## Android 3.0.0 · 7 de diciembre de 2026
+
+La app del móvil se pone al día con lo del escritorio:
+
+- **Bloqueador de anuncios con listas de verdad**: EasyList, EasyPrivacy, EasyList en español, Peter Lowe y la de anuncios para móviles de AdGuard. Se actualizan solas cada día y también quitan los huecos donde iba el anuncio. En el menú ves cuántos se han bloqueado en la página.
+- **Minireproductor**: el vídeo sigue en una ventanita mientras usas otra app. Se abre desde el menú, o solo al salir de Naviris si hay un vídeo sonando.
+- **Pestañas dormidas**: las que no usas en 15 minutos se duermen para gastar menos memoria y batería, y se despiertan al tocarlas. Nunca se duerme la que suena.
+- **Modo claro y oscuro**: como el sistema, claro u oscuro, en Ajustes. También puedes oscurecer las webs que no tienen modo oscuro.
+- **Buscador a elegir** (Google, DuckDuckGo, Bing o Brave) **con sugerencias** mientras escribes.
+- **Traducir**: al seleccionar texto sale «Traducir» junto a Copiar, y en el menú puedes traducir la página entera.
+- **Ventanas emergentes bloqueadas**, con un botón para permitirlas en ese sitio.
+- **Permisos por sitio**: cámara, micrófono y ubicación se piden por web y se recuerdan. Se pueden borrar en Ajustes. Las webs también pueden pedirte subir archivos.
+- **Actualizador que comprueba**: Naviris baja la actualización y, antes de instalarla, comprueba que está firmada por nosotros y que no está alterada.
 
 ## 3.0.2-dev.1 · dev · 6 de diciembre de 2026
 
