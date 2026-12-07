@@ -5,7 +5,9 @@ plugins {
 
 // Firma release: se toma de ~/.android-keys/naviris-release.properties si existe
 // (en CI ese archivo se genera desde los secretos del repo)
+// (en el PC de Dosa el archivo conserva el nombre viejo: cobalt-release.properties)
 def signFile = new File(System.getProperty('user.home'), '.android-keys/naviris-release.properties')
+if (!signFile.exists()) signFile = new File(System.getProperty('user.home'), '.android-keys/cobalt-release.properties')
 def signProps = new Properties()
 if (signFile.exists()) signFile.withInputStream { signProps.load(it) }
 
@@ -20,8 +22,8 @@ android {
         applicationId "com.estudiodeiris.cobalt"
         minSdk 24
         targetSdk 34
-        versionCode 6
-        versionName "2.2.1"
+        versionCode 7
+        versionName "3.0.0"
     }
 
     signingConfigs {

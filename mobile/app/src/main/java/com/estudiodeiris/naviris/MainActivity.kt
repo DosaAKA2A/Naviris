@@ -1,37 +1,79 @@
 package com.estudiodeiris.naviris
 
+import android.Manifest
 import android.app.DownloadManager
+import android.app.PictureInPictureParams
+import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.os.Message
+import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.Rational
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.*
 import android.widget.*
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.widget.PopupMenu
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.os.BundleCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.webkit.ScriptHandler
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.google.android.material.snackbar.Snackbar
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : AppCompatActivity() {
 
-    private class Tab(val web: WebView) {
+    private class Tab(var web: NavWebView) {
         var title: String = "Nueva pestaña"
         var desktopMode = false
+        /** Dormida: su página se guardó y se cerró para ahorrar memoria y batería. */
+        var dormida = false
+        var estado: Bundle? = null
+        var urlDormida: String? = null
+        var ultimoUso = System.currentTimeMillis()
+        val bloqueados = AtomicInteger(0)
+        @Volatile var hostPagina = ""
+        var scriptGeneral: ScriptHandler? = null
     }
 
     private lateinit var container: FrameLayout
+    private lateinit var barra: View
     private lateinit var urlBar: AutoCompleteTextView
     private lateinit var progress: ProgressBar
     private lateinit var btnTabs: Button
@@ -48,29 +90,65 @@ class MainActivity : AppCompatActivity() {
     // El archivo de preferencias conserva el nombre que tuvo la app: renombrarlo
     // dejaría a cada usuario sin sus marcadores, historial y ajustes.
     private val prefs by lazy { getSharedPreferences("cobalt", Context.MODE_PRIVATE) }
-    private var adblock = true
+    @Volatile private var adblock = true
 
     private val tabs = mutableListOf<Tab>()
+    private val porWeb = ConcurrentHashMap<WebView, Tab>()
     private var current = 0
     private val tab get() = tabs[current]
     private val web get() = tab.web
 
-    private val adHosts = listOf(
-        "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com",
-        "google-analytics.com", "googletagservices.com", "2mdn.net", "adnxs.com", "adsafeprotected.com",
-        "amazon-adsystem.com", "criteo.com", "criteo.net", "taboola.com", "outbrain.com", "pubmatic.com",
-        "rubiconproject.com", "openx.net", "scorecardresearch.com", "quantserve.com", "zedo.com",
-        "popads.net", "propellerads.com", "adroll.com", "moatads.com", "adform.net", "smartadserver.com",
-        "teads.tv", "exoclick.com", "doubleverify.com", "applovin.com", "mopub.com", "inmobi.com",
-        "mgid.com", "revcontent.com", "casalemedia.com", "adsrvr.org", "hotjar.com", "mouseflow.com"
+    /** Los mismos buscadores que el escritorio (src/buscadores.js), Google por defecto. */
+    private val BUSCADORES = linkedMapOf(
+        "google" to ("Google" to "https://www.google.com/search?q="),
+        "duckduckgo" to ("DuckDuckGo" to "https://duckduckgo.com/?q="),
+        "bing" to ("Bing" to "https://www.bing.com/search?q="),
+        "brave" to ("Brave Search" to "https://search.brave.com/search?q=")
     )
-    private val ytAdPaths = listOf("/pagead/", "/api/stats/ads", "/ptracking", "/get_midroll_info")
+    @Volatile private var buscador = "google"
+    @Volatile private var sugerenciasOnline = true
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var enPrimerPlano = false
+    private var ultimaRevisionSueno = 0L
+
+    // Vídeo que suena en la pestaña actual (para el minireproductor)
+    private var videoAncho = 0
+    private var videoAlto = 0
+    private val videoSonando get() = videoAncho > 0 || vistaCompleta != null
+    private var estuvoEnPip = false
+
+    // Vídeo a pantalla completa
+    private var vistaCompleta: View? = null
+    private var callbackCompleta: WebChromeClient.CustomViewCallback? = null
+
+    // Subir archivos desde una web
+    private var archivoCallback: ValueCallback<Array<Uri>>? = null
+    private val elegirArchivo = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        archivoCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+        archivoCallback = null
+    }
+
+    // Permisos de Android que pide una web (cámara, micro, ubicación)
+    private var trasPermisos: ((Boolean) -> Unit)? = null
+    private val pedirPermisos = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        val ok = if (r.keys.any { it.contains("LOCATION") }) r.values.any { it } else r.values.all { it }
+        trasPermisos?.invoke(ok); trasPermisos = null
+    }
+
+    // Actualización descargada dentro de la app
+    private var idActualizacion = -1L
+    private var apkActualizacion: File? = null
+    private var digestActualizacion: String? = null
+    private var apkPendiente: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        aplicarTema()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         container = findViewById(R.id.webContainer)
+        barra = findViewById(R.id.barra)
         urlBar = findViewById(R.id.urlBar)
         progress = findViewById(R.id.progress)
         btnTabs = findViewById(R.id.btnTabs)
@@ -79,6 +157,8 @@ class MainActivity : AppCompatActivity() {
         findInput = findViewById(R.id.findInput)
         findCount = findViewById(R.id.findCount)
         adblock = prefs.getBoolean("adblock", true)
+        buscador = prefs.getString("buscador", "google")!!.takeIf { it in BUSCADORES } ?: "google"
+        sugerenciasOnline = prefs.getBoolean("sugerencias", true)
 
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener { if (web.canGoBack()) web.goBack() }
         findViewById<ImageButton>(R.id.btnFwd).setOnClickListener { if (web.canGoForward()) web.goForward() }
@@ -93,12 +173,12 @@ class MainActivity : AppCompatActivity() {
                 go(urlBar.text.toString()); true
             } else false
         }
-        // Sugerencias inteligentes: historial + marcadores, filtrado por "contiene"
+        // Sugerencias: historial + marcadores y, si se quiere, las del buscador elegido
         refreshSuggestions()
-        urlBar.setOnItemClickListener { _, view, _, _ ->
-            val url = (view as TextView).text.toString().substringAfterLast('\n')
+        urlBar.setOnItemClickListener { parent, _, pos, _ ->
+            val url = (parent.getItemAtPosition(pos) as? String ?: "").substringAfterLast('\n')
             urlBar.dismissDropDown()
-            web.loadUrl(url); hideKeyboard(); web.requestFocus()
+            if (url.isNotBlank()) { web.loadUrl(url); hideKeyboard(); web.requestFocus() }
         }
 
         setupFindBar()
@@ -106,6 +186,7 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
+                    vistaCompleta != null -> salirPantallaCompleta()
                     findBar.visibility == View.VISIBLE -> closeFindBar()
                     web.canGoBack() -> web.goBack()
                     tabs.size > 1 -> closeTab(current)
@@ -114,13 +195,24 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        val data = intent?.data?.toString()
-        newTab(if (!data.isNullOrBlank()) data else HOME)
+        // Bloqueador: monta las listas guardadas y las refresca si tienen más de un día
+        Adblock.iniciar(this) { runOnUiThread { tabs.forEach { registrarCssGeneral(it) } } }
+
+        val guardadas = savedInstanceState?.let { BundleCompat.getParcelableArrayList(it, "pestanas", Bundle::class.java) }
+        if (!guardadas.isNullOrEmpty()) {
+            restaurarPestanas(guardadas, savedInstanceState!!.getInt("actual", 0))
+        } else {
+            val data = intent?.data?.toString()
+            newTab(if (!data.isNullOrBlank()) data else HOME)
+        }
+
+        ContextCompat.registerReceiver(
+            this, descargaTerminada, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED
+        )
 
         // Comprobación automática una vez al día: solo avisa si hay novedad.
-        // Antes había que acordarse de buscarla a mano en el menú.
         val ahora = System.currentTimeMillis()
-        if (ahora - prefs.getLong("lastUpdCheck", 0L) > 86_400_000L) {
+        if (savedInstanceState == null && ahora - prefs.getLong("lastUpdCheck", 0L) > 86_400_000L) {
             prefs.edit().putLong("lastUpdCheck", ahora).apply()
             urlBar.postDelayed({ checkUpdate(true) }, 4000)
         }
@@ -132,21 +224,111 @@ class MainActivity : AppCompatActivity() {
         if (!data.isNullOrBlank()) newTab(data)
     }
 
+    override fun onResume() {
+        super.onResume()
+        enPrimerPlano = true
+        estuvoEnPip = false
+        handler.removeCallbacks(vigilante)
+        handler.postDelayed(vigilante, 1500)
+        val pendiente = apkPendiente
+        if (pendiente != null && (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) {
+            apkPendiente = null; instalar(pendiente)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        enPrimerPlano = false
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Se cerró el minireproductor con la X: el vídeo se para, como en Chrome
+        if (estuvoEnPip && !isChangingConfigurations) {
+            tabs.forEach { it.web.evaluateJavascript("document.querySelectorAll('video,audio').forEach(function(m){m.pause()})", null) }
+            estuvoEnPip = false
+        }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        try { unregisterReceiver(descargaTerminada) } catch (e: Exception) {}
+        tabs.forEach { porWeb.remove(it.web); it.web.destroy() }
+        super.onDestroy()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Al cambiar el tema (o si Android cierra la app por memoria) las pestañas vuelven tal cual
+        val lista = ArrayList<Bundle>()
+        tabs.forEachIndexed { i, t ->
+            val b = Bundle()
+            b.putString("titulo", t.title)
+            b.putBoolean("escritorio", t.desktopMode)
+            if (t.dormida) {
+                b.putString("url", t.urlDormida)
+                if (i < 12) t.estado?.let { b.putBundle("estado", it) }
+            } else {
+                b.putString("url", t.web.url)
+                if (i < 12) { val st = Bundle(); t.web.saveState(st); b.putBundle("estado", st) }
+            }
+            lista.add(b)
+        }
+        outState.putParcelableArrayList("pestanas", lista)
+        outState.putInt("actual", current)
+    }
+
+    private fun restaurarPestanas(lista: List<Bundle>, actual: Int) {
+        for (b in lista) {
+            val t = crearPestana()
+            t.title = b.getString("titulo") ?: "Nueva pestaña"
+            t.desktopMode = b.getBoolean("escritorio")
+            if (t.desktopMode) t.web.settings.userAgentString = DESKTOP_UA
+            t.dormida = true
+            t.estado = b.getBundle("estado")
+            t.urlDormida = b.getString("url") ?: HOME
+        }
+        switchTab(actual.coerceIn(0, tabs.size - 1))
+    }
+
+    // ---------- Tema ----------
+
+    private fun aplicarTema() {
+        val modo = when (prefs.getString("tema", "sistema")) {
+            "claro" -> AppCompatDelegate.MODE_NIGHT_NO
+            "oscuro" -> AppCompatDelegate.MODE_NIGHT_YES
+            else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        }
+        if (AppCompatDelegate.getDefaultNightMode() != modo) AppCompatDelegate.setDefaultNightMode(modo)
+    }
+
+    private fun aplicarOscurecer(wv: WebView) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING))
+            WebSettingsCompat.setAlgorithmicDarkeningAllowed(wv.settings, prefs.getBoolean("oscurecerWebs", false))
+    }
+
     // ---------- Pestañas ----------
 
-    private fun newTab(url: String) {
-        val wv = WebView(this)
-        wv.layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
-        )
-        val t = Tab(wv)
+    /** Crea la pestaña (sin cargar nada) y la deja al final de la lista. */
+    private fun crearPestana(): Tab {
+        val t = Tab(crearWebView())
+        porWeb[t.web] = t
         setupWebView(t)
-        container.addView(wv)
+        container.addView(t.web)
+        t.web.visibility = View.GONE
         tabs.add(t)
+        return t
+    }
+
+    private fun crearWebView(): NavWebView = NavWebView(this).apply {
+        layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+    }
+
+    private fun newTab(url: String) {
+        val t = crearPestana()
         switchTab(tabs.size - 1)
-        wv.loadUrl(url)
-        // Pestaña nueva → el foco va directo a la barra, como en el escritorio:
-        // se puede escribir la dirección sin tocar nada más.
+        t.web.loadUrl(url)
+        // Pestaña nueva → el foco va directo a la barra, como en el escritorio
         if (url == HOME) urlBar.post {
             urlBar.requestFocus()
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
@@ -157,10 +339,14 @@ class MainActivity : AppCompatActivity() {
     private fun switchTab(index: Int) {
         if (index !in tabs.indices) return
         current = index
-        for ((i, t) in tabs.withIndex()) t.web.visibility = if (i == index) View.VISIBLE else View.GONE
-        val url = web.url
+        val t = tabs[index]
+        if (t.dormida) despertar(t)
+        t.ultimoUso = System.currentTimeMillis()
+        for ((i, x) in tabs.withIndex()) x.web.visibility = if (i == index) View.VISIBLE else View.GONE
+        val url = web.url ?: t.urlDormida
         urlBar.setText(if (url == null || url == HOME) "" else url)
         progress.visibility = View.GONE
+        videoAncho = 0; videoAlto = 0
         closeFindBar()
         updateTabsBtn()
         updateBookmarkBtn()
@@ -170,6 +356,7 @@ class MainActivity : AppCompatActivity() {
         if (index !in tabs.indices) return
         val t = tabs.removeAt(index)
         container.removeView(t.web)
+        porWeb.remove(t.web)
         t.web.destroy()
         if (tabs.isEmpty()) { newTab(HOME); return }
         switchTab(if (index <= current && current > 0) current - 1 else current.coerceAtMost(tabs.size - 1))
@@ -179,7 +366,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun showTabs() {
         val labels = tabs.mapIndexed { i, t ->
-            (if (i == current) "● " else "") + (t.title.ifBlank { t.web.url ?: "Nueva pestaña" })
+            (if (i == current) "● " else "") + (if (t.dormida) "☾ " else "") +
+                (t.title.ifBlank { t.web.url ?: t.urlDormida ?: "Nueva pestaña" })
         }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle("Pestañas")
@@ -188,6 +376,68 @@ class MainActivity : AppCompatActivity() {
             .setNeutralButton("Cerrar actual") { _, _ -> closeTab(current) }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    // ---------- Dormir pestañas (como en el escritorio: no duerme si suena algo) ----------
+
+    private fun dormir(t: Tab) {
+        if (t.dormida) return
+        val st = Bundle(); t.web.saveState(st)
+        t.estado = st
+        t.urlDormida = t.web.url ?: HOME
+        val vieja = t.web
+        val i = container.indexOfChild(vieja)
+        val nueva = crearWebView()
+        porWeb.remove(vieja)
+        container.removeView(vieja)
+        vieja.destroy()
+        t.web = nueva
+        t.scriptGeneral = null
+        porWeb[nueva] = t
+        setupWebView(t)
+        if (t.desktopMode) nueva.settings.userAgentString = DESKTOP_UA
+        container.addView(nueva, i.coerceAtLeast(0))
+        nueva.visibility = View.GONE
+        t.dormida = true
+    }
+
+    private fun despertar(t: Tab) {
+        t.dormida = false
+        val st = t.estado
+        val ok = st != null && t.web.restoreState(st) != null
+        if (!ok) t.web.loadUrl(t.urlDormida ?: HOME)
+        t.estado = null
+    }
+
+    private fun revisarSueno() {
+        val min = prefs.getInt("dormirMin", 15)
+        if (min <= 0) return
+        val limite = System.currentTimeMillis() - min * 60_000L
+        tabs.forEachIndexed { i, t ->
+            if (i == current || t.dormida || t.ultimoUso > limite) return@forEachIndexed
+            val u = t.web.url
+            if (u == null || u == HOME) return@forEachIndexed
+            t.web.evaluateJavascript(JS_SUENA) { r ->
+                if (r != "true" && tabs.indexOf(t) != current && !t.dormida) dormir(t)
+            }
+        }
+    }
+
+    /** Cada 2 s: si suena un vídeo (para el minireproductor) y, cada minuto, qué pestañas dormir. */
+    private val vigilante = object : Runnable {
+        override fun run() {
+            if (!enPrimerPlano && !esPip()) return
+            if (tabs.isNotEmpty()) web.evaluateJavascript(JS_VIDEO) { r ->
+                val s = (r ?: "").trim('"')
+                val p = s.split('x')
+                videoAncho = p.getOrNull(0)?.toIntOrNull() ?: 0
+                videoAlto = p.getOrNull(1)?.toIntOrNull() ?: 0
+                actualizarPipAuto()
+            }
+            val ahora = System.currentTimeMillis()
+            if (ahora - ultimaRevisionSueno > 60_000L) { ultimaRevisionSueno = ahora; revisarSueno() }
+            handler.postDelayed(this, 2000)
+        }
     }
 
     // ---------- WebView ----------
@@ -202,48 +452,77 @@ class MainActivity : AppCompatActivity() {
             loadWithOverviewMode = true
             builtInZoomControls = true
             displayZoomControls = false
-            setSupportMultipleWindows(false)
+            setSupportMultipleWindows(true)
+            javaScriptCanOpenWindowsAutomatically = true
             mediaPlaybackRequiresUserGesture = false
+            setGeolocationEnabled(true)
             cacheMode = WebSettings.LOAD_DEFAULT
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
+        aplicarOscurecer(wv)
+        wv.alTraducir = { texto -> traducirTexto(texto) }
+        registrarCssGeneral(t)
 
         wv.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                if (adblock) {
-                    val host = request.url.host ?: ""
-                    val path = request.url.path ?: ""
-                    val isAd = adHosts.any { host == it || host.endsWith(".$it") } ||
-                            ytAdPaths.any { path.contains(it) }
-                    if (isAd) {
-                        return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
-                    }
+                if (!adblock || request.isForMainFrame) return null
+                val u = request.url
+                val scheme = u.scheme ?: return null
+                if (scheme != "http" && scheme != "https") return null
+                val host = u.host ?: return null
+                val tt = porWeb[view]
+                val bq = Adblock.bloquear(u.toString(), host, tt?.hostPagina ?: "")
+                if (bq) {
+                    tt?.bloqueados?.incrementAndGet()
+                    // Sin cuerpo: el WebView la da como «no encontrada» (404) y la web no carga el anuncio
+                    return WebResourceResponse("text/plain", "utf-8", null)
                 }
                 return null
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
-                // Enlace propio del hub: tocar la versión busca actualizaciones
-                // (esquema propio en vez de exponer un JavascriptInterface al que
-                // podría llamar cualquier web abierta en el navegador).
+                // Enlaces propios del hub (esquema propio en vez de exponer un JavascriptInterface
+                // al que podría llamar cualquier web abierta en el navegador)
                 if (url.startsWith("naviris://update")) { checkUpdate(false); return true }
-                return !(url.startsWith("http://") || url.startsWith("https://") || url.startsWith("file://"))
+                if (url.startsWith("naviris://buscar")) {
+                    val q = request.url.getQueryParameter("q") ?: ""
+                    if (q.isNotBlank()) view.loadUrl(urlDeBusqueda(q))
+                    return true
+                }
+                if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("file://")) return false
+                // intent://, mailto:, tel:, whatsapp:… → la app que toque
+                try {
+                    val i = if (url.startsWith("intent:")) Intent.parseUri(url, Intent.URI_INTENT_SCHEME) else Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    i.addCategory(Intent.CATEGORY_BROWSABLE); i.component = null; i.selector = null
+                    startActivity(i)
+                } catch (e: Exception) {
+                    val fallback = if (url.startsWith("intent:")) try { Intent.parseUri(url, Intent.URI_INTENT_SCHEME).getStringExtra("browser_fallback_url") } catch (x: Exception) { null } else null
+                    if (fallback != null) view.loadUrl(fallback)
+                }
+                return true
             }
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                val tt = view?.let { porWeb[it] }
+                tt?.hostPagina = url?.let { Uri.parse(it).host } ?: ""
+                tt?.bloqueados?.set(0)
                 if (view == tabs.getOrNull(current)?.web && url != null && url != HOME) urlBar.setText(url)
                 if (view == tabs.getOrNull(current)?.web) updateBookmarkBtn()
             }
 
+            override fun onPageCommitVisible(view: WebView, url: String?) { inyectarCss(view, url) }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 recordHistory(url, view?.title)
                 if (view == tabs.getOrNull(current)?.web) updateBookmarkBtn()
-                // La versión se pinta en el hub para que esté siempre a la vista
+                if (view != null) inyectarCss(view, url)
+                // La versión y el buscador elegido se pintan en el hub
                 if (url == HOME) view?.evaluateJavascript(
-                    "(function(){var e=document.getElementById('ver');if(e)e.textContent='Naviris ${appVersion()}';})()", null
+                    "(function(){var e=document.getElementById('ver');if(e)e.textContent='Naviris ${appVersion()}';" +
+                        "var i=document.querySelector('input[name=q]');if(i)i.placeholder='Buscar en ${BUSCADORES[buscador]!!.first}';})()", null
                 )
-                if ((url ?: "").contains("youtube.com")) {
+                if (adblock && (url ?: "").contains("youtube.com")) {
                     view?.evaluateJavascript(
                         "(function(){if(window.__cbYT)return;window.__cbYT=1;setInterval(function(){try{var p=document.querySelector('.html5-video-player');var v=document.querySelector('video');if(p&&p.classList.contains('ad-showing')&&v){v.muted=true;if(isFinite(v.duration))v.currentTime=v.duration;}var b=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button');if(b)b.click();}catch(e){}},400);})();",
                         null
@@ -260,7 +539,47 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onReceivedTitle(view: WebView?, title: String?) {
-                if (!title.isNullOrBlank()) { t.title = title; }
+                if (!title.isNullOrBlank()) { t.title = title }
+            }
+
+            // Ventanas nuevas: con un toque (enlaces «abrir en otra pestaña») van a una pestaña;
+            // las que abre la web sola se bloquean, como en el escritorio
+            override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+                val host = porWeb[view]?.hostPagina ?: ""
+                if (!isUserGesture && host !in emergentesPermitidas()) { avisoEmergente(host); return false }
+                val nueva = crearPestana()
+                switchTab(tabs.size - 1)
+                (resultMsg.obj as WebView.WebViewTransport).webView = nueva.web
+                resultMsg.sendToTarget()
+                return true
+            }
+
+            override fun onCloseWindow(window: WebView) {
+                val i = tabs.indexOfFirst { it.web == window }
+                if (i >= 0) closeTab(i)
+            }
+
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) { entrarPantallaCompleta(view, callback) }
+            override fun onHideCustomView() { salirPantallaCompleta() }
+
+            override fun onShowFileChooser(webView: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                archivoCallback?.onReceiveValue(null)
+                archivoCallback = cb
+                return try {
+                    val i = params.createIntent()
+                    if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    elegirArchivo.launch(i); true
+                } catch (e: Exception) { archivoCallback = null; toast("No hay ninguna app para elegir archivos"); false }
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest) { runOnUiThread { permisoWeb(request) } }
+
+            override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+                val host = Uri.parse(origin).host ?: origin
+                preguntarSitio(host, listOf("geo"), "tu ubicación",
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) { ok ->
+                    callback.invoke(origin, ok, false)
+                }
             }
         }
 
@@ -270,6 +589,7 @@ class MainActivity : AppCompatActivity() {
                 val req = DownloadManager.Request(Uri.parse(url)).apply {
                     setMimeType(mimetype)
                     addRequestHeader("User-Agent", userAgent)
+                    CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
                     setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
                     setTitle(name)
@@ -287,18 +607,252 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ---------- Bloqueador: CSS que esconde los huecos de anuncios ----------
+
+    /** El CSS general entra al empezar cada documento (también en iframes), antes de pintar nada. */
+    private fun registrarCssGeneral(t: Tab) {
+        if (!adblock || t.scriptGeneral != null || !Adblock.listo) return
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        val js = Adblock.jsEstilo("nav-ab-g", Adblock.cssGeneral())
+        if (js.isEmpty()) return
+        try { t.scriptGeneral = WebViewCompat.addDocumentStartJavaScript(t.web, js, setOf("*")) } catch (e: Exception) {}
+    }
+
+    private fun quitarCssGeneral() {
+        tabs.forEach { t -> try { t.scriptGeneral?.remove() } catch (e: Exception) {}; t.scriptGeneral = null }
+    }
+
+    private fun inyectarCss(view: WebView, url: String?) {
+        if (!adblock || !Adblock.listo || url == null || !url.startsWith("http")) return
+        val host = Uri.parse(url).host ?: return
+        val t = porWeb[view]
+        if (t?.scriptGeneral == null) {
+            val g = Adblock.jsEstilo("nav-ab-g", Adblock.cssGeneral())
+            if (g.isNotEmpty()) view.evaluateJavascript(g, null)
+        }
+        val d = Adblock.jsEstilo("nav-ab-d", Adblock.cssDe(host))
+        if (d.isNotEmpty()) view.evaluateJavascript(d, null)
+    }
+
+    private fun urlDeBusqueda(q: String) = BUSCADORES[buscador]!!.second + Uri.encode(q)
+
     private fun go(input: String) {
         val t = input.trim()
         if (t.isEmpty()) return
         val url = when {
             t.startsWith("http://") || t.startsWith("https://") -> t
             !t.contains(" ") && t.contains(".") -> "https://$t"
-            else -> "https://www.google.com/search?q=" + Uri.encode(t)
+            else -> urlDeBusqueda(t)
         }
         urlBar.dismissDropDown()
         web.loadUrl(url)
         hideKeyboard()
         web.requestFocus()
+    }
+
+    // ---------- Ventanas emergentes ----------
+
+    private fun emergentesPermitidas(): Set<String> = prefs.getStringSet("emergentes", emptySet())!!
+    private var ultimoAvisoEmergente = ""
+
+    private fun avisoEmergente(host: String) {
+        if (host.isEmpty() || ultimoAvisoEmergente == host) return
+        ultimoAvisoEmergente = host
+        Snackbar.make(container, "Ventana emergente bloqueada", Snackbar.LENGTH_LONG)
+            .setAction("Permitir en este sitio") {
+                prefs.edit().putStringSet("emergentes", emergentesPermitidas() + host).apply()
+                toast("Ventanas permitidas en $host")
+            }.show()
+    }
+
+    // ---------- Permisos de las webs (cámara, micro, ubicación), recordados por sitio ----------
+
+    private fun decision(host: String, recurso: String): Boolean? {
+        val s = prefs.getStringSet("permisosSitio", emptySet())!!
+        return when {
+            "$host|$recurso|1" in s -> true
+            "$host|$recurso|0" in s -> false
+            else -> null
+        }
+    }
+
+    private fun recordar(host: String, recursos: List<String>, ok: Boolean) {
+        val s = prefs.getStringSet("permisosSitio", emptySet())!!.toMutableSet()
+        for (r in recursos) { s.remove("$host|$r|1"); s.remove("$host|$r|0"); s.add("$host|$r|${if (ok) 1 else 0}") }
+        prefs.edit().putStringSet("permisosSitio", s).apply()
+    }
+
+    private fun conPermisosAndroid(perms: Array<String>, siguiente: (Boolean) -> Unit) {
+        val faltan = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        // Ubicación: con la aproximada basta. Cámara y micro: hacen falta los dos que se piden
+        val bastaUno = perms.contains(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (faltan.isEmpty() || (bastaUno && faltan.size < perms.size)) { siguiente(true); return }
+        trasPermisos = siguiente
+        pedirPermisos.launch(faltan.toTypedArray())
+    }
+
+    /** Pregunta una vez por sitio y lo recuerda; luego pide el permiso de Android si hace falta. */
+    private fun preguntarSitio(host: String, recursos: List<String>, nombre: String, perms: Array<String>, fin: (Boolean) -> Unit) {
+        val decididas = recursos.map { decision(host, it) }
+        val seguir: (Boolean) -> Unit = { ok -> if (ok) conPermisosAndroid(perms, fin) else fin(false) }
+        when {
+            decididas.all { it == true } -> seguir(true)
+            decididas.any { it == false } -> seguir(false)
+            else -> AlertDialog.Builder(this)
+                .setTitle(host)
+                .setMessage("Esta web quiere usar $nombre.")
+                .setPositiveButton("Permitir") { _, _ -> recordar(host, recursos, true); seguir(true) }
+                .setNegativeButton("Bloquear") { _, _ -> recordar(host, recursos, false); seguir(false) }
+                .setOnCancelListener { fin(false) }
+                .show()
+        }
+    }
+
+    private fun permisoWeb(request: PermissionRequest) {
+        val host = request.origin.host ?: ""
+        val siempre = request.resources.filter { it == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID } // DRM (Netflix, Crunchyroll)
+        val pide = request.resources.filter { it == PermissionRequest.RESOURCE_VIDEO_CAPTURE || it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
+        if (pide.isEmpty()) { if (siempre.isEmpty()) request.deny() else request.grant(siempre.toTypedArray()); return }
+        val claves = pide.map { if (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE) "cam" else "mic" }
+        val nombre = claves.joinToString(" y ") { if (it == "cam") "la cámara" else "el micrófono" }
+        val perms = claves.map { if (it == "cam") Manifest.permission.CAMERA else Manifest.permission.RECORD_AUDIO }.toTypedArray()
+        preguntarSitio(host, claves, nombre, perms) { ok ->
+            try {
+                when {
+                    ok -> request.grant((siempre + pide).toTypedArray())
+                    siempre.isNotEmpty() -> request.grant(siempre.toTypedArray())
+                    else -> request.deny()
+                }
+            } catch (e: Exception) { /* la web ya no lo espera */ }
+        }
+    }
+
+    // ---------- Vídeo a pantalla completa y minireproductor ----------
+
+    private fun entrarPantallaCompleta(view: View, callback: WebChromeClient.CustomViewCallback) {
+        if (vistaCompleta != null) { callback.onCustomViewHidden(); return }
+        vistaCompleta = view
+        callbackCompleta = callback
+        view.setBackgroundColor(Color.BLACK)
+        (window.decorView as ViewGroup).addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        requestedOrientation = if (videoAncho > 0 && videoAlto > videoAncho) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        actualizarPipAuto()
+    }
+
+    private fun salirPantallaCompleta() {
+        val v = vistaCompleta ?: return
+        (window.decorView as ViewGroup).removeView(v)
+        vistaCompleta = null
+        try { callbackCompleta?.onCustomViewHidden() } catch (e: Exception) {}
+        callbackCompleta = null
+        WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        actualizarPipAuto()
+    }
+
+    private fun esPip() = Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode
+
+    private fun pipSoportado() = Build.VERSION.SDK_INT >= 26 &&
+        packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    private fun parametrosPip(auto: Boolean): PictureInPictureParams? {
+        if (Build.VERSION.SDK_INT < 26) return null
+        var w = if (videoAncho <= 0 || videoAlto <= 0) 16 else videoAncho
+        var h = if (videoAncho <= 0 || videoAlto <= 0) 9 else videoAlto
+        // Android solo acepta proporciones entre 1:2,39 y 2,39:1
+        val r = w.toDouble() / h
+        if (r > 2.39) { w = 239; h = 100 } else if (r < 1 / 2.39) { w = 100; h = 239 }
+        val b = PictureInPictureParams.Builder().setAspectRatio(Rational(w, h))
+        if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(auto).setSeamlessResizeEnabled(true)
+        return b.build()
+    }
+
+    /** Android 12+: al salir con un vídeo sonando entra solo en el minireproductor (con el gesto de inicio). */
+    private fun actualizarPipAuto() {
+        if (Build.VERSION.SDK_INT < 31 || !pipSoportado()) return
+        try { setPictureInPictureParams(parametrosPip(videoSonando && prefs.getBoolean("pipAuto", true))!!) } catch (e: Exception) {}
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Android 8-11: no hay entrada automática, se pide aquí
+        if (Build.VERSION.SDK_INT in 26..30 && videoSonando && prefs.getBoolean("pipAuto", true)) entrarMinireproductor(false)
+    }
+
+    private fun entrarMinireproductor(avisar: Boolean) {
+        if (!pipSoportado()) { if (avisar) toast("Tu móvil no tiene minireproductor"); return }
+        if (vistaCompleta != null) {
+            try { enterPictureInPictureMode(parametrosPip(false)!!) } catch (e: Exception) { if (avisar) toast("No se pudo abrir el minireproductor") }
+            return
+        }
+        // Se mide el vídeo antes de abrir, para que la ventanita tenga su forma (y si está en pausa, se reanuda)
+        web.evaluateJavascript(JS_ALGUN_VIDEO) { r ->
+            val p = (r ?: "").trim('"').split('x')
+            val w = p.getOrNull(0)?.toIntOrNull() ?: 0
+            val h = p.getOrNull(1)?.toIntOrNull() ?: 0
+            if (w == 0) { if (avisar) toast("No hay ningún vídeo en esta página"); return@evaluateJavascript }
+            videoAncho = w; videoAlto = h
+            if (!videoSonando) web.evaluateJavascript("(function(){var v=document.querySelector('video');if(v&&v.paused)v.play()})()", null)
+            try { enterPictureInPictureMode(parametrosPip(false)!!) } catch (e: Exception) { if (avisar) toast("No se pudo abrir el minireproductor") }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        barra.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
+        if (isInPictureInPictureMode) {
+            estuvoEnPip = true
+            findBar.visibility = View.GONE
+            progress.visibility = View.GONE
+            if (vistaCompleta == null) web.evaluateJavascript(JS_PIP_ENTRAR, null)
+            handler.removeCallbacks(vigilante); handler.postDelayed(vigilante, 2000)
+        } else {
+            web.evaluateJavascript(JS_PIP_SALIR, null)
+        }
+    }
+
+    // ---------- Traductor ----------
+
+    private fun traducirTexto(texto: String) {
+        val d = AlertDialog.Builder(this)
+            .setTitle("Traduciendo…")
+            .setMessage(texto.take(400))
+            .setPositiveButton("Copiar", null)
+            .setNegativeButton("Cerrar", null)
+            .show()
+        d.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+        Thread {
+            try {
+                val r = Traductor.traducir(texto)
+                runOnUiThread {
+                    if (!d.isShowing) return@runOnUiThread
+                    val de = Traductor.nombreIdioma(r.origen)
+                    d.setTitle(if (de.isNotEmpty()) "Traducción · del $de" else "Traducción")
+                    d.setMessage(r.texto)
+                    d.getButton(AlertDialog.BUTTON_POSITIVE).apply {
+                        isEnabled = true
+                        setOnClickListener {
+                            (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                                .setPrimaryClip(ClipData.newPlainText("Traducción", r.texto))
+                            toast("Traducción copiada")
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { if (d.isShowing) { d.setTitle("Sin traducción"); d.setMessage("No se pudo traducir (¿sin conexión?).") } }
+            }
+        }.start()
+    }
+
+    private fun traducirPagina() {
+        val u = web.url
+        if (u == null || !u.startsWith("http")) { toast("Abre una página primero"); return }
+        web.loadUrl("https://translate.google.com/translate?sl=auto&tl=${Traductor.idiomaDestino()}&u=" + Uri.encode(u))
     }
 
     // ---------- Menú ----------
@@ -311,14 +865,16 @@ class MainActivity : AppCompatActivity() {
         pm.menu.add("Historial")
         pm.menu.add("Descargas")
         pm.menu.add("Rat Tool — descargar vídeo")
+        pm.menu.add("Minireproductor")
+        pm.menu.add("Traducir página")
         pm.menu.add("Contraseñas")
         pm.menu.add("Buscar en página")
         pm.menu.add(if (tab.desktopMode) "Modo escritorio: ON" else "Modo escritorio: OFF")
-        pm.menu.add(if (adblock) "Bloqueo de anuncios: ON" else "Bloqueo de anuncios: OFF")
+        val n = tab.bloqueados.get()
+        pm.menu.add(if (adblock) "Bloqueo de anuncios: ON" + (if (n > 0) " · $n en esta página" else "") else "Bloqueo de anuncios: OFF")
         pm.menu.add("Compartir")
-        // La versión va en el propio texto: antes había que entrar en "Acerca de"
-        // para saber cuál tenías, y quien venía de la v1 (con el nombre viejo) no
-        // tenía ninguna de estas dos entradas.
+        pm.menu.add("Ajustes")
+        // La versión va en el propio texto: así se ve cuál tienes sin entrar en «Acerca de»
         pm.menu.add("Buscar actualización · tienes la ${appVersion()}")
         pm.menu.add("Acerca de Naviris")
         pm.setOnMenuItemClickListener { item ->
@@ -330,22 +886,102 @@ class MainActivity : AppCompatActivity() {
                 title == "Historial" -> showHistory()
                 title == "Descargas" -> showDownloads()
                 title.startsWith("Rat Tool") -> openRatTool()
+                title == "Minireproductor" -> entrarMinireproductor(true)
+                title == "Traducir página" -> traducirPagina()
                 title == "Contraseñas" -> startActivity(Intent(this, PasswordActivity::class.java))
                 title == "Buscar en página" -> openFindBar()
                 title.startsWith("Modo escritorio") -> toggleDesktopMode()
-                title.startsWith("Bloqueo") -> {
-                    adblock = !adblock
-                    prefs.edit().putBoolean("adblock", adblock).apply()
-                    toast(if (adblock) "Bloqueador activado" else "Bloqueador desactivado")
-                    web.reload()
-                }
+                title.startsWith("Bloqueo") -> cambiarBloqueador(!adblock)
                 title == "Compartir" -> shareUrl()
+                title == "Ajustes" -> showAjustes()
                 title.startsWith("Buscar actualización") -> checkUpdate(false)
                 title.startsWith("Acerca de") -> showAbout()
             }
             true
         }
         pm.show()
+    }
+
+    private fun cambiarBloqueador(on: Boolean) {
+        adblock = on
+        prefs.edit().putBoolean("adblock", adblock).apply()
+        if (on) tabs.forEach { registrarCssGeneral(it) } else quitarCssGeneral()
+        toast(if (adblock) "Bloqueador activado" else "Bloqueador desactivado")
+        web.reload()
+    }
+
+    // ---------- Ajustes ----------
+
+    private fun siNo(b: Boolean) = if (b) "Sí" else "No"
+
+    private fun showAjustes() {
+        val tema = when (prefs.getString("tema", "sistema")) { "claro" -> "Claro"; "oscuro" -> "Oscuro"; else -> "Como el sistema" }
+        val dormirMin = prefs.getInt("dormirMin", 15)
+        val fechaListas = Adblock.actualizado(this).let {
+            if (it == 0L) "sin bajar aún" else java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale("es")).format(java.util.Date(it))
+        }
+        val items = arrayOf(
+            "Tema: $tema",
+            "Buscador: ${BUSCADORES[buscador]!!.first}",
+            "Sugerencias del buscador al escribir: ${siNo(sugerenciasOnline)}",
+            "Dormir pestañas sin usar: " + if (dormirMin <= 0) "Nunca" else "tras $dormirMin min",
+            "Minireproductor al salir con un vídeo: ${siNo(prefs.getBoolean("pipAuto", true))}",
+            "Oscurecer las webs en modo oscuro: ${siNo(prefs.getBoolean("oscurecerWebs", false))}",
+            "Bloqueador: ${"%,d".format(Adblock.reglas).replace(',', '.')} reglas · listas del $fechaListas (tocar para actualizar)",
+            "Borrar permisos y ventanas permitidas de los sitios"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Ajustes")
+            .setItems(items) { _, i ->
+                when (i) {
+                    0 -> elegir("Tema", listOf("sistema" to "Como el sistema", "claro" to "Claro", "oscuro" to "Oscuro"),
+                        prefs.getString("tema", "sistema")!!) { v -> prefs.edit().putString("tema", v).apply(); aplicarTema() }
+                    1 -> elegir("Buscador", BUSCADORES.map { it.key to it.value.first }, buscador) { v ->
+                        buscador = v; prefs.edit().putString("buscador", v).apply(); showAjustes()
+                    }
+                    2 -> { sugerenciasOnline = !sugerenciasOnline; prefs.edit().putBoolean("sugerencias", sugerenciasOnline).apply(); showAjustes() }
+                    3 -> elegir("Dormir pestañas sin usar", listOf("15" to "Tras 15 min", "30" to "Tras 30 min", "60" to "Tras 1 hora", "0" to "Nunca"),
+                        dormirMin.toString()) { v -> prefs.edit().putInt("dormirMin", v.toInt()).apply(); showAjustes() }
+                    4 -> { prefs.edit().putBoolean("pipAuto", !prefs.getBoolean("pipAuto", true)).apply(); actualizarPipAuto(); showAjustes() }
+                    5 -> {
+                        prefs.edit().putBoolean("oscurecerWebs", !prefs.getBoolean("oscurecerWebs", false)).apply()
+                        tabs.forEach { aplicarOscurecer(it.web) }
+                        if (!WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING))
+                            toast("Tu versión de WebView no lo permite: actualiza «Android System WebView»")
+                        showAjustes()
+                    }
+                    6 -> {
+                        toast("Actualizando las listas del bloqueador…")
+                        Adblock.iniciar(this, forzar = true) {
+                            runOnUiThread {
+                                quitarCssGeneral(); tabs.forEach { registrarCssGeneral(it) }
+                                toast("Bloqueador al día: ${Adblock.reglas} reglas")
+                            }
+                        }
+                    }
+                    7 -> AlertDialog.Builder(this)
+                        .setTitle("Borrar permisos")
+                        .setMessage("Las webs volverán a preguntar antes de usar la cámara, el micrófono o la ubicación, y se bloquearán otra vez sus ventanas emergentes.")
+                        .setPositiveButton("Borrar") { _, _ ->
+                            prefs.edit().remove("permisosSitio").remove("emergentes").apply()
+                            GeolocationPermissions.getInstance().clearAll()
+                            toast("Permisos borrados")
+                        }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                }
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
+    }
+
+    private fun elegir(titulo: String, opciones: List<Pair<String, String>>, actual: String, alElegir: (String) -> Unit) {
+        val idx = opciones.indexOfFirst { it.first == actual }
+        AlertDialog.Builder(this)
+            .setTitle(titulo)
+            .setSingleChoiceItems(opciones.map { it.second }.toTypedArray(), idx) { d, i -> d.dismiss(); alElegir(opciones[i].first) }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     // ---------- Marcadores (mismo ciclo que el escritorio: vacío → lleno → quitar en rojo) ----------
@@ -368,7 +1004,6 @@ class MainActivity : AppCompatActivity() {
         val u = currentBookmarkable() ?: run { toast("Abre una página primero"); return }
         val set = prefs.getStringSet("bookmarks", emptySet())!!.toMutableSet()
         if (set.contains(u)) {
-            // Quitar: cinta con el menos en ROJO mientras se decide, como en escritorio
             btnBookmark.setImageResource(R.drawable.ic_bookmark_remove)
             btnBookmark.imageTintList = ColorStateList.valueOf(getColor(R.color.danger))
             AlertDialog.Builder(this)
@@ -430,14 +1065,29 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { /* historial corrupto: se regenera solo */ }
     }
 
-    // ---------- Sugerencias inteligentes de la barra (historial + marcadores) ----------
+    // ---------- Sugerencias de la barra (historial + marcadores + buscador) ----------
 
     private inner class SuggestAdapter(private val all: List<String>) :
         ArrayAdapter<String>(this@MainActivity, R.layout.suggest_item, all.toMutableList()) {
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val v = super.getView(position, convertView, parent) as TextView
+            val item = getItem(position) ?: ""
+            // Las sugerencias del buscador se ven solo como texto; las páginas, con su dirección debajo
+            v.text = if (item.startsWith("🔍 ")) item.substringBefore('\n') else item
+            return v
+        }
+
         override fun getFilter(): Filter = object : Filter() {
             override fun performFiltering(c: CharSequence?): FilterResults {
-                val q = c?.toString()?.lowercase()?.trim() ?: ""
-                val res = if (q.isEmpty()) all.take(8) else all.filter { it.lowercase().contains(q) }.take(8)
+                val q = c?.toString()?.trim() ?: ""
+                val ql = q.lowercase()
+                val locales = if (ql.isEmpty()) all.take(8) else all.filter { it.lowercase().contains(ql) }.take(if (sugerenciasOnline) 4 else 8)
+                val res = ArrayList(locales)
+                // Este método corre en un hilo aparte: se puede preguntar al buscador sin congelar la barra
+                if (sugerenciasOnline && q.length >= 2 && !q.contains("://") && !(q.contains('.') && !q.contains(' '))) {
+                    for (s in Sugerencias.de(q, buscador)) res.add("🔍 $s\n${urlDeBusqueda(s)}")
+                }
                 return FilterResults().apply { values = res; count = res.size }
             }
             @Suppress("UNCHECKED_CAST")
@@ -446,6 +1096,8 @@ class MainActivity : AppCompatActivity() {
                 addAll(r.values as? List<String> ?: emptyList())
                 if (r.count > 0) notifyDataSetChanged() else notifyDataSetInvalidated()
             }
+            override fun convertResultToString(resultValue: Any?): CharSequence =
+                (resultValue as? String)?.let { if (it.startsWith("🔍 ")) it.substringBefore('\n').removePrefix("🔍 ") else it.substringAfterLast('\n') } ?: ""
         }
     }
 
@@ -713,30 +1365,36 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { toast("No se pudo descargar") }
     }
 
-    // ---------- Actualización ----------
+    // ---------- Actualización: se baja dentro de la app y se comprueba antes de instalar ----------
 
     private fun appVersion(): String =
         try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
 
-    /* ¿Está esta instalación firmada con el certificado oficial? Las primeras
+    /* Certificado oficial con el que se firma Naviris para Android. Las primeras
        versiones (las de antes de llamarse Naviris) salieron firmadas en modo debug, y
-       Android RECHAZA actualizarlas con un APK de otra firma: hay que
-       desinstalar antes. Sin este aviso el usuario solo ve "no se instaló". */
+       Android RECHAZA actualizarlas con un APK de otra firma: hay que desinstalar antes. */
     private val RELEASE_CERT_SHA256 = "bd29a7d9f4e4125bdbdfa7ec35a40e2a5be9529763ac0632903e4843dcd87be8"
 
-    private fun signedOfficially(): Boolean = try {
-        val flag = if (android.os.Build.VERSION.SDK_INT >= 28)
-            android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
-        else @Suppress("DEPRECATION") android.content.pm.PackageManager.GET_SIGNATURES
-        val info = packageManager.getPackageInfo(packageName, flag)
-        val sigs = if (android.os.Build.VERSION.SDK_INT >= 28)
-            info.signingInfo?.apkContentsSigners else @Suppress("DEPRECATION") info.signatures
+    @Suppress("DEPRECATION")
+    private fun firmas(info: android.content.pm.PackageInfo?): List<ByteArray> {
+        if (info == null) return emptyList()
+        val sigs = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else info.signatures
+        return sigs?.map { it.toByteArray() } ?: emptyList()
+    }
+
+    private fun sha256(b: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    private fun sha256(f: File): String {
         val md = java.security.MessageDigest.getInstance("SHA-256")
-        sigs?.any { s ->
-            md.reset()
-            md.digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
-                .equals(RELEASE_CERT_SHA256, true)
-        } ?: false
+        f.inputStream().use { s -> val buf = ByteArray(1 shl 16); while (true) { val n = s.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private val flagFirmas: Int get() = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
+        else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+
+    private fun signedOfficially(): Boolean = try {
+        firmas(packageManager.getPackageInfo(packageName, flagFirmas)).any { sha256(it).equals(RELEASE_CERT_SHA256, true) }
     } catch (e: Exception) { true } // ante la duda no se alarma al usuario
 
     /** silent = comprobación automática: solo habla si hay novedad. */
@@ -756,27 +1414,28 @@ class MainActivity : AppCompatActivity() {
                 val assets = json.optJSONArray("assets") ?: JSONArray()
                 var apkUrl: String? = null
                 var apkName: String? = null
+                var digest: String? = null
+                var mejor = ""
+                // Si una release lleva más de un APK, el de versión más alta
                 for (i in 0 until assets.length()) {
                     val a = assets.getJSONObject(i)
-                    if (a.optString("name").endsWith(".apk")) {
-                        apkUrl = a.optString("browser_download_url")
-                        apkName = a.optString("name")
-                        break
+                    val n = a.optString("name")
+                    if (!n.endsWith(".apk")) continue
+                    val v = Regex("\\d+(\\.\\d+)+").find(n)?.value ?: "0"
+                    if (apkName == null || compareVersions(v, mejor) > 0) {
+                        apkUrl = a.optString("browser_download_url"); apkName = n; mejor = v
+                        digest = a.optString("digest").ifBlank { null }
                     }
                 }
-                runOnUiThread { onUpdateResult(tag, apkUrl, apkName, silent) }
+                runOnUiThread { onUpdateResult(tag, apkUrl, apkName, digest, silent) }
             } catch (e: Exception) {
                 runOnUiThread { if (!silent) toast("No se pudo comprobar (sin conexión o sin releases)") }
             }
         }.start()
     }
 
-    private fun onUpdateResult(tag: String, apkUrl: String?, apkName: String?, silent: Boolean = false) {
+    private fun onUpdateResult(tag: String, apkUrl: String?, apkName: String?, digest: String?, silent: Boolean = false) {
         val cur = appVersion()
-        if (silent && apkUrl != null && apkName != null) {
-            val remoteV = Regex("\\d+(\\.\\d+)+").find(apkName)?.value ?: tag
-            if (compareVersions(remoteV, cur) <= 0) return // al día: no molestar
-        }
         if (apkUrl == null || apkName == null) {
             if (silent) return
             AlertDialog.Builder(this)
@@ -789,9 +1448,10 @@ class MainActivity : AppCompatActivity() {
                 .show()
             return
         }
-        // La versión del APK viene en el nombre del asset (Naviris-X.Y.Z.apk); el tag es el de escritorio
+        // La versión del APK viene en el nombre del archivo (Naviris-X.Y.Z.apk); el tag es el de escritorio
         val remote = Regex("\\d+(\\.\\d+)+").find(apkName)?.value ?: tag
         if (compareVersions(remote, cur) <= 0) {
+            if (silent) return
             AlertDialog.Builder(this)
                 .setTitle("Estás al día")
                 .setMessage("Naviris $cur es la versión más reciente para Android.")
@@ -806,22 +1466,88 @@ class MainActivity : AppCompatActivity() {
             "marcadores y contraseñas guardados en ella)."
         AlertDialog.Builder(this)
             .setTitle("Actualización disponible")
-            .setMessage("Hay una nueva versión: $remote (tienes la $cur).\n¿Descargar $apkName?$aviso")
-            .setPositiveButton("Descargar") { _, _ ->
-                try {
-                    val req = DownloadManager.Request(Uri.parse(apkUrl)).apply {
-                        setMimeType("application/vnd.android.package-archive")
-                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, apkName)
-                        setTitle(apkName)
-                    }
-                    val dlId = (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
-                    recordDownload(apkName, dlId)
-                    toast("Descargando $apkName. Ábrelo desde las notificaciones para instalar.")
-                } catch (e: Exception) { toast("No se pudo descargar") }
-            }
+            .setMessage("Hay una nueva versión: $remote (tienes la $cur).\nSe descarga, se comprueba que es la oficial y se instala.$aviso")
+            .setPositiveButton("Actualizar") { _, _ -> descargarActualizacion(apkUrl, apkName, digest) }
             .setNegativeButton("Ahora no", null)
             .show()
+    }
+
+    private fun descargarActualizacion(url: String, nombre: String, digest: String?) {
+        try {
+            val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: run { toast("No se pudo descargar"); return }
+            dir.listFiles()?.filter { it.name.endsWith(".apk") }?.forEach { it.delete() } // las de otras veces
+            val req = DownloadManager.Request(Uri.parse(url)).apply {
+                setMimeType("application/vnd.android.package-archive")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                setDestinationInExternalFilesDir(this@MainActivity, Environment.DIRECTORY_DOWNLOADS, nombre)
+                setTitle("Actualización de Naviris")
+            }
+            apkActualizacion = File(dir, nombre)
+            digestActualizacion = digest
+            idActualizacion = (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+            toast("Descargando la actualización…")
+        } catch (e: Exception) { toast("No se pudo descargar") }
+    }
+
+    private val descargaTerminada = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            val id = i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1)
+            if (id < 0 || id != idActualizacion) return
+            idActualizacion = -1
+            val f = apkActualizacion ?: return
+            val dig = digestActualizacion
+            Thread {
+                val problema = comprobarApk(f, dig)
+                runOnUiThread {
+                    if (problema == null) instalar(f)
+                    else {
+                        f.delete()
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Actualización no instalada")
+                            .setMessage(problema)
+                            .setPositiveButton("OK", null)
+                            .show()
+                    }
+                }
+            }.start()
+        }
+    }
+
+    /** null = es la oficial; si no, el motivo. */
+    private fun comprobarApk(f: File, digest: String?): String? {
+        if (!f.exists() || f.length() < 100_000) return "La descarga no se completó. Prueba otra vez."
+        val esperado = digest?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")
+        if (esperado != null && !sha256(f).equals(esperado, true)) return "El archivo descargado no coincide con el publicado. Prueba otra vez."
+        val info = try { packageManager.getPackageArchiveInfo(f.path, flagFirmas) } catch (e: Exception) { null }
+            ?: return "El archivo descargado no es un instalador válido."
+        if (info.packageName != packageName) return "Ese instalador no es de Naviris."
+        val fs = firmas(info)
+        if (fs.isNotEmpty() && fs.none { sha256(it).equals(RELEASE_CERT_SHA256, true) }) return "Ese instalador no lleva la firma oficial de Naviris."
+        if (fs.isEmpty() && esperado == null) return "No se pudo comprobar que la actualización sea la oficial."
+        return null
+    }
+
+    private fun instalar(f: File) {
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            apkPendiente = f
+            AlertDialog.Builder(this)
+                .setTitle("Un paso más")
+                .setMessage("Para instalar la actualización, Android te pide permitir que Naviris instale apps. Actívalo y vuelve.")
+                .setPositiveButton("Abrir ajustes") { _, _ ->
+                    try { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
+                    catch (e: Exception) { toast("Ábrelo desde Ajustes → Apps → Naviris") }
+                }
+                .setNegativeButton("Ahora no") { _, _ -> apkPendiente = null }
+                .show()
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.archivos", f)
+            startActivity(Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+        } catch (e: Exception) { toast("No se pudo abrir el instalador") }
     }
 
     private fun compareVersions(a: String, b: String): Int {
@@ -839,7 +1565,7 @@ class MainActivity : AppCompatActivity() {
     private fun showAbout() {
         AlertDialog.Builder(this)
             .setTitle("Naviris para Android")
-            .setMessage("Versión ${appVersion()}\nIRIS Studio\n\nNavegador con bloqueo de anuncios, pestañas, marcadores con un toque, sugerencias en la barra, Rat Tool (descarga de vídeo/audio), descargas propias, historial y contraseñas.")
+            .setMessage("Versión ${appVersion()}\nIRIS Studio\n\nNavegador con bloqueo de anuncios (EasyList, EasyPrivacy, EasyList en español, Peter Lowe y AdGuard para móviles), pestañas que se duermen solas, minireproductor, traductor, tema claro u oscuro, buscador a elegir, Rat Tool, marcadores, historial, descargas y contraseñas.")
             .setPositiveButton("OK", null)
             .setNeutralButton("Buscar actualización") { _, _ -> checkUpdate(false) }
             .show()
@@ -859,4 +1585,43 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+
+    companion object {
+        /** ¿Suena algo en la página? (no se duerme una pestaña con música o vídeo) */
+        private const val JS_SUENA =
+            "(function(){return Array.prototype.some.call(document.querySelectorAll('video,audio'),function(m){return !m.paused&&!m.muted})})()"
+        /** El vídeo que está sonando, el más grande: «ANCHOxALTO» o vacío. */
+        private const val JS_VIDEO =
+            "(function(){var b=null,a=0;document.querySelectorAll('video').forEach(function(v){var s=v.clientWidth*v.clientHeight;" +
+                "if(!v.paused&&!v.ended&&s>a){a=s;b=v}});return b?((b.videoWidth||16)+'x'+(b.videoHeight||9)):''})()"
+        /** Cualquier vídeo de la página, aunque esté en pausa. */
+        private const val JS_ALGUN_VIDEO =
+            "(function(){var b=null,a=0;document.querySelectorAll('video').forEach(function(v){var s=v.clientWidth*v.clientHeight;" +
+                "if(s>a){a=s;b=v}});return b?((b.videoWidth||16)+'x'+(b.videoHeight||9)):''})()"
+        /** Minireproductor: el vídeo ocupa toda la ventana mientras dura. */
+        private const val JS_PIP_ENTRAR =
+            "(function(){var b=null,a=0;document.querySelectorAll('video').forEach(function(v){var s=v.clientWidth*v.clientHeight;" +
+                "if((!v.paused||!b)&&s>=a){a=s;b=v}});if(!b)return;b.dataset.navPip=b.getAttribute('style')||'';" +
+                "b.setAttribute('style','position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;" +
+                "max-width:none!important;max-height:none!important;z-index:2147483647!important;background:#000!important;object-fit:contain!important;transform:none!important');" +
+                "document.documentElement.style.setProperty('overflow','hidden','important');" +
+                // Lo que no es el vídeo ni lo contiene (avisos, cabeceras…) se oculta mientras dura
+                "document.documentElement.style.setProperty('background','#000','important');" +
+                "for(var n=b;n&&n!==document.documentElement;n=n.parentElement){var p=n.parentElement;if(!p)break;" +
+                // Los contenedores del vídeo pierden transform/contain/filter, que atraparían su position:fixed
+                "if(!p.hasAttribute('data-nav-pip-anc')){p.setAttribute('data-nav-pip-anc',p.getAttribute('style')||'');" +
+                "['transform','contain','filter','will-change','perspective'].forEach(function(k){p.style.setProperty(k,'none','important')});" +
+                "p.style.setProperty('background','#000','important')}" +
+                "Array.prototype.forEach.call(p.children,function(c){if(c!==n&&!c.hasAttribute('data-nav-pip-oculto')){" +
+                "c.setAttribute('data-nav-pip-oculto',c.style.visibility||'');c.style.setProperty('visibility','hidden','important')}})}})()"
+        private const val JS_PIP_SALIR =
+            "(function(){document.querySelectorAll('video[data-nav-pip]').forEach(function(v){var s=v.dataset.navPip;" +
+                "if(s)v.setAttribute('style',s);else v.removeAttribute('style');delete v.dataset.navPip});" +
+                "document.querySelectorAll('[data-nav-pip-oculto]').forEach(function(c){var v=c.getAttribute('data-nav-pip-oculto');" +
+                "if(v)c.style.visibility=v;else c.style.removeProperty('visibility');c.removeAttribute('data-nav-pip-oculto')});" +
+                "document.querySelectorAll('[data-nav-pip-anc]').forEach(function(c){var v=c.getAttribute('data-nav-pip-anc');" +
+                "if(v)c.setAttribute('style',v);else c.removeAttribute('style');c.removeAttribute('data-nav-pip-anc')});" +
+                "document.documentElement.style.removeProperty('background');" +
+                "document.documentElement.style.removeProperty('overflow')})()"
+    }
 }

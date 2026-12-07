@@ -7,7 +7,7 @@
     android:background="@color/bg"
     android:fitsSystemWindows="true">
 
-    <LinearLayout
+    <LinearLayout android:id="@+id/barra"
         android:layout_width="match_parent"
         android:layout_height="52dp"
         android:orientation="horizontal"
@@ -89,7 +89,7 @@
             android:layout_marginHorizontal="4dp"
             android:background="@drawable/urlbar_bg"
             android:paddingHorizontal="14dp"
-            android:textColor="@color/text" android:textColorHint="#5C5E64"
+            android:textColor="@color/text" android:textColorHint="@color/dim"
             android:textSize="14sp" android:hint="Buscar en la página"
             android:inputType="text" android:imeOptions="actionSearch"
             android:maxLines="1" android:singleLine="true"
