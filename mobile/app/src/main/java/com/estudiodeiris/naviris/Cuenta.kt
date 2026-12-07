@@ -129,8 +129,9 @@ object Cuenta {
         val orden = if (oscuro) listOf("mono", "oscuro") else listOf("claro", "rosa")
         for (k in orden) {
             val v = bgs.optString(k)
-            // Solo degradados y fotos incrustadas: una ruta del ordenador no existe en el móvil
-            if (v.startsWith("linear-gradient") || v.startsWith("radial-gradient") || v.startsWith("data:image") || v.startsWith("url(\"data:image") || v.startsWith("url(data:image")) return v
+            // Solo fotos incrustadas: los degradados son los del tema del ordenador (en el móvil
+            // se veían negros) y una ruta del ordenador no existe aquí
+            if (v.startsWith("data:image") || v.startsWith("url(\"data:image") || v.startsWith("url(data:image")) return v
         }
         return null
     }

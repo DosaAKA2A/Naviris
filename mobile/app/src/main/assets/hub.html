@@ -28,6 +28,7 @@
   #velo { position:fixed; inset:0; z-index:-1;
     background:linear-gradient(180deg, rgba(0,0,0,.30) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 62%, rgba(0,0,0,.45) 100%); }
   html.claro #fondo { background-color:#eef0f3; }
+  #fondo[style*='none'] + #velo { display:none; }
   html.claro #velo { background:linear-gradient(180deg, rgba(255,255,255,.35) 0%, rgba(255,255,255,0) 30%, rgba(255,255,255,0) 65%, rgba(255,255,255,.4) 100%); }
   html:not(.listo) main { visibility:hidden; }
   main { min-height:100%; display:flex; flex-direction:column; padding:16px 16px 22px; gap:14px; }
@@ -36,7 +37,10 @@
   .yo { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--text);
     padding:4px 14px 4px 4px; border-radius:999px; background:var(--glass); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
     box-shadow:var(--sombra); transition:transform .15s ease; }
-  .yo:active { transform:scale(.96); }
+  .yo:active, .boton:active { transform:scale(.94); }
+  .boton { width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--text);
+    background:var(--glass); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); box-shadow:var(--sombra); transition:transform .15s ease; }
+  .boton svg { width:20px; height:20px; }
   .avatar { width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,#b9aae6,#a4d9c2 55%,#e6a9b4);
     display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; color:#16161a;
     background-size:cover; background-position:center; }
@@ -71,7 +75,11 @@
   a.acceso:active { transform:scale(.92); background:var(--glass2); }
   .ico { width:50px; height:50px; border-radius:15px; background:var(--glass2); border:1px solid var(--line);
     display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:20px; font-weight:600; }
-  .ico img { width:28px; height:28px; border-radius:6px; }
+  .ico { position:relative; }
+  .ico img { position:absolute; width:30px; height:30px; border-radius:7px; opacity:0; transition:opacity .2s; }
+  /* Con logo: baldosa blanca (así se ven también los logos negros, como el de GitHub) */
+  .ico.img { background:#fff; border-color:transparent; color:transparent; }
+  .ico.img img { opacity:1; }
   .acceso .n { font-size:11.5px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); }
 
   .pie { margin-top:auto; text-align:center; }
@@ -91,6 +99,7 @@
   <main>
     <div class="arriba entra">
       <a class="yo" href="naviris://cuenta"><span class="avatar" id="avatar"></span><span id="quien">Iniciar sesión</span></a>
+      <a class="boton" href="naviris://fondo" aria-label="Cambiar el fondo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg></a>
     </div>
 
     <form class="entra" action="naviris://buscar" method="GET">
@@ -126,6 +135,7 @@
     var clave = css || foto;
     if (clave === puesto) return;
     puesto = clave;
+    if (css === 'liso') { f.style.backgroundImage = 'none'; f.classList.add('listo'); return; }
     if (css && /gradient\(/.test(css)) { f.style.backgroundImage = css; f.classList.add('listo'); return; }
     var url = css ? css.replace(/^url\(["']?/, '').replace(/["']?\)$/, '') : foto;
     var im = new Image();
@@ -146,10 +156,15 @@
     var letra = (a.name || host(a.url) || '?').trim().charAt(0).toUpperCase();
     var h = host(a.url);
     if (h) {
+      // Primero el icono grande que da Google; si no tiene (devuelve un globo de 16 px),
+      // el de la propia web; y si tampoco, la inicial
+      var fuentes = ['https://www.google.com/s2/favicons?sz=128&domain=' + h, 'https://' + h + '/apple-touch-icon.png'];
       var im = document.createElement('img'); im.alt = '';
-      im.src = 'https://icons.duckduckgo.com/ip3/' + h + '.ico';
-      im.onerror = function () { ico.textContent = letra; };
-      ico.appendChild(im);
+      var k = 0;
+      function siguiente() { if (k < fuentes.length) im.src = fuentes[k++]; else { im.remove(); ico.classList.remove('img'); ico.textContent = letra; } }
+      im.onload = function () { if (im.naturalWidth < 32) siguiente(); else ico.classList.add('img'); };
+      im.onerror = siguiente;
+      ico.textContent = letra; ico.appendChild(im); siguiente();
     } else ico.textContent = letra;
     var n = document.createElement('span'); n.className = 'n'; n.textContent = a.name || h;
     el.appendChild(ico); el.appendChild(n);

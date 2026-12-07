@@ -167,6 +167,11 @@ class MainActivity : AppCompatActivity() {
         archivoCallback = null
     }
 
+    // Foto de la galería para el fondo de la página de inicio
+    private val elegirFoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) guardarFondoGaleria(uri)
+    }
+
     // Permisos de Android que pide una web (cámara, micro, ubicación)
     private var trasPermisos: ((Boolean) -> Unit)? = null
     private val pedirPermisos = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
@@ -629,7 +634,7 @@ class MainActivity : AppCompatActivity() {
             .put("nombre", Cuenta.nombre)
             .put("foto", Cuenta.foto ?: JSONObject.NULL)
             .put("accesos", Cuenta.accesos())
-            .put("fondo", Cuenta.fondo(esOscuro()) ?: JSONObject.NULL)
+            .put("fondo", fondoHub() ?: JSONObject.NULL)
             .put("stats", JSONObject().put("n", n).put("mb", n * KB_POR_BLOQUEO / 1024.0).put("s", n * SEG_POR_BLOQUEO))
         v.evaluateJavascript("window.naviris&&window.naviris($d)", null)
     }
@@ -850,6 +855,7 @@ class MainActivity : AppCompatActivity() {
             "buscar" -> { val q = u.getQueryParameter("q") ?: ""; if (q.isNotBlank()) cargar(urlDeBusqueda(q), porWeb[view] ?: tab) }
             "cuenta" -> mostrarCuenta()
             "escudo" -> mostrarEscudo()
+            "fondo" -> elegirFondo()
             "acceso" -> editarAcceso(u.getQueryParameter("i")?.toIntOrNull() ?: -1)
         }
     }
@@ -1362,6 +1368,92 @@ class MainActivity : AppCompatActivity() {
         web.reload()
     }
 
+    // ---------- Fondo de la página de inicio ----------
+
+    private var fondoGaleriaCache: String? = null
+    private fun archivoFondo() = File(filesDir, "fondo_inicio.jpg")
+
+    /** Lo que se pinta de fondo: null = una de las fotos de Naviris, la que toque. */
+    private fun fondoHub(): String? {
+        val modo = if (esOscuro()) "oscuro" else "claro"
+        return when (val f = prefs.getString("fondoInicio", "fotos")) {
+            "foto1", "foto2", "foto3" -> "fondos/$modo-${f.last()}.jpg"
+            "ordenador" -> Cuenta.fondo(esOscuro())
+            "liso" -> "liso"
+            "galeria" -> fondoGaleriaCache ?: try {
+                "data:image/jpeg;base64," + Base64.encodeToString(archivoFondo().readBytes(), Base64.NO_WRAP)
+            } catch (e: Exception) { null }.also { fondoGaleriaCache = it }
+            else -> null
+        }
+    }
+
+    private fun ponerFondo(v: String) {
+        prefs.edit().putString("fondoInicio", v).apply()
+        tabs.forEach { t -> if (t.web.url == HOME) pintarHub(t.web) }
+    }
+
+    private fun guardarFondoGaleria(uri: Uri) {
+        Thread {
+            try {
+                // Se guarda reducida (como mucho 1440 px de alto): pesa poco y carga al momento
+                val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+                var muestra = 1
+                while (opts.outHeight / (muestra * 2) >= 1440 && opts.outWidth / (muestra * 2) >= 810) muestra *= 2
+                val bmp = contentResolver.openInputStream(uri)?.use {
+                    android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = muestra })
+                } ?: throw Exception()
+                val esc = minOf(1f, 1440f / bmp.height, 1440f / bmp.width)
+                val fin = if (esc < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * esc).toInt(), (bmp.height * esc).toInt(), true) else bmp
+                archivoFondo().outputStream().use { fin.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+                fondoGaleriaCache = null
+                runOnUiThread { ponerFondo("galeria") }
+            } catch (e: Exception) { runOnUiThread { toast("No se pudo usar esa foto") } }
+        }.start()
+    }
+
+    private fun elegirFondo() {
+        val (d, col) = Hojas.nueva(this, "Fondo de la página de inicio")
+        val actual = prefs.getString("fondoInicio", "fotos")
+        val modo = if (esOscuro()) "oscuro" else "claro"
+        // Las tres fotos de Naviris, en miniatura
+        val fila = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(Hojas.dp(this@MainActivity, 16f), 0, Hojas.dp(this@MainActivity, 16f), Hojas.dp(this@MainActivity, 8f)) }
+        for (n in 1..3) {
+            val sel = actual == "foto$n"
+            val marco = FrameLayout(this).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = Hojas.dp(this@MainActivity, 16f).toFloat()
+                    setStroke(Hojas.dp(this@MainActivity, if (sel) 3f else 0f), getColor(R.color.marca))
+                }
+                setPadding(Hojas.dp(this@MainActivity, 3f), Hojas.dp(this@MainActivity, 3f), Hojas.dp(this@MainActivity, 3f), Hojas.dp(this@MainActivity, 3f))
+                setOnClickListener { d.dismiss(); ponerFondo("foto$n") }
+            }
+            val img = com.google.android.material.imageview.ShapeableImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                shapeAppearanceModel = shapeAppearanceModel.withCornerSize(Hojas.dp(this@MainActivity, 13f).toFloat())
+                try {
+                    assets.open("fondos/$modo-$n.jpg").use {
+                        setImageBitmap(android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }))
+                    }
+                } catch (e: Exception) {}
+            }
+            marco.addView(img, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            fila.addView(marco, LinearLayout.LayoutParams(0, Hojas.dp(this, 170f), 1f).apply {
+                marginStart = Hojas.dp(this@MainActivity, 4f); marginEnd = Hojas.dp(this@MainActivity, 4f)
+            })
+        }
+        col.addView(fila)
+        val filas = mutableListOf(
+            Fila(if (actual == "fotos") R.drawable.ic_marcado else R.drawable.ic_sincronizar, "Una distinta cada vez", "Las tres fotos de Naviris") { ponerFondo("fotos") },
+            Fila(if (actual == "galeria") R.drawable.ic_marcado else R.drawable.ic_descargas, "Elegir una foto tuya", "De la galería del móvil") { elegirFoto.launch("image/*") }
+        )
+        if (Cuenta.fondo(esOscuro()) != null)
+            filas.add(Fila(if (actual == "ordenador") R.drawable.ic_marcado else R.drawable.ic_escritorio, "El del ordenador", "La foto que tienes en Naviris del ordenador") { ponerFondo("ordenador") })
+        filas.add(Fila(if (actual == "liso") R.drawable.ic_marcado else R.drawable.ic_oscuro, "Sin foto", "Solo el color del tema") { ponerFondo("liso") })
+        filas.forEach { col.addView(Hojas.fila(this, it) { d.dismiss() }) }
+        d.show()
+    }
+
     // ---------- Escudo: lo bloqueado en esta página y el interruptor por sitio ----------
 
     private fun mostrarEscudo() {
@@ -1528,6 +1620,10 @@ class MainActivity : AppCompatActivity() {
                 elegir("Tema", listOf("sistema" to "Como el sistema", "claro" to "Claro", "oscuro" to "Oscuro"),
                     prefs.getString("tema", "sistema")!!) { v -> prefs.edit().putString("tema", v).apply(); aplicarTema() }
             },
+            Fila(R.drawable.ic_inicio, "Fondo de la página de inicio", when (prefs.getString("fondoInicio", "fotos")) {
+                "foto1", "foto2", "foto3" -> "Una foto de Naviris"; "galeria" -> "Una foto tuya"; "ordenador" -> "El del ordenador"
+                "liso" -> "Sin foto"; else -> "Una distinta cada vez"
+            }) { elegirFondo() },
             Fila(R.drawable.ic_buscar, "Buscador", BUSCADORES[buscador]!!.first) {
                 elegir("Buscador", BUSCADORES.map { it.key to it.value.first }, buscador) { v ->
                     buscador = v; prefs.edit().putString("buscador", v).apply(); showAjustes()

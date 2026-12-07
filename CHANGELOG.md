@@ -2,6 +2,11 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## Android 3.1.1 · 7 de diciembre de 2026
+
+- **Fondo a tu gusto**: en la página de inicio, el botón de arriba a la derecha (o Ajustes) te deja elegir una de las fotos de Naviris, una tuya de la galería o ninguna. Ya no sale negro al entrar con tu cuenta.
+- **Todos los logos de los accesos**: los que faltaban (Instagram, WhatsApp…) salen ahora, y los negros, como GitHub, se ven sobre su baldosa blanca.
+
 ## Android 3.1.0 · 7 de diciembre de 2026
 
 - **Adiós a los anuncios que saltan al tocar**: si al tocar un vídeo o un botón una web intenta abrir otra pestaña o mandarte a publicidad, Naviris no lo deja y te avisa, con un botón por si sí querías ir. Las ventanas que se abren solas tampoco salen. Los enlaces normales y los inicios de sesión (Google, Apple, PayPal…) funcionan como siempre.
