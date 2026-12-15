@@ -2,6 +2,13 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.3 · dev · 15 de diciembre de 2026
+
+- **Pestañas a la primera**: a veces había que dar dos clics para cambiar de pestaña, sobre todo justo después de abrir una nueva. Ahora la pestaña cambia al apretar el botón, como en Chrome, y la X tampoco se salta clics.
+- **Volver al inicio**: un clic en la pestaña que estás viendo sube al principio de la página, y otro clic te devuelve a donde estabas.
+- **Sin el cuadro de la clave de paso a cada rato**: X pedía tu clave de paso de Windows por su cuenta, a veces desde una pestaña de fondo. Ahora una web solo puede pedirla justo después de que hagas clic o pulses una tecla en ella.
+- **El icono de cada página**: las pestañas muestran el icono que declara cada página, no el de la portada de su sitio.
+
 ## 3.0.2-dev.2 · dev · 15 de diciembre de 2026
 
 - **Rellenar contraseñas en webs con dos formularios**: en páginas como Namecheap, con un acceso escondido en el menú de arriba, Naviris rellenaba ese y no se veía nada. Ahora rellena el usuario y la contraseña que tienes delante.
