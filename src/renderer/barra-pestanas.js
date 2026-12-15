@@ -23,6 +23,13 @@ function empiezaArrastre(e, tab, el) {
   if (e.button !== 0) return;
   // Los botones de dentro (cerrar, silenciar) hacen lo suyo.
   if (e.target.closest('.t-close, .t-mute')) return;
+  /* La pestaña se abre al APRETAR, como en Chrome, y no al soltar. Con el
+     clic había que apretar y soltar sobre el MISMO elemento, y la barra se
+     rehace cuando cambia algo que se ve (al cerrar, al dormirse, al sonar):
+     si eso caía entre apretar y soltar, el clic se perdía y había que dar
+     otro (Dosa, 2026-12-15, «a veces tengo que dar doble click»). Medido:
+     rehaciendo la barra a mitad de clic, 0 de 6 clics cambiaban de pestaña. */
+  if (tab.id !== activeId) activateTab(tab.id);
   arrastre = {
     id: tab.id, x0: e.clientX, y0: e.clientY, movido: false,
     fijada: !!tab.pinned, sacando: false
@@ -124,19 +131,48 @@ window.addEventListener('pointercancel', () => {
 // se recreaba la barra entera en CADA evento (título, favicon, media-started,
 // media-paused...), y en páginas con vídeo eso llegaba varias veces por segundo:
 // las pestañas parecían temblar porque el navegador rehacía el layout sin parar.
-function firmaTabs() {
-  return tabs.map((t) => [t.id, t.title, t.favicon || '', t.id === activeId, !!t.asleep,
+/* Dos firmas: la de la FORMA de la barra (qué pestañas hay, en qué orden y en
+   qué estado) y la completa, que suma lo que cambia sin parar al cargar una
+   página: el título y el icono. */
+function firmaForma() {
+  return tabs.map((t) => [t.id, t.id === activeId, !!t.asleep,
     !!t.autoLoot, !!t.audible, !!t.muted, !!t.agentControlled, !!t.pinned,
-    t.espacio || '', t.contenedor ? t.contenedor.id : ''].join('')).join('') + '|' + (espacioActivo || '');
+    t.espacio || '', t.contenedor ? t.contenedor.id : ''].join('\u0001')).join('\u0002') + '|' + (espacioActivo || '');
 }
-let ultimaFirmaTabs = null;
+function firmaTabs() {
+  return firmaForma() + '|' + tabs.map((t) => t.title + '\u0001' + (t.favicon || '')).join('\u0002');
+}
+/* Si solo cambiaron títulos o iconos, se cambian en su sitio en vez de rehacer
+   la barra. Rehacerla destruía la pestaña que estaba bajo el ratón, y un clic
+   a medias (en la X, con la rueda) se perdía. Al abrir una página es cuando
+   más pasa: el título y el icono llegan varias veces en el primer segundo.
+   Devuelve false si falta alguna pestaña: entonces se rehace entera. */
+function actualizaEnSitio() {
+  const vis = tabsVisibles();
+  const nodos = vis.map((t) => els.tabstrip.querySelector('.tab[data-tab-id="' + t.id + '"]:not(.ida)'));
+  if (nodos.some((n) => !n)) return false;
+  vis.forEach((tab, i) => {
+    const el = nodos[i];
+    const emergente = textoEmergente(tab);
+    if (el.title !== emergente) el.title = emergente;
+    const tit = el.querySelector('.t-title');
+    if (tit && tit.textContent !== tab.title) tit.textContent = tab.title;
+    const fav = el.querySelector('.t-fav');
+    const icono = tab.kind !== 'web' ? 'hub' : (tab.favicon || '');
+    if (fav && fav.dataset.icono !== icono) pintaIconoPestana(fav, tab);
+  });
+  return true;
+}
+let ultimaFirmaTabs = null, ultimaFormaTabs = null;
 function renderTabs(forzar) {
   // AutoClaim se tiñe del morado de Twitch cuando la pestaña activa es un
   // canal (antes del early-return: es barato y depende de la pestaña activa)
   els.sbLoot.classList.toggle('on-twitch', activeIsTwitch());
   const f = firmaTabs();
   if (!forzar && f === ultimaFirmaTabs) return;
-  ultimaFirmaTabs = f;
+  const forma = firmaForma();
+  if (!forzar && forma === ultimaFormaTabs && actualizaEnSitio()) { ultimaFirmaTabs = f; return; }
+  ultimaFirmaTabs = f; ultimaFormaTabs = forma;
   const antes = fotoPestanas();
   // AutoClaim v2: un solo canal, sin grupo de pestañas acopladas; la pestaña
   // que farmea se queda en su sitio con su indicador (.farming)

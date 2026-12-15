@@ -434,13 +434,26 @@ function menuDePestana(e, tab) {
   ];
   showCtxMenu(e.clientX, e.clientY, items);
 }
+/* Lo que dice la pestaña al pasar el ratón. Aparte, porque renderTabs lo
+   cambia en su sitio cuando solo cambia el título (ver actualizaEnSitio). */
+function textoEmergente(tab) {
+  if (tab.pinned) return (tab.title || '') + '\n' + (tab.sleptUrl || tab.url || '');
+  return tab.autoLoot ? 'AutoClaim activo en este canal' + (tab.twitchClaims ? ` · ${tab.twitchClaims} reclamados` : '')
+    : tab.asleep ? `${tab.sinCargar ? 'Sin cargar — se abre al entrar' : 'Pestaña dormida'} — ${tab.title}\n${tab.sleptUrl || tab.url}`
+    : (tab.url || 'Hub de Naviris');
+}
+function pintaIconoPestana(fav, tab) {
+  fav.dataset.icono = tab.kind !== 'web' ? 'hub' : (tab.favicon || '');
+  fav.innerHTML = '';
+  if (tab.kind !== 'web') fav.innerHTML = window.icon('home');
+  else if (tab.favicon) { const im = document.createElement('img'); im.src = tab.favicon; im.onerror = () => { fav.innerHTML = '<span class="t-dot"></span>'; }; fav.appendChild(im); }
+  else fav.innerHTML = '<span class="t-dot"></span>';
+}
 function makeTabEl(tab, mini) {
   const el = document.createElement('div');
   el.dataset.tabId = tab.id;   // para seguirla mientras se arrastra
   el.className = 'tab' + (tab.id === activeId ? ' active' : '') + (tab.asleep ? ' asleep' : '') + (tab.autoLoot ? ' farming' : '') + (tab.pinned ? ' pinned' : '') + (mini ? ' mini loot-member' : '');
-  el.title = tab.autoLoot ? 'AutoClaim activo en este canal' + (tab.twitchClaims ? ` · ${tab.twitchClaims} reclamados` : '')
-    : tab.asleep ? `${tab.sinCargar ? 'Sin cargar — se abre al entrar' : 'Pestaña dormida'} — ${tab.title}\n${tab.sleptUrl || tab.url}`
-    : (tab.url || 'Hub de Naviris');
+  el.title = textoEmergente(tab);
   if (tab.contenedor) {
     const marca = document.createElement('span');
     marca.className = 't-cont';
@@ -454,9 +467,7 @@ function makeTabEl(tab, mini) {
   // El hub no tiene favicon: lleva la casa del botón de Inicio. Sin ella, con
   // la barra llena se quedaba en un hueco vacío o en una X suelta.
   const fav = document.createElement('span'); fav.className = 't-fav';
-  if (tab.kind !== 'web') fav.innerHTML = window.icon('home');
-  else if (tab.favicon) { const im = document.createElement('img'); im.src = tab.favicon; im.onerror = () => { fav.innerHTML = '<span class="t-dot"></span>'; }; fav.appendChild(im); }
-  else fav.innerHTML = '<span class="t-dot"></span>';
+  pintaIconoPestana(fav, tab);
   el.appendChild(fav);
   // Fijada: comprimida a solo el favicon (título y cierre viven en el tooltip
   // y el menú contextual). El resto, como siempre.
@@ -472,10 +483,10 @@ function makeTabEl(tab, mini) {
       el.appendChild(spk);
     }
     el.appendChild(close);
-  } else {
-    el.title = (tab.title || '') + '\n' + (tab.sleptUrl || tab.url || '');
   }
-  el.addEventListener('click', () => { if (!document.body.classList.contains('acaba-de-arrastrar')) activateTab(tab.id); });
+  /* Con el ratón la pestaña ya se abre al APRETAR (empiezaArrastre), como en
+     Chrome. El clic queda para lo que no llega con el puntero. */
+  el.addEventListener('click', () => { if (tab.id !== activeId && !document.body.classList.contains('acaba-de-arrastrar')) activateTab(tab.id); });
   el.addEventListener('auxclick', (e) => { if (e.button === 1 && !tab.pinned) closeTab(tab.id); });
   el.addEventListener('contextmenu', (e) => menuDePestana(e, tab));
   // Arrastrar: reordenar, y sacar la pestaña a su propia ventana.
