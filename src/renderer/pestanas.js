@@ -486,7 +486,14 @@ function makeTabEl(tab, mini) {
   }
   /* Con el ratón la pestaña ya se abre al APRETAR (empiezaArrastre), como en
      Chrome. El clic queda para lo que no llega con el puntero. */
-  el.addEventListener('click', () => { if (tab.id !== activeId && !document.body.classList.contains('acaba-de-arrastrar')) activateTab(tab.id); });
+  el.addEventListener('click', () => {
+    if (document.body.classList.contains('acaba-de-arrastrar')) return;
+    if (tab.id !== activeId) { activateTab(tab.id); return; }
+    if (tab.abiertaAlApretar) { tab.abiertaAlApretar = false; return; }
+    /* Clic en la que ya estás viendo: al inicio de la página, y otro clic te
+       devuelve a donde estabas (webview-preload.js, 'naviris-subir'). */
+    if (tab.kind === 'web' && tab.webview && !tab.asleep) { try { tab.webview.send('naviris-subir'); } catch { /* aún sin cargar */ } }
+  });
   el.addEventListener('auxclick', (e) => { if (e.button === 1 && !tab.pinned) closeTab(tab.id); });
   el.addEventListener('contextmenu', (e) => menuDePestana(e, tab));
   // Arrastrar: reordenar, y sacar la pestaña a su propia ventana.

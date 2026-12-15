@@ -494,6 +494,21 @@ try {
           P.isUserVerifyingPlatformAuthenticatorAvailable = no;
           P.isConditionalMediationAvailable = no;
           if (P.getClientCapabilities) P.getClientCapabilities = function () { return Promise.resolve({}); };
+          /* Y si una web insiste SIN que hayas tocado nada, tampoco. X pedía la
+             clave de paso de x.com por su cuenta, a menudo desde una pestaña
+             de fondo, y el cuadro de Windows Hello salía una y otra vez encima
+             de lo que estuvieras viendo (Dosa, 2026-12-15, «me tiene harto»).
+             Justo después de un clic o una tecla en la página sigue pasando:
+             así entran Outlook y las webs donde eliges «Iniciar sesión con
+             clave de paso». */
+          var C = window.CredentialsContainer && window.CredentialsContainer.prototype;
+          if (C && typeof C.get === 'function') {
+            C.get = new Proxy(C.get, { apply: function (f, esto, args) {
+              var o = args[0], ua = navigator.userActivation;
+              if (o && o.publicKey && !(ua && ua.isActive)) return Promise.reject(new DOMException('La página pidió una clave de paso sin que el usuario hiciera nada.', 'NotAllowedError'));
+              return Reflect.apply(f, esto, args);
+            } });
+          }
         } catch (e) { /* nada */ }
       }
     });
@@ -1282,6 +1297,35 @@ if (window.top === window) (function () {
     escribiendo = false;
     try { ipcRenderer.sendToHost('naviris-escribe', false); } catch (err) { /* nada */ }
   }, true);
+})();
+
+// --- Clic en la pestaña que ya estás viendo: al inicio, y otro clic, de vuelta ---
+// (Dosa, 2026-12-15: «otros navegadores regresan al inicio de la página y si se
+// presiona de nuevo te devuelve a donde estabas»). Lo que se desplaza es la
+// página o, si la página no se mueve (apps como Gmail o Discord), el bloque
+// desplazable más grande que se ve. Dónde estabas se guarda aquí, en el mundo
+// aislado: al navegar se pierde solo, con la página.
+(function () {
+  let vuelta = null;   // { el, y }
+  const sePuedeMover = (el) => el.scrollHeight > el.clientHeight + 4;
+  const objetivo = () => {
+    const raiz = document.scrollingElement || document.documentElement;
+    if (raiz && sePuedeMover(raiz)) return raiz;
+    let mejor = null, area = 0;
+    for (const c of document.querySelectorAll('body *')) {
+      if (c.clientHeight < 80 || !sePuedeMover(c) || !/(auto|scroll|overlay)/.test(getComputedStyle(c).overflowY)) continue;
+      const r = c.getBoundingClientRect();
+      const a = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+      if (a > area) { area = a; mejor = c; }
+    }
+    return mejor;
+  };
+  ipcRenderer.on('naviris-subir', () => {
+    const el = objetivo(); if (!el) return;
+    const comportamiento = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    if (el.scrollTop > 0) { vuelta = { el, y: el.scrollTop }; el.scrollTo({ top: 0, behavior: comportamiento }); }
+    else if (vuelta && vuelta.el === el && vuelta.el.isConnected) { const y = vuelta.y; vuelta = null; el.scrollTo({ top: y, behavior: comportamiento }); }
+  });
 })();
 
 // --- Rellenar cuando el host lo pida (tras verificación de Windows) ---

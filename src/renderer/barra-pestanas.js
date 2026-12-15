@@ -29,7 +29,10 @@ function empiezaArrastre(e, tab, el) {
      si eso caía entre apretar y soltar, el clic se perdía y había que dar
      otro (Dosa, 2026-12-15, «a veces tengo que dar doble click»). Medido:
      rehaciendo la barra a mitad de clic, 0 de 6 clics cambiaban de pestaña. */
-  if (tab.id !== activeId) activateTab(tab.id);
+  /* Si esta misma pulsación es la que la abre, su clic no la sube al inicio
+     (eso es para un clic sobre la que ya estabas viendo, ver makeTabEl). */
+  tab.abiertaAlApretar = tab.id !== activeId;
+  if (tab.abiertaAlApretar) activateTab(tab.id);
   arrastre = {
     id: tab.id, x0: e.clientX, y0: e.clientY, movido: false,
     fijada: !!tab.pinned, sacando: false
