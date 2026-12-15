@@ -186,7 +186,11 @@ function attachWebview(tab, url) {
     // ratón debe seguir viéndose qué contenido tenía.
     if (tab.asleep || e.url === 'about:blank') return;
     if (pwBarHost && tab.id === activeId && hostOf(e.url) !== pwBarHost) hidePwBar();   // lo que ofrecía rellenar era para el sitio de antes
-    tab.url = e.url; getTile(e.url).then((t) => { tab.favicon = t?.icon || null; renderTabs(); });
+    /* Dentro de la misma pagina (#ancla, history.pushState) el icono no cambia:
+       pedir el del dominio aqui le ponia a una app el icono de la portada y
+       `page-favicon-updated` ya no volvia a avisar para corregirlo. */
+    const mismaPagina = e.type === 'did-navigate-in-page' && tab.favicon;
+    tab.url = e.url; if (!mismaPagina) getTile(e.url).then((t) => { tab.favicon = t?.icon || null; renderTabs(); });
     /* El historial se apunta AL NAVEGAR, que es cuando de verdad se visita
        algo. Antes solo se apuntaba en `page-title-updated`, o sea que una
        pagina SIN <title> no entraba en el historial NUNCA — y una en segundo

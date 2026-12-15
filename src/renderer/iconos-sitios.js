@@ -88,17 +88,32 @@ function mejorIcono(lista) {
   return (lista || []).filter((u) => /^https?:/i.test(u))
     .sort((a, b) => nota(b) - nota(a))[0] || null;
 }
+/* Iconos que declaran las paginas, por la URL del icono. Un mismo dominio
+   puede tener apps con icono propio (irios.site e irios.site/nexo): antes la
+   cache iba solo por dominio y durante 14 dias todas sus paginas salian con el
+   icono de la primera que se visito (15/12, Nexo con el icono de IRIOS). */
+const iconoPagina = new Map();
+const raizDe = (url) => { try { return new URL(url).pathname.replace(/\/+$/, '') === ''; } catch { return false; } };
 async function getTile(url, iconUrl) {
   const host = hostOf(url); if (!host) return null;
   const c = tileCache[host];
-  /* Con un icono declarado por la pagina se rehace la ficha aunque haya una
-     cacheada: la de antes salio del servicio de Google y esta es la de casa. */
-  if (c && !iconUrl && Date.now() - c.ts < 14 * 864e5) return c;
-  if (c && iconUrl && c.propio && Date.now() - c.ts < 14 * 864e5) return c;
-  const icon = await reduceIcono(await window.navirisApp.fetchFavicon(url, iconUrl));
-  const color = icon ? await dominantColor(icon) : null;
-  const entry = { icon, color, ts: Date.now(), propio: !!iconUrl };
-  if (!icon && c) return c;   // si el de la pagina falla, se deja el que habia
+  const fresca = (e) => e && Date.now() - e.ts < 14 * 864e5;
+  if (iconUrl) {
+    if (iconoPagina.has(iconUrl)) return iconoPagina.get(iconUrl);
+    if (fresca(c) && c.propio && c.src === iconUrl) { iconoPagina.set(iconUrl, c); return c; }
+    const icon = await reduceIcono(await window.navirisApp.fetchFavicon(url, iconUrl));
+    if (!icon) return c || null;   // si el de la pagina falla, se deja el que habia
+    const entry = { icon, color: await dominantColor(icon), ts: Date.now(), propio: true, src: iconUrl };
+    iconoPagina.set(iconUrl, entry);
+    /* La ficha del dominio (dock, accesos, historial) la pone la portada, o
+       la primera pagina con icono propio si aun no habia ninguno. */
+    if (!c || !c.propio || raizDe(url)) { tileCache[host] = entry; saveTiles(); }
+    return entry;
+  }
+  if (fresca(c)) return c;
+  const icon = await reduceIcono(await window.navirisApp.fetchFavicon(url));
+  if (!icon && c) return c;   // se guarda tambien sin icono: asi no se vuelve a pedir en cada visita
+  const entry = { icon, color: icon ? await dominantColor(icon) : null, ts: Date.now(), propio: false };
   tileCache[host] = entry; saveTiles(); return entry;
 }
 // Cambia el icono provisional de `ic` por el favicon del sitio, si lo hay.
