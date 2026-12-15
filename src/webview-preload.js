@@ -773,11 +773,26 @@ if (/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) {
   } catch (e) { /* nada */ }
 }
 
+// Visible en pantalla: muchas webs llevan un segundo formulario de acceso escondido
+// (Namecheap, 15/12: el desplegable «Sign in» de la cabecera va ANTES que el de la
+// página, y se rellenaba ese, sin que se viera nada).
+function esVisible(el) {
+  if (!el) return false;
+  const r = el.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return false;
+  const cs = getComputedStyle(el);
+  return cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0';
+}
 function findLogin() {
-  const pass = document.querySelector('input[type="password"]:not([disabled])');
+  const todas = Array.from(document.querySelectorAll('input[type="password"]:not([disabled])'));
+  const pass = todas.find(esVisible) || todas[0];
   if (!pass) return null;
   const scope = pass.form || document;
-  let user = scope.querySelector('input[autocomplete="username"], input[autocomplete="email"], input[type="email"], input[name*="user" i], input[name*="email" i], input[id*="user" i], input[id*="email" i]');
+  // De los campos de usuario, el visible que va antes que la contraseña; si no, el visible; si no, el primero
+  const candidatosUser = Array.from(scope.querySelectorAll('input[autocomplete="username"], input[autocomplete="email"], input[type="email"], input[name*="user" i], input[name*="email" i], input[id*="user" i], input[id*="email" i]'));
+  const antes = (t) => !!(pass.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_PRECEDING);
+  let user = candidatosUser.filter((t) => esVisible(t) && antes(t)).pop() || candidatosUser.find(esVisible) || null;
+  if (!user) user = scope.querySelector('input[autocomplete="username"], input[autocomplete="email"], input[type="email"], input[name*="user" i], input[name*="email" i], input[id*="user" i], input[id*="email" i]');
   if (!user) {
     // El input de texto que precede al campo de contraseña
     const texts = Array.from(scope.querySelectorAll('input[type="text"], input[type="email"], input[type="tel"], input:not([type])'));

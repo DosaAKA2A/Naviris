@@ -3681,7 +3681,8 @@ function chromiumFile(b, file) {
   const root = process.env[b.base]; if (!root) return null;
   const ud = path.join(root, ...b.userData);
   if (!fs.existsSync(ud)) return null;
-  const candidates = b.flat ? [ud] : [];
+  // Opera guardaba todo en la raíz; las versiones de 2026 usan también la subcarpeta Default
+  const candidates = b.flat ? [ud, path.join(ud, 'Default')] : [];
   if (!b.flat) {
     try {
       const profiles = ['Default', ...fs.readdirSync(ud).filter((d) => /^Profile /.test(d))];
