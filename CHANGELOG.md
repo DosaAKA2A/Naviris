@@ -2,6 +2,17 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.4 · dev · 20 de diciembre de 2026
+
+- **Mover pestañas se entiende**: las demás se apartan y ves dónde va a caer. Si la sacas de la barra se despega en una tarjeta con su miniatura, y al soltarla abre otra ventana o entra en la que tengas debajo.
+- **Menos clics fallidos**: la zona de clic de las pestañas, la X y el + llega hasta el borde de arriba de la ventana.
+- **Marcadores en carpetas**: al guardar eliges el nombre y la carpeta, o creas una. En la barra se arrastran para ordenarlos, meterlos en una carpeta o sacarlos.
+- **Tus claves, en el propio campo**: al entrar en un campo de acceso salen debajo todas tus cuentas de ese sitio, también si la web pide primero el correo.
+- **Tus tarjetas, igual**: también en los formularios de pago de otra empresa dentro de la web. Si escribes una nueva, Naviris pregunta si la guarda. El CVC nunca se guarda.
+- **La barra de direcciones responde**: las sugerencias ya no se cierran solas si vuelves a ella enseguida.
+- **Fin del cuadro de la clave de paso de X al abrir Naviris**: salía si no tenías la sesión de X iniciada.
+- **Tema Rojo carbón**, iconos de trazo más fino, el logo nuevo de IRIOS y un icono de Naviris distinto para cada tema.
+
 ## 3.0.2-dev.3 · dev · 15 de diciembre de 2026
 
 - **Pestañas a la primera**: a veces había que dar dos clics para cambiar de pestaña, sobre todo justo después de abrir una nueva. Ahora la pestaña cambia al apretar el botón, como en Chrome, y la X tampoco se salta clics.
