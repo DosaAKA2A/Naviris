@@ -11,6 +11,10 @@ const path = require('node:path');
 
 const RAIZ = path.join(__dirname, '..', '..');
 const PUERTO = Number(process.env.NAVIRIS_E2E_PUERTO) || 9405;
+// El hub lee las tendencias de x.com en una página oculta: con el perfil vacío de las
+// pruebas, X pedía una clave de paso y Windows sacaba su ventana encima de quien
+// estuviera usando el equipo. Las páginas de x.com que sirven las pruebas no pasan por aquí.
+const SIN_X = '--host-resolver-rules=MAP x.com ~NOTFOUND, MAP *.x.com ~NOTFOUND';
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function lista() { return (await fetch(`http://127.0.0.1:${PUERTO}/json/list`)).json(); }
@@ -60,9 +64,10 @@ async function conecta(urlWs) {
 }
 
 // `extra`: más argumentos de línea de comandos (un enlace o un archivo que abrir al arrancar).
-async function arranca(extra = []) {
+// `antes`: los de Electron (p. ej. ['-r', gancho] para hacer de Windows Hello).
+async function arranca(extra = [], antes = []) {
   const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'naviris-e2e-'));
-  const proc = spawn(require('electron'), ['.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, ...extra], { cwd: RAIZ, stdio: 'ignore', env: { ...process.env, NAVIRIS_SEGUNDO_PLANO: process.env.NAVIRIS_E2E_VISIBLE === '1' ? '' : '1' } });
+  const proc = spawn(require('electron'), [...antes, '.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, SIN_X, ...extra], { cwd: RAIZ, stdio: 'ignore', env: { ...process.env, NAVIRIS_SEGUNDO_PLANO: process.env.NAVIRIS_E2E_VISIBLE === '1' ? '' : '1' } });
   const t = await hasta(async () => (await lista()).find((x) => x.type === 'page' && /index\.html/.test(x.url)), 40000);
   const ui = await conecta(t.webSocketDebuggerUrl);
   await hasta(() => ui.evalua('typeof createTab === "function" && Array.isArray(tabs)'));

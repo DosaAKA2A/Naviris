@@ -38,7 +38,7 @@ const els = {};
   'res-label', 'private-badge', 'toast', 'suggest',   'rat-pop', 'rat-url', 'rat-plat', 'rat-video', 'rat-audio', 'rat-note', 'rat-detect', 'rat-detect-logo',
   'rat-detect-name', 'rat-detect-url', 'rat-xtoggle', 'rat-xcheck', 'rat-qrow', 'rat-quality', 'dl-panel', 'dl-list',
   'rat-headsub', 'dl-page', 'dlp-filters', 'dlp-list', 'dlp-folder', 'dlp-active',
-  'bm-page', 'bm-tree', 'bm-newfolder', 'bm-import', 'bm-filter', 'prompt-modal', 'prompt-title', 'prompt-input',
+  'bm-pop', 'bmpop-tit', 'bmpop-nombre', 'bmpop-carpetas', 'bmpop-nueva', 'bmpop-quitar', 'bmpop-listo', 'bm-page', 'bm-tree', 'bm-newfolder', 'bm-import', 'bm-filter', 'prompt-modal', 'prompt-title', 'prompt-input',
   'prompt-ok', 'prompt-cancel',   'perm-bar', 'perm-text', 'perm-remember', 'perm-allow', 'perm-block', 'perm-modal', 'perm-list', 'perm-clear-all', 'perm-modal-close',
   'pw-bar', 'pw-text', 'pw-no', 'pw-yes',
   'find-bar', 'find-input', 'find-count', 'find-prev', 'find-next', 'find-close',
@@ -79,8 +79,8 @@ function applyTheme(light) {
    obligaria a migrar cuatro claves y romperia el intercambio con la linea
    estable, que sigue mandando los de antes. Asi que la traduccion vive AQUI,
    en un solo sitio, y de aqui la leen el menu y el aviso. */
-const TEMAS = ['mono', 'oscuro', 'claro', 'rosa'];   // en el orden del menu
-const NOMBRES = { mono: 'Naviris', oscuro: 'Acid', claro: 'Claro', rosa: 'Rosa' };
+const TEMAS = ['mono', 'rojo', 'oscuro', 'claro', 'rosa'];   // en el orden del menu
+const NOMBRES = { mono: 'Naviris', rojo: 'Rojo carbón', oscuro: 'Acid', claro: 'Claro', rosa: 'Rosa' };
 // El tema de fabrica. Quien ya tiene uno elegido conserva el suyo: 'naviris.tema'
 // se escribe en cada arranque, asi que esto solo lo estrenan los perfiles nuevos.
 const TEMA_POR_DEFECTO = 'mono';
@@ -100,10 +100,17 @@ function aplicaTema(tema) {
   const raiz = document.documentElement;
   raiz.classList.toggle('light', tema === 'claro');
   raiz.classList.toggle('rosa', tema === 'rosa');
-  raiz.classList.toggle('mono', tema === 'mono');
+  // «Rojo carbón» es el tema Naviris con los acentos en rojo: lleva las dos clases.
+  raiz.classList.toggle('mono', tema === 'mono' || tema === 'rojo');
+  raiz.classList.toggle('rojo', tema === 'rojo');
   store.set('naviris.tema', tema);
   store.set(esTemaClaro(tema) ? 'naviris.temaClaro' : 'naviris.temaOscuro', tema);
   store.set('naviris.lightMode', esTemaClaro(tema));
+  // El icono de la app va con el tema: lo pone el proceso principal (icono-app.js)
+  if (window.navirisApp && settings && settings.temaIcono !== tema) {
+    settings.temaIcono = tema;
+    window.navirisApp.setSettings({ temaIcono: tema });
+  }
   // El fondo del hub tiene versión clara y oscura: se retraduce al cambiar de tema
   applyBackground(store.get(bgThemeKey(tema), null) || defaultBgTema());
   /* Y se REPINTA el hub: las fotos de los contenedores son las del tema activo
@@ -121,7 +128,8 @@ function aplicaTema(tema) {
   const t = temaActual();
   document.documentElement.classList.toggle('light', t === 'claro');
   document.documentElement.classList.toggle('rosa', t === 'rosa');
-  document.documentElement.classList.toggle('mono', t === 'mono');
+  document.documentElement.classList.toggle('mono', t === 'mono' || t === 'rojo');
+  document.documentElement.classList.toggle('rojo', t === 'rojo');
 })();
 let tabs = [], activeId = null, nextId = 1;
 let divId = null;   // pestaña acompañante de la pantalla dividida (ver barra-pestanas.js)
@@ -170,10 +178,10 @@ const suena = (nombre) => { if (settings.sonidos !== false) window.navSonido(nom
 let promptCb = null;
 // `opc`: { ok: texto del botón (por defecto "Crear"), valor: lo que ya trae escrito (seleccionado) }.
 function promptModal(title, ph, cb, opc = {}) { els.promptTitle.textContent = title; els.promptInput.style.display = ''; els.promptInput.value = opc.valor || ''; els.promptInput.placeholder = ph || ''; els.promptOk.textContent = opc.ok || 'Crear'; els.promptModal.classList.remove('hidden'); els.promptInput.focus(); els.promptInput.select(); promptCb = cb; }
-function promptConfirm(title, text, cb) {
+function promptConfirm(title, text, cb, ok = 'Borrar') {
   els.promptTitle.innerHTML = `${escapeHtml(title)}<br><span style="font-weight:400;color:var(--text-dim);font-size:13px">${escapeHtml(text)}</span>`;
   els.promptInput.style.display = 'none';
-  els.promptOk.textContent = 'Borrar';
+  els.promptOk.textContent = ok;
   els.promptModal.classList.remove('hidden');
   promptCb = () => cb();
 }

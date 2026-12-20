@@ -26,7 +26,7 @@ function cerrarPopsHerramientas() {
   if (els.resPop && !els.resPop.classList.contains('hidden')) { els.resPop.classList.add('hidden'); els.sbRes.classList.toggle('open', !!resMode); }
   if (!els.lootPanel.classList.contains('hidden')) toggleLootPanel(false);
   if (!els.shieldPop.classList.contains('hidden')) { els.shieldPop.classList.add('hidden'); els.navShield.classList.remove('open'); clearInterval(adblockPoll); adblockPoll = null; }
-  cerrarSitePop();
+  cerrarSitePop(); cierraBmPop();
   els.menuPop.classList.add('hidden');
   closeFolderPop();
   if (!els.espPop.classList.contains('hidden')) alternaEspacios();

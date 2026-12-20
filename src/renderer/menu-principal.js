@@ -80,6 +80,7 @@ document.addEventListener('click', (e) => {
   if (!els.shieldPop.contains(e.target) && !els.navShield.contains(e.target)) { els.shieldPop.classList.add('hidden'); els.navShield.classList.remove('open'); clearInterval(adblockPoll); adblockPoll = null; }
   if (!sitePop.contains(e.target) && !stp.lock.contains(e.target)) cerrarSitePop();
   if (!els.lootPanel.classList.contains('hidden') && !els.lootPanel.contains(e.target) && !els.sbLoot.contains(e.target)) toggleLootPanel(false);
+  if (!els.bmPop.contains(e.target) && !els.navStar.contains(e.target)) cierraBmPop();
   if (folderPop && !folderPop.contains(e.target) && !e.target.closest('.bm-folder')) closeFolderPop();
   if (!els.espPop.classList.contains('hidden') && !els.espPop.contains(e.target) && !els.sbEspacios.contains(e.target)) alternaEspacios();
 }, true);   // en captura: los botones que abren otro popover cortan la propagación y quedaban dos abiertos a la vez

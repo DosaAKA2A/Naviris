@@ -1,43 +1,36 @@
-// Genera build/icon.ico (multi-resolución) con los PNG que deja render-icon.js en
-// build/icon-sizes/ (cada tamaño dibujado a su medida), para que el instalador
-// NSIS y el ejecutable muestren el logo de Naviris.
-// Se ejecuta con Electron: los .ico con PNG embebido los soporta Windows Vista+.
-const { app, nativeImage } = require('electron');
+// Junta los PNG de build/icon-sizes/<icono>/ (los deja render-icon.js) en un .ico
+// multi-resolución por icono: src/iconos/<icono>.ico, que la app pone según el
+// tema, y build/icon.ico (el base) para el ejecutable y el instalador NSIS.
+// Los .ico con PNG embebido los soporta Windows Vista+.
 const fs = require('fs');
 const path = require('path');
+const { NOMBRES, BASE, TAMANOS } = require('./iconos-svg');
 
-app.disableHardwareAcceleration();
-app.whenReady().then(() => {
-  const carpeta = path.join(__dirname, 'icon-sizes');
-  const sizes = [256, 128, 64, 48, 40, 32, 24, 20, 16];
-  const imgs = sizes.map((s) => ({ s, buf: nativeImage.createFromPath(path.join(carpeta, s + '.png')).toPNG() }));
-  if (imgs.some((im) => !im.buf.length)) { console.error('Faltan PNG en build/icon-sizes: corre antes npm run icon'); app.exit(1); return; }
-
-  const count = imgs.length;
-  const header = Buffer.alloc(6);
-  header.writeUInt16LE(0, 0); // reservado
-  header.writeUInt16LE(1, 2); // tipo = icono
-  header.writeUInt16LE(count, 4);
-
-  const entries = Buffer.alloc(16 * count);
-  let offset = 6 + 16 * count;
-  const data = [];
-  imgs.forEach((im, i) => {
-    const b = i * 16;
-    const dim = im.s >= 256 ? 0 : im.s; // 0 significa 256 en el formato ICO
-    entries.writeUInt8(dim, b + 0);
-    entries.writeUInt8(dim, b + 1);
-    entries.writeUInt8(0, b + 2);   // paleta
-    entries.writeUInt8(0, b + 3);   // reservado
-    entries.writeUInt16LE(1, b + 4);  // planos
-    entries.writeUInt16LE(32, b + 6); // bits por píxel
-    entries.writeUInt32LE(im.buf.length, b + 8);
-    entries.writeUInt32LE(offset, b + 12);
-    offset += im.buf.length;
-    data.push(im.buf);
+function ico(nombre) {
+  const imgs = TAMANOS.map((s) => ({ s, buf: fs.readFileSync(path.join(__dirname, 'icon-sizes', nombre, s + '.png')) }));
+  const cabecera = Buffer.alloc(6);
+  cabecera.writeUInt16LE(1, 2); // tipo = icono
+  cabecera.writeUInt16LE(imgs.length, 4);
+  const entradas = Buffer.alloc(16 * imgs.length);
+  let offset = 6 + entradas.length;
+  imgs.forEach(({ s, buf }, i) => {
+    const b = i * 16, lado = s >= 256 ? 0 : s; // 0 significa 256 en el formato ICO
+    entradas.writeUInt8(lado, b);
+    entradas.writeUInt8(lado, b + 1);
+    entradas.writeUInt16LE(1, b + 4);  // planos
+    entradas.writeUInt16LE(32, b + 6); // bits por píxel
+    entradas.writeUInt32LE(buf.length, b + 8);
+    entradas.writeUInt32LE(offset, b + 12);
+    offset += buf.length;
   });
+  return Buffer.concat([cabecera, entradas, ...imgs.map((im) => im.buf)]);
+}
 
-  fs.writeFileSync(path.join(__dirname, 'icon.ico'), Buffer.concat([header, entries, ...data]));
-  console.log('icon.ico generado con tamaños:', sizes.join(', '));
-  app.exit(0);
-});
+const destino = path.join(__dirname, '..', 'src', 'iconos');
+fs.mkdirSync(destino, { recursive: true });
+for (const nombre of NOMBRES) {
+  const datos = ico(nombre);
+  fs.writeFileSync(path.join(destino, nombre + '.ico'), datos);
+  if (nombre === BASE) fs.writeFileSync(path.join(__dirname, 'icon.ico'), datos);
+}
+console.log('Iconos .ico generados:', NOMBRES.join(', '));

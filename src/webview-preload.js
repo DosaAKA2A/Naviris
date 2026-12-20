@@ -817,24 +817,43 @@ function findLogin() {
 }
 
 // --- Captura al enviar el formulario ---
-function tryCapture(root) {
+// La contraseña que se está usando: en un cambio de clave (actual, nueva, repetir), la nueva.
+function claveEscrita() {
+  const c = Array.from(document.querySelectorAll('input[type="password"]')).filter((x) => x.value && esVisible(x));
+  if (c.length < 2) return c[0] || null;
+  return c.find((x) => /new-password/i.test(x.autocomplete || '')) || (c.length === 2 && c[0].value === c[1].value ? c[0] : c[1]);
+}
+function tryCapture() {
   try {
-    const pass = (root.querySelector ? root.querySelector('input[type="password"]') : null) || document.querySelector('input[type="password"]');
-    if (!pass || !pass.value) return;
+    const t = leeTarjeta(document);
+    if (t && t.number && t.expMonth && t.expYear && segura()) ipcRenderer.sendToHost('naviris-tarjeta-nueva', t);
+    const pass = claveEscrita();
     const l = findLogin();
+    if (!pass) {
+      // Primer paso de un acceso en dos pantallas: se recuerda el usuario para cuando llegue la contraseña.
+      const u = campoUsuarioSuelto();
+      if (u && u.value) ipcRenderer.sendToHost('naviris-usuario', { url: location.href, username: u.value });
+      return;
+    }
     ipcRenderer.sendToHost('naviris-capture', {
       url: location.href,
-      username: (l && l.user && l.user.value) || '',
+      username: (l && l.user && l.user !== pass && l.user.value) || '',
       password: pass.value
     });
   } catch (e) { /* nada */ }
 }
-document.addEventListener('submit', (e) => tryCapture(e.target), true);
-// Muchos logins son botones sin submit: capturar también al pulsar un botón si hay contraseña escrita
+document.addEventListener('submit', tryCapture, true);
+// Muchos accesos no envían un formulario: cuenta también el botón y la tecla Intro.
+// El ojo de «mostrar contraseña» o «la olvidé» no son iniciar sesión.
+const NO_ENTRA = /mostrar|ocultar|show|hide|toggle|visib|olvid|forgot|reset|cancel|cerrar|close|idioma|language|men[uú]/i;
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('button, input[type="submit"], [role="button"]');
-  if (b) setTimeout(() => tryCapture(document), 0);
+  if (!b || !e.isTrusted) return;
+  const dice = [b.textContent, b.value, b.title, b.getAttribute('aria-label')].join(' ').trim();
+  if (!dice || NO_ENTRA.test(dice)) return;
+  setTimeout(tryCapture, 0);
 }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.isTrusted && e.target && e.target.tagName === 'INPUT') setTimeout(tryCapture, 0); }, true);
 
 // --- Copia desde un campo de contraseña, de código o de número de tarjeta ---
 // Se avisa a la interfaz para que el widget Portapapeles no lo apunte en su
@@ -855,16 +874,53 @@ function avisaCopiaSensible() {
 window.addEventListener('copy', avisaCopiaSensible, true);
 window.addEventListener('cut', avisaCopiaSensible, true);
 
-// --- Aviso de formulario de login (para ofrecer autorrelleno) ---
-let announced = false;
-function announce() {
-  if (announced) return;
-  if (findLogin()) { announced = true; ipcRenderer.sendToHost('naviris-loginform', { url: location.href }); }
+// --- Campo con algo guardado que ofrecer: usuario, contraseña o tarjeta ---
+// La interfaz pinta la lista debajo (src/renderer/autorrelleno.js); de aquí solo
+// sale dónde está el campo y de qué tipo es. La página no se entera de nada.
+const segura = () => location.protocol === 'https:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+// El campo de usuario de una pantalla que aún no pide la contraseña (Google, Microsoft…).
+function campoUsuarioSuelto() {
+  return Array.from(document.querySelectorAll('input[autocomplete~="username"], input[type="email"], input[type="text"], input[type="tel"], input:not([type])')).filter(esVisible).find((el) => {
+    const s = [el.name, el.id, el.autocomplete].join(' ');
+    return /username/i.test(el.autocomplete || '') || (el.type === 'email' && !/newsletter|subscri|boletin/i.test(s)) || /(^|[^a-z])(user(name|id)?|login(fmt|id)?|identifier|usuario|e-?mail|correo)([^a-z]|$)/i.test(s);
+  }) || null;
 }
-if (document.readyState !== 'loading') announce();
-document.addEventListener('DOMContentLoaded', announce);
-// Reintentos para SPAs que montan el formulario después
-[600, 1500, 3000].forEach((ms) => setTimeout(announce, ms));
+function tipoDeCampo(el) {
+  if (!el || el.tagName !== 'INPUT' && el.tagName !== 'SELECT' || el.disabled || el.readOnly) return null;
+  if (esCampoTarjeta(document, el)) return { tipo: 'tarjeta' };
+  if (el.tagName !== 'INPUT') return null;
+  if (el.type === 'password') return /new-password/i.test(el.autocomplete || '') ? null : { tipo: 'clave' };
+  const l = findLogin();
+  if (l && esVisible(l.pass)) return l.user === el ? { tipo: 'clave' } : null;
+  return campoUsuarioSuelto() === el ? { tipo: 'clave', soloUsuario: true } : null;
+}
+let campoOfrecido = null, listaCampo = null;   // listaCampo: la lista abierta en la interfaz ({ marcada })
+function dejaCampo() { if (!campoOfrecido) return; campoOfrecido = null; listaCampo = null; ipcRenderer.sendToHost('naviris-campo', null); }
+function ofreceCampo(el) {
+  const t = tipoDeCampo(el);
+  if (!t || (el.value && t.tipo === 'clave' && el.type === 'password')) { dejaCampo(); return; }
+  const r = el.getBoundingClientRect();
+  campoOfrecido = el;
+  ipcRenderer.sendToHost('naviris-campo', { ...t, x: r.left, y: r.top, w: r.width, h: r.height, ancho: window.innerWidth });
+}
+document.addEventListener('focusin', (e) => ofreceCampo(e.target), true);
+// Un clic en el campo que ya tiene el foco vuelve a enseñarla.
+document.addEventListener('click', (e) => { if (e.isTrusted && e.target === document.activeElement && !listaCampo) ofreceCampo(e.target); }, true);
+document.addEventListener('focusout', dejaCampo, true);
+document.addEventListener('input', (e) => { if (e.isTrusted) { if (e.target.value) dejaCampo(); else ofreceCampo(e.target); } }, true);
+window.addEventListener('scroll', dejaCampo, { capture: true, passive: true });
+ipcRenderer.on('naviris-campo-lista', (_e, d) => { listaCampo = d; });
+document.addEventListener('keydown', (e) => {
+  if (!listaCampo || !e.isTrusted) return;
+  if (!['ArrowDown', 'ArrowUp', 'Escape'].includes(e.key) && !(e.key === 'Enter' && listaCampo.marcada)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  ipcRenderer.sendToHost('naviris-campo-tecla', e.key);
+}, true);
+// Un campo que nace con el foco puesto (autofocus), antes de que esto escuchara.
+const miraFoco = () => { if (!campoOfrecido && document.hasFocus() && document.activeElement) ofreceCampo(document.activeElement); };
+if (document.readyState !== 'loading') miraFoco();
+document.addEventListener('DOMContentLoaded', miraFoco);
+window.addEventListener('load', () => setTimeout(miraFoco, 150));
 
 /* --- Aviso de casilla de codigo de un solo uso (2FA) ---
    El navegador ya guarda los TOTP; lo que faltaba era ofrecerlos donde se
@@ -893,7 +949,7 @@ document.addEventListener('DOMContentLoaded', avisaOtp);
 [800, 2000, 4000].forEach((ms) => setTimeout(avisaOtp, ms));
 // En los logins de una sola página la casilla del código (o el formulario)
 // aparece mucho después de cargar: se vuelve a mirar cuando cambia el foco.
-document.addEventListener('focusin', () => { avisaOtp(); announce(); }, true);
+document.addEventListener('focusin', () => { avisaOtp(); }, true);
 
 // Lo que se rellena llega con el sitio para el que se ofreció: si la página ya
 // es otra (se navegó mientras se verificaba), no se pone nada.
@@ -910,61 +966,71 @@ ipcRenderer.on('naviris-otp-fill', (_e, codigo, host) => {
   el.dispatchEvent(new Event('change', { bubbles: true }));
   el.focus();
 });
-try {
-  const obs = new MutationObserver(() => announce());
-  obs.observe(document.documentElement, { childList: true, subtree: true });
-  setTimeout(() => obs.disconnect(), 8000);
-} catch (e) { /* nada */ }
 
-// --- Formularios de pago: detectar y autorrellenar tarjeta (como Opera/Brave) ---
-function findCardForm() {
-  const q = (sel) => document.querySelector(sel);
-  const number = q('input[autocomplete="cc-number"]:not([disabled])')
-    || q('input[name*="cardnumber" i]:not([disabled]), input[name*="card-number" i]:not([disabled]), input[name*="card_number" i]:not([disabled]), input[id*="cardnumber" i]:not([disabled]), input[id*="card-number" i]:not([disabled]), input[name="pan" i]:not([disabled])');
-  if (!number) return null;
-  const scope = number.form || document;
-  const s = (sel) => scope.querySelector(sel);
-  return {
-    number,
-    holder: s('input[autocomplete="cc-name"], input[name*="cardholder" i], input[name*="card-holder" i], input[name*="holdername" i], input[id*="cardholder" i]'),
-    exp: s('input[autocomplete="cc-exp"], input[name*="expiry" i]:not([name*="month" i]):not([name*="year" i]), input[id*="expiry" i], input[name*="exp-date" i], input[placeholder*="MM" i][placeholder*="AA" i], input[placeholder*="MM" i][placeholder*="YY" i]'),
-    expMonth: s('input[autocomplete="cc-exp-month"], select[autocomplete="cc-exp-month"], input[name*="exp" i][name*="month" i], select[name*="exp" i][name*="month" i]'),
-    expYear: s('input[autocomplete="cc-exp-year"], select[autocomplete="cc-exp-year"], input[name*="exp" i][name*="year" i], select[name*="exp" i][name*="year" i]')
-  };
-}
-let cardAnnounced = false;
-function announceCard() {
-  if (cardAnnounced) return;
-  if (findCardForm()) { cardAnnounced = true; ipcRenderer.sendToHost('naviris-cardform', { url: location.href }); }
-}
-if (document.readyState !== 'loading') announceCard();
-document.addEventListener('DOMContentLoaded', announceCard);
-[600, 1500, 3000, 6000].forEach((ms) => setTimeout(announceCard, ms));
-
-ipcRenderer.on('naviris-fill-card', (_e, card, host) => {
-  if (!esElSitio(host)) return;
-  const f = findCardForm();
-  if (!f) return;
-  const set = (el, val) => {
-    if (!el || val == null) return;
-    const proto = Object.getPrototypeOf(el);
-    const setter = Object.getOwnPropertyDescriptor(proto, 'value') && Object.getOwnPropertyDescriptor(proto, 'value').set;
-    try { setter ? setter.call(el, String(val)) : (el.value = String(val)); } catch (e) { el.value = String(val); }
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-  };
-  const mm = String(card.expMonth).padStart(2, '0');
-  const yy = String(card.expYear).slice(-2);
-  set(f.number, card.number);
-  if (f.holder) set(f.holder, card.holder);
-  if (f.exp) set(f.exp, mm + '/' + yy);
-  if (f.expMonth) set(f.expMonth, f.expMonth.tagName === 'SELECT' ? String(card.expMonth) : mm);
-  if (f.expYear) {
-    // Los <select> de año a veces listan 2027 y a veces 27: probar el largo y si no, el corto
-    if (f.expYear.tagName === 'SELECT') { set(f.expYear, String(card.expYear)); if (f.expYear.value !== String(card.expYear)) set(f.expYear, yy); }
-    else set(f.expYear, String(card.expYear));
+// --- Formularios de pago: reconocer, leer y rellenar la tarjeta ---
+// Lo de entre las dos marcas lo usa también marcos-pago.js dentro de los marcos de
+// otro sitio: tienen que ser funciones sueltas, que no toquen nada de fuera.
+/* TARJETA: INICIO */
+function camposTarjeta(d) {
+  const c = {};
+  const reglas = [
+    ['number', /^cc-number$/, /card-?_?\s?(number|num|no)\b|cardnumber|cardnum|cc-?_?(num|number|no)\b|ccnum|credit-?card|^pan$|n[uú]mero\s?(de\s)?(la\s)?tarjeta|num(ero)?_?-?tarjeta|^tarjeta$/i],
+    ['cvc', /^cc-csc$/, /cvc|cvv|csc|security-?_?\s?code|c[oó]digo\s?(de\s)?seguridad/i],
+    ['expMonth', /^cc-exp-month$/, /(exp|cad|venc)\w*[-_\s[.]*(month|mm|mes)|(month|mes)[-_\s]*(exp|cad|venc)|card-?_?month/i],
+    ['expYear', /^cc-exp-year$/, /(exp|cad|venc)\w*[-_\s[.]*(year|yy|aa|a[nñ]o|anio)|(year|a[nñ]o)[-_\s]*(exp|cad|venc)|card-?_?year/i],
+    ['exp', /^cc-exp$/, /exp(iry|iration|-?_?date|date)?\b|expir|caducidad|vencimiento|mm\s?\/\s?(yy|aa)/i],
+    ['holder', /^cc-name$/, /card-?_?\s?holder|holder-?_?name|name-?_?on-?_?card|cc-?_?name|titular|nombre\s?(en|de)\s?la\s?tarjeta/i]
+  ];
+  for (const el of d.querySelectorAll('input, select')) {
+    if (el.disabled || /^(hidden|checkbox|radio|submit|button|password|email|search|file)$/.test(el.type) && !(el.type === 'password' && /^cc-/.test(el.autocomplete || ''))) continue;
+    const ac = String(el.getAttribute('autocomplete') || '').trim().toLowerCase().split(/\s+/).pop();
+    let k = (reglas.find(([, a]) => a.test(ac)) || [])[0];
+    if (!k && !/^(one-time-code|username|postal-code|tel|bday)/.test(ac)) {
+      const et = (el.labels && el.labels[0] && el.labels[0].textContent.slice(0, 60)) || '';
+      const s = [el.name, el.id, el.placeholder, el.getAttribute('aria-label'), et].filter(Boolean);
+      k = (reglas.find(([, , re]) => s.some((t) => re.test(t))) || [])[0];
+    }
+    if (k && !c[k]) c[k] = el;
   }
-});
+  // «exp» suelto sale en muchos formularios: sin número ni autocomplete de tarjeta no es un pago.
+  return c.number || Object.values(c).some((el) => /^cc-/.test(String(el.getAttribute('autocomplete') || '').trim().toLowerCase().split(/\s+/).pop())) ? c : null;
+}
+function esCampoTarjeta(d, el) {
+  const c = camposTarjeta(d);
+  return !!c && Object.keys(c).some((k) => k !== 'cvc' && c[k] === el);
+}
+function leeTarjeta(d) {
+  const c = camposTarjeta(d); if (!c) return null;
+  const v = (el) => (el ? String(el.value || '').trim() : '');
+  const num = v(c.number).replace(/[\s-]/g, '');
+  let s = 0; [...num].reverse().forEach((x, i) => { let n = +x; if (i % 2) { n *= 2; if (n > 9) n -= 9; } s += n; });
+  let m = parseInt(v(c.expMonth), 10), a = parseInt(v(c.expYear), 10);
+  const j = /^(\d{1,2})\s*[/.-]?\s*(\d{4}|\d{2})$/.exec(v(c.exp)); if (j) { m = +j[1]; a = +j[2]; }
+  if (a < 100) a += 2000;
+  return { number: /^\d{12,19}$/.test(num) && s % 10 === 0 ? num : '', holder: v(c.holder), expMonth: m >= 1 && m <= 12 ? m : null, expYear: a >= 2020 && a <= 2100 ? a : null };
+}
+function rellenaTarjeta(d, t) {
+  const c = camposTarjeta(d); if (!c) return 0;
+  let n = 0;
+  const pon = (el, val) => {
+    if (!el || val == null || val === '') return;
+    const set = (Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value') || {}).set;
+    try { set ? set.call(el, String(val)) : (el.value = String(val)); } catch (e) { el.value = String(val); }
+    for (const ev of ['input', 'change']) el.dispatchEvent(new Event(ev, { bubbles: true }));
+    n++;
+  };
+  const mm = String(t.expMonth).padStart(2, '0'), aaaa = String(t.expYear), aa = aaaa.slice(-2);
+  // Un desplegable puede listar 3, 03 o «marzo», y 2027 o 27: se busca la opción que cuadre.
+  const elige = (el, vals) => { if (!el || el.tagName !== 'SELECT') return false; const o = [...el.options].find((x) => vals.includes(x.value.trim())) || [...el.options].find((x) => vals.includes(x.textContent.trim().split(/\s/)[0])); if (o) pon(el, o.value); return true; };
+  pon(c.number, t.number);
+  pon(c.holder, t.holder);
+  if (c.exp) pon(c.exp, mm + (c.exp.maxLength === 4 ? '' : '/') + (/aaaa|yyyy/i.test(c.exp.placeholder || '') ? aaaa : aa));
+  if (c.expMonth && !elige(c.expMonth, [mm, String(t.expMonth)])) pon(c.expMonth, mm);
+  if (c.expYear && !elige(c.expYear, [aaaa, aa])) pon(c.expYear, c.expYear.maxLength === 2 || /^(aa|yy)$/i.test(c.expYear.placeholder || '') ? aa : aaaa);
+  return n;
+}
+/* TARJETA: FIN */
+ipcRenderer.on('naviris-fill-card', (_e, card, host) => { if (esElSitio(host) && segura()) rellenaTarjeta(document, card); });
 
 // --- Twitch: AutoClaim por pestaña. Lo enciende y lo apaga la interfaz con 'naviris-autoloot'. ---
 // Cada reclamo se avisa con un 'claim' y la cuenta de la sesión la lleva la interfaz.
@@ -1332,7 +1398,7 @@ if (window.top === window) (function () {
 ipcRenderer.on('naviris-fill', (_e, cred, host) => {
   // Una contraseña guardada en https nunca se escribe en una página http.
   if (!esElSitio(host) || (cred.soloHttps && location.protocol !== 'https:')) return;
-  const l = findLogin();
+  const l = cred.password == null ? { user: campoUsuarioSuelto() } : findLogin();
   if (!l) return;
   const set = (el, val) => {
     if (!el || val == null) return;
@@ -1344,6 +1410,7 @@ ipcRenderer.on('naviris-fill', (_e, cred, host) => {
   };
   if (cred.username && l.user) set(l.user, cred.username);
   set(l.pass, cred.password);
+  (l.pass || l.user)?.focus();
 });
 
 // --- Señal de "pestaña controlada por un agente" (indicador tipo Chrome) ---

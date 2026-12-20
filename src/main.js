@@ -9,7 +9,9 @@ const { app, BrowserWindow, WebContentsView, ipcMain, shell, nativeTheme, sessio
 if (process.env.NAVIRIS_SEGUNDO_PLANO === '1') {
   const P = BrowserWindow.prototype;
   const muestra = P.showInactive;
-  P.show = function () { this.setSkipTaskbar(true); this.setPosition(-30000, -30000); muestra.call(this); };
+  // Cada una en su sitio (en vertical, siempre lejos de la pantalla): así se prueba el paso de pestañas entre ventanas.
+  let n = 0;
+  P.show = function () { this.setSkipTaskbar(true); this.setPosition(-30000, -30000 + 1500 * (n++ % 12)); muestra.call(this); };
   P.showInactive = P.show;
   for (const m of ['focus', 'maximize', 'moveTop', 'restore', 'flashFrame']) P[m] = function () {};
 }
@@ -26,6 +28,9 @@ const firmas = require('./firmas'); // feed del actualizador y catálogo de addo
 const emergentes = require('./emergentes'); // ventanas emergentes solo con gesto (se prueba en test/)
 const archivosLocales = require('./archivos-locales'); // lo que puede cargar una página file:// (se prueba en test/)
 const { creaDownloadTo } = require('./descarga-binarios');
+const { creaFantasma, ventanaEn, sitioNueva } = require('./fantasma-pestana'); // la pestaña que se lleva en la mano
+const { creaMarcosPago } = require('./marcos-pago'); // tarjetas en los marcos de pago de otro sitio
+const iconoApp = require('./icono-app'); // el icono de la app según el tema (se prueba en test/)
 const rat = require('./rat'); // Rat Tool: argumentos de yt-dlp, errores, binarios (se prueba en test/)
 const atajos = require('./atajos');             // tabla única de atajos (también la lee el renderer)
 const { crearFreno } = require('./freno-recargas');
@@ -364,6 +369,7 @@ const DEFAULT_SETTINGS = {
   blockPasskeys: true,      // las webs no ven passkey de plataforma (preload); si una insiste, Windows Hello real
   restoreSession: true,     // reabre las pestañas de la sesión anterior al iniciar
   lightMode: false,         // tema claro de la interfaz
+  temaIcono: 'mono',        // tema elegido, para el icono de la app (src/icono-app.js)
   sonidos: true,            // sonidos de Naviris: arranque, descarga terminada o fallida y recordatorios (src/sonidos.js)
   devUpdates: null,         // canal de actualizaciones: null = según la versión instalada; true/false = elección del usuario
   permissions: {},          // decisiones de permisos por sitio: "origin|tipo" -> allow|block
@@ -1573,6 +1579,24 @@ let splashAnda = Promise.resolve(); // se cumple cuando arranca la animación de
    arranque, que sí suena siempre, lo pone la propia interfaz. */
 let sonidoArranquePendiente = false;
 
+// Icono de la app según el tema: el de las ventanas y, en la versión instalada,
+// también el de los accesos directos.
+function rutaIconoApp() {
+  try { return iconoApp.rutaIcono(settings.temaIcono, app.getPath('userData')); }
+  catch (e) { console.log('[Naviris] Icono del tema no disponible:', e && e.message); return undefined; }
+}
+function iconoAccesos() {
+  if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return;
+  const roaming = app.getPath('appData');
+  try {
+    iconoApp.cambiaAccesos({
+      shell, exe: process.execPath, tema: settings.temaIcono, datos: app.getPath('userData'),
+      carpetas: [app.getPath('desktop'), path.join(roaming, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+        path.join(roaming, 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar')]
+    });
+  } catch (e) { console.log('[Naviris] Accesos directos sin cambiar:', e && e.message); }
+}
+
 const PART_SPLASH = 'naviris-splash';
 function crearSplash() {
   const [width, height] = SPLASH_TAMANO[SPLASH_VARIANTE];
@@ -1584,7 +1608,7 @@ function crearSplash() {
     frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
     center: true, alwaysOnTop: true, skipTaskbar: false,
     maximizable: false, minimizable: false, fullscreenable: false,
-    title: 'Naviris',
+    title: 'Naviris', icon: rutaIconoApp(),
     webPreferences: {
       preload: path.join(__dirname, 'splash-preload.js'),
       contextIsolation: true, nodeIntegration: false,
@@ -1657,6 +1681,7 @@ async function cerrarSplash(win) {
 // La ventana principal que está esperando a que su interfaz termine de montarse
 let ventanaEsperandoUI = null;
 const uiMontada = new Set();   // ids de las ventanas cuya interfaz ya avisó con 'ui:listo'
+const ordenVentanas = new Set(); // todas las de la interfaz, de la usada hace más a la más reciente
 const normales = new Set();    // ventanas no privadas, de la menos a la más reciente en usarse
 // Lo que hay que abrir en la primera ventana; deja de usarse (null) en cuanto existe.
 let paraLaPrimera = [...DESTINOS_AL_ARRANCAR];
@@ -1719,7 +1744,7 @@ function createWindow(isPrivate = false, conSplash = false, sacada = false) {
   const win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 900, minHeight: 560,
     frame: false, show: false, backgroundColor: '#0a0a0c',
-    title: isPrivate ? 'Naviris — Privado' : 'Naviris',
+    title: isPrivate ? 'Naviris — Privado' : 'Naviris', icon: rutaIconoApp(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       webviewTag: true, contextIsolation: true, nodeIntegration: false, spellcheck: false
@@ -1822,6 +1847,8 @@ function createWindow(isPrivate = false, conSplash = false, sacada = false) {
   }
   const id = win.id, wcId = win.webContents.id;
   win.once('closed', () => { uiMontada.delete(id); urlPendiente.delete(id); normales.delete(win); menusAbiertos.delete(wcId); });
+  ordenVentanas.add(win); win.on('focus', () => { ordenVentanas.delete(win); ordenVentanas.add(win); });
+  win.once('closed', () => { ordenVentanas.delete(win); if (arrastrePestana && arrastrePestana.origen === win) cancelaArrastre(); });
   if (!isPrivate) { normales.add(win); win.on('focus', () => { normales.delete(win); normales.add(win); }); }
   win.on('maximize', () => win.webContents.send('win:maximized', true));
   win.on('unmaximize', () => win.webContents.send('win:maximized', false));
@@ -2042,7 +2069,7 @@ function menuContextual(contents, host = contents.hostWebContents, ventanita = n
     items.push({ label: 'Recargar', icon: 'arrow-path', accelerator: 'F5', click: () => { navegacionDelUsuario(contents); contents.reload(); } });
     sep();
     items.push({ label: 'Añadir al acceso rápido', icon: 'square-plus', click: () => aRenderer('acceso', { url: contents.getURL(), titulo: contents.getTitle() }) });
-    items.push({ label: 'Añadir a marcadores', icon: 'bookmark-add', accelerator: 'Ctrl+D', click: () => aRenderer('marcador', { url: contents.getURL(), titulo: contents.getTitle() }) });
+    items.push({ label: 'Añadir a marcadores', icon: 'folder-plus', accelerator: 'Ctrl+D', click: () => aRenderer('marcador', { url: contents.getURL(), titulo: contents.getTitle() }) });
     sep();
     if (!ventanita) items.push({ label: 'Pantalla completa', icon: 'arrows-pointing-out', accelerator: 'F11', click: () => aRenderer('pantalla-completa') });
     items.push({ label: 'Copiar la dirección de la página', icon: 'link', click: () => clipboard.writeText(contents.getURL()) });
@@ -2218,13 +2245,15 @@ function historialDe(e, id) {
     return { entries: wc.navigationHistory.getAllEntries(), index: wc.navigationHistory.getActiveIndex() };
   } catch { return null; }   // ya cerrado
 }
-function apuntaHistorial(e, url, h) {
-  if (!esUI(e) || typeof url !== 'string' || !h || !Array.isArray(h.entries)) return false;
+// `e`: el evento de la interfaz que va a montar el webview.
+function apuntaHistorial(e, url, h) { return esUI(e) && apuntaHistorialPara(e.sender, url, h); }
+function apuntaHistorialPara(ui, url, h) {
+  if (typeof url !== 'string' || !h || !Array.isArray(h.entries)) return false;
   const valida = (x) => x && typeof x.url === 'string' && typeof x.title === 'string' && (x.pageState == null || typeof x.pageState === 'string');
   if (!h.entries.length || h.entries.length > 50 || !h.entries.every(valida)) return false;
   if (!Number.isInteger(h.index) || h.index < 0 || h.index >= h.entries.length) return false;
-  const id = e.sender.id;
-  if (!historialPendiente.has(id)) e.sender.once('destroyed', () => historialPendiente.delete(id));
+  const id = ui.id;
+  if (!historialPendiente.has(id)) ui.once('destroyed', () => historialPendiente.delete(id));
   // Lo que no llegó a usarse en 10 s (un webview que no se montó) se descarta.
   const lista = (historialPendiente.get(id) || []).filter((p) => Date.now() - p.ts < 10000);
   lista.push({ url: urlNormal(url), entries: h.entries, index: h.index, ts: Date.now() });
@@ -2615,6 +2644,7 @@ app.on('web-contents-created', (_event, contents) => {
       if (!scriptlets) return;
       try { webFrameMain.fromId(proceso, ruta)?.executeJavaScript(scriptlets).catch(() => {}); } catch { /* el marco ya no está */ }
     });
+    marcosPago.engancha(contents);
     // Inyecta el saltador de anuncios de YouTube y el revelado de X
     contents.on('dom-ready', () => {
       // Scrollbar de Naviris en TODAS las paginas. El Fluent de Chromium solo
@@ -2664,6 +2694,9 @@ app.on('web-contents-created', (_event, contents) => {
   }
 });
 
+// La interfaz que tiene esa pestaña pinta la lista (src/renderer/autorrelleno.js).
+const marcosPago = creaMarcosPago({ webFrameMain, avisa: (contents, que, d) => { const ui = contents.hostWebContents; if (ui && !ui.isDestroyed()) ui.send('marco-pago', que, { wc: contents.id, ...d }); } });
+
 // ---------- IPC ----------
 const winOf = (e) => BrowserWindow.fromWebContents(e.sender);
 
@@ -2710,13 +2743,76 @@ function ventanaConUrl(url, privada, contenedor = null) {
 // El contenedor (su id) de la pestaña, para que un enlace salga con su misma cuenta.
 const contenedorDe = (wc) => (settings.contenedores || []).find((c) => session.fromPartition(c.particion) === wc.session)?.id || null;
 const esVentanaPrivada = (wc) => { try { return new URL(wc.getURL()).searchParams.get('private') === '1'; } catch { return false; } };
-ipcMain.on('win:sacar-pestana', soloUI((e, url, contenedor) => {
-  if (typeof url !== 'string' || !/^https?:/i.test(url)) return;
-  // La pestaña sale con su contenedor (su id; la ventana nueva lo busca en los ajustes).
-  if (typeof contenedor !== 'string' || !/^[a-z0-9]{1,24}$/.test(contenedor)) contenedor = null;
-  // Si sale de una ventana privada, la nueva tambien lo es: no se saca una
-  // pestaña privada a una ventana normal, que dejaria rastro.
-  ventanaConUrl(url, esVentanaPrivada(e.sender), contenedor);
+/* ===== Pestaña en la mano (Dosa, 2026-12-20) =====
+   Mientras se arrastra fuera de su barra, la pestaña se ve como una tarjeta
+   pegada al ratón (fantasma-pestana.js). La ventana de Naviris que haya debajo
+   dice si el ratón está en SU barra y abre el hueco donde caería. Al soltar: cae
+   en ese hueco, o nace una ventana nueva ahí mismo. Una pestaña privada solo va
+   a otra ventana privada: en una normal dejaría rastro. */
+let arrastrePestana = null;   // { origen, datos, privada, fantasma, encima, dentro }
+function cancelaArrastre() {
+  const a = arrastrePestana; arrastrePestana = null;
+  if (!a) return null;
+  a.fantasma.quita();
+  if (a.encima && !a.encima.isDestroyed()) a.encima.webContents.send('arrastre:fuera');
+  return a;
+}
+ipcMain.on('arrastre:empieza', soloUI((e, d) => {
+  cancelaArrastre();
+  const origen = winOf(e);
+  if (!origen || !d || (d.url !== null && (typeof d.url !== 'string' || !/^(https?|file):/i.test(d.url)))) return;
+  // La pestaña sale con su contenedor (su id; la otra ventana lo busca en los ajustes).
+  const contenedor = typeof d.contenedor === 'string' && /^[a-z0-9]{1,24}$/.test(d.contenedor) ? d.contenedor : null;
+  const a = arrastrePestana = {
+    origen, privada: esVentanaPrivada(e.sender), sola: !!d.sola, encima: null, dentro: false,
+    datos: { url: d.url, contenedor, wc: Number(d.wc) || null, historial: d.historial || null },
+    fantasma: creaFantasma(BrowserWindow, { titulo: String(d.titulo || '').slice(0, 120), icono: String(d.icono || ''), claro: !!settings.lightMode }, PART_SPLASH)
+  };
+  // La página, recortada de la ventana (capturar el webview suelto sale en negro).
+  const z = d.zona && ['x', 'y', 'width', 'height'].map((k) => Math.round(d.zona[k]));
+  if (z && z.every((v) => Number.isFinite(v) && v >= 0) && z[2] && z[3]) {
+    e.sender.capturePage({ x: z[0], y: z[1], width: z[2], height: z[3] }).then((img) => { if (arrastrePestana === a && !img.isEmpty()) a.fantasma.miniatura('data:image/jpeg;base64,' + img.resize({ width: 372 }).toJPEG(72).toString('base64')); }).catch(() => {});
+  }
+}));
+ipcMain.on('arrastre:mueve', soloUI((e, x, y) => {
+  const a = arrastrePestana;
+  if (!a || winOf(e) !== a.origen || !Number.isFinite(x) || !Number.isFinite(y)) return;
+  a.x = x; a.y = y;
+  a.fantasma.mueve(x, y);
+  const v = ventanaEn([...ordenVentanas], x, y);
+  const encima = v && v !== a.origen && uiMontada.has(v.id) && esVentanaPrivada(v.webContents) === a.privada ? v : null;
+  if (a.encima !== encima) {
+    if (a.encima && !a.encima.isDestroyed()) a.encima.webContents.send('arrastre:fuera');
+    a.encima = encima; a.dentro = false;
+  }
+  if (encima) { const b = encima.getContentBounds(); encima.webContents.send('arrastre:encima', { x: x - b.x, y: y - b.y }); }
+  a.fantasma.di(a.dentro ? 'Suelta para traerla aquí' : a.sola ? 'Llévala a la barra de otra ventana' : 'Suelta para abrir otra ventana', a.dentro);
+}));
+// Contesta la ventana de debajo: si el ratón está en su barra.
+ipcMain.on('arrastre:dentro', soloUI((e, si) => { if (arrastrePestana && arrastrePestana.encima === winOf(e)) arrastrePestana.dentro = !!si; }));
+ipcMain.on('arrastre:cancela', soloUI(() => { cancelaArrastre(); }));
+ipcMain.handle('arrastre:suelta', soloUI((e) => {
+  const a = arrastrePestana;
+  if (!a || winOf(e) !== a.origen) return null;
+  const { url, contenedor, wc } = a.datos;
+  const historial = (wc && historialDe(e, wc)) || a.datos.historial;   // el atrás y adelante se va con ella
+  const pasa = (w) => { if (url && historial) apuntaHistorialPara(w.webContents, url, historial); };
+  if (a.dentro && a.encima && !a.encima.isDestroyed()) {
+    const w = a.encima;
+    pasa(w);
+    w.webContents.send('arrastre:suelta', { url, contenedor });
+    a.encima = null; cancelaArrastre();
+    w.focus();
+    return 'movida';
+  }
+  cancelaArrastre();
+  if (a.sola || a.x == null) return null;
+  const antes = a.origen.getNormalBounds();
+  const nueva = ventanaConUrl(url, a.privada, contenedor);
+  if (!nueva) return null;
+  nueva.setBounds(sitioNueva({ x: a.x, y: a.y, ancho: antes.width, alto: antes.height, area: screen.getDisplayNearestPoint({ x: Math.round(a.x), y: Math.round(a.y) }).workArea }));
+  pasa(nueva);
+  return 'ventana';
 }));
 // Ctrl+N y «Nueva ventana» del menú: una ventana normal con el hub, como Chrome
 // (también desde una privada).
@@ -3160,6 +3256,11 @@ ipcMain.handle('settings:set', soloUI((_e, patch) => {
   settings = { ...settings, ...patch }; saveSettings(settings);
   // Cambiar el modo claro retematiza también las webs abiertas (prefers-color-scheme)
   if ('lightMode' in patch) nativeTheme.themeSource = settings.lightMode ? 'light' : 'dark';
+  if ('temaIcono' in patch) {
+    const icono = rutaIconoApp();
+    if (icono) for (const w of BrowserWindow.getAllWindows()) w.setIcon(icono);
+    iconoAccesos();
+  }
   // Al volver a automático no se espera al reloj de 2 h: se mira ya, y si hay
   // versión nueva se baja sola como en cualquier arranque.
   if ('updatesAuto' in patch && settings.updatesAuto && app.isPackaged) { chequeoSilencioso = true; autoUpdater.checkForUpdates().catch(() => {}); }
@@ -3373,6 +3474,10 @@ ipcMain.handle('pw:add', soloUI((_e, { site, username, password, esquema }) => {
   savePasswords(list);
   return { ok: true, updated: !!existing };
 }));
+// ¿Es la que ya está guardada? Contesta sí o no, sin enseñarla: así no se pregunta en cada inicio de sesión.
+ipcMain.handle('pw:igual', soloUI((_e, { host, username, password, esquema }) => credenciales
+  .paraLaPagina(loadPasswords(), host, esquema === 'http' ? 'http' : 'https')
+  .some((e) => { if ((e.username || '') !== (username || '')) return false; try { return safeStorage.decryptString(Buffer.from(e.enc, 'base64')) === password; } catch { return false; } })));
 ipcMain.handle('pw:delete', soloUI((_e, id) => { savePasswords(loadPasswords().filter((e) => e.id !== id)); return { ok: true }; }));
 
 // Importa contraseñas desde el CSV que exportan Chrome/Brave/Opera/Edge
@@ -3492,6 +3597,15 @@ async function revealCard(id, reason) {
   catch { return { ok: false, error: 'no se pudo descifrar' }; }
 }
 ipcMain.handle('cards:reveal', soloUI((_e, id) => revealCard(id, 'Naviris: verifica tu identidad para ver la tarjeta')));
+ipcMain.handle('cards:fill-marco', soloUI(async (e, id, marco) => {
+  const m = marcosPago.sigue(marco, e.sender);
+  if (!m) return { ok: false, error: 'el marco ya no está' };
+  const r = await revealCard(id, 'Naviris: verifica tu identidad para autorrellenar la tarjeta en ' + new URL(m.origen).host);
+  if (!r.ok) return r;
+  // Mientras se verificaba, el marco se pudo ir a otro sitio.
+  if (marcosPago.sigue(marco, e.sender) !== m) return { ok: false, error: 'el marco cambió' };
+  return { ok: await marcosPago.rellena(m, { number: r.number, holder: r.holder, expMonth: r.expMonth, expYear: r.expYear }) };
+}));
 ipcMain.handle('cards:fill', soloUI((_e, id) => revealCard(id, 'Naviris: verifica tu identidad para autorrellenar la tarjeta')));
 
 /* ---------- Códigos de verificación en dos pasos (TOTP) ----------
@@ -4370,6 +4484,7 @@ app.whenReady().then(async () => {
   }
   // ¿Se actualizó desde la última vez? Entonces la interfaz enseñará qué cambió.
   revisaVersionInstalada();
+  iconoAccesos(); // una actualización deja los accesos con el icono del ejecutable
   limpiaRestosRat();
   splashProgreso(62);
   // naviris-addon://tool/<id>.js — el código de un addon INSTALADO Y ACTIVO.

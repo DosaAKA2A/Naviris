@@ -9,6 +9,10 @@
    a ~220 MB en reposo con el hub y nada más. Con esto se queda en ~140 (lo
    que queda es la propia página de x.com mientras está montada).
 
+   Tampoco puede pedir claves de paso (20/12/2026): sin sesión, x.com las pide
+   nada más cargar y salía «Iniciar sesión con una clave de paso» de Windows
+   sobre lo que se estuviera haciendo, sin ninguna página de X a la vista.
+
    main.js lo pone en lugar de webview-preload.js cuando la dirección del
    webview lleva la marca #naviris-oculto. */
 'use strict';
@@ -17,6 +21,10 @@ const { webFrame } = require('electron');
 webFrame.executeJavaScript(`(() => {
   const nada = () => {};
   const quita = (k) => { try { delete window[k]; window[k] = undefined; } catch (e) { /* nada */ } };
+  const niega = () => Promise.reject(new DOMException('Página oculta', 'NotAllowedError'));
+  const sinClaves = { get: niega, create: niega, store: niega, preventSilentAccess: () => Promise.resolve() };
+  try { Object.defineProperty(Navigator.prototype, 'credentials', { get: () => sinClaves }); } catch (e) { /* nada */ }
+  quita('PublicKeyCredential');
   const M = HTMLMediaElement.prototype;
   M.load = nada;
   M.play = function () { return Promise.reject(new DOMException('Sin multimedia', 'NotAllowedError')); };

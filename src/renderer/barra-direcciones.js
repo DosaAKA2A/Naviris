@@ -5,8 +5,9 @@ function navigateActive(input) {
   const tab = activeTab() || createTab();
   if (tab.kind === 'hub') { attachWebview(tab, url); tab.title = 'Cargando…'; activateTab(tab.id); }
   else {
-    avisaNavUsuario(tab.webview);
-    tab.webview.src = url;
+    // La misma dirección con # no recarga sola (Chromium solo salta al ancla): se pide, como hace Chrome.
+    if (url.includes('#') && url === tab.url) recargaWv(tab.webview);
+    else { avisaNavUsuario(tab.webview); tab.webview.src = url; }
     // Marcadores, Descargas o Addons escondían el webview: vuelve a la vista (y la mitad derecha, si hay división).
     tab.webview.classList.add('active'); aplicaDivision();
   }
@@ -17,8 +18,8 @@ function syncNavUI() {
   try { els.navBack.disabled = !wv?.canGoBack(); els.navFwd.disabled = !wv?.canGoForward(); } catch { els.navBack.disabled = els.navFwd.disabled = true; }
   const marked = tab?.kind === 'web' && findBookmark(tab.url);
   els.navStar.classList.toggle('starred', !!marked);
-  if (!marked) els.navStar.classList.remove('removing');
-  els.navStar.innerHTML = window.icon(marked ? (els.navStar.classList.contains('removing') ? 'bookmark-remove' : 'bookmark-added') : 'bookmark-add');
+  els.navStar.innerHTML = window.icon(marked ? 'folder-saved' : 'folder-plus');
+  els.navStar.title = marked ? 'Editar marcador (Ctrl+D)' : 'Añadir a marcadores (Ctrl+D)';
   pintaVistaUrl();
 }
 /* Barra sin foco (Naviris 3): el dominio en blanco y el resto en gris, sin el
@@ -42,17 +43,6 @@ function pintaVistaUrl() {
 }
 els.urlbar.addEventListener('focus', pintaVistaUrl);
 els.urlbar.addEventListener('blur', pintaVistaUrl);
-// Con la página ya guardada, pasar por encima ofrece QUITARLA: cinta con un
-// menos en rojo. Al salir del botón vuelve el estado normal.
-els.navStar.addEventListener('mouseenter', () => {
-  if (!els.navStar.classList.contains('starred')) return;
-  els.navStar.classList.add('removing');
-  els.navStar.innerHTML = window.icon('bookmark-remove');
-});
-els.navStar.addEventListener('mouseleave', () => {
-  if (els.navStar.classList.contains('removing')) { els.navStar.classList.remove('removing'); syncNavUI(); }
-});
-
 /* ============ Autocompletado ============ */
 let sugItems = [], sugSel = -1;
 function buildSuggestions(q) {
@@ -99,8 +89,11 @@ function renderSuggest() {
 }
 function hideSuggest() { els.suggest.classList.add('hidden'); sugSel = -1; }
 els.urlbar.addEventListener('input', (e) => { sugSel = -1; if (settings.smartSearch && !(e.inputType || '').startsWith('delete')) inlineComplete(); renderSuggest(); });
-els.urlbar.addEventListener('focus', () => { els.urlbar.select(); renderSuggest(); });
-els.urlbar.addEventListener('blur', () => setTimeout(hideSuggest, 120));
+// Al volver a la barra antes de 120 ms se anula el cierre pendiente: si no, la
+// lista recién abierta se cerraba sola y el clic en una sugerencia se perdía.
+let cierreSuggest = 0;
+els.urlbar.addEventListener('focus', () => { clearTimeout(cierreSuggest); els.urlbar.select(); renderSuggest(); });
+els.urlbar.addEventListener('blur', () => { clearTimeout(cierreSuggest); cierreSuggest = setTimeout(hideSuggest, 120); });
 els.urlbar.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown') { e.preventDefault(); sugSel = Math.min(sugItems.length - 1, sugSel + 1); renderSuggest(); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); sugSel = Math.max(-1, sugSel - 1); renderSuggest(); }

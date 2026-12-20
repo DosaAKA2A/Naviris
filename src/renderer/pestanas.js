@@ -297,6 +297,7 @@ function activateTab(id) {
      marca como la última usada para que sea la que abra al entrar. */
   const destino = tabs.find((t) => t.id === id);
   if (destino && !enEspacio(destino)) { destino.lastActive = Date.now(); cambiaEspacio(destino.espacio || null); return; }
+  cierraRelleno();
   if (pwBarHost && id !== activeId) hidePwBar();   // ofrecía rellenar la pestaña que se deja
   if (emergAviso && id !== emergAviso.tab) ocultaEmergentes();   // era de la pestaña que se deja
   activeId = id; const tab = activeTab(); if (!tab) return; tab.lastActive = Date.now();
@@ -419,7 +420,7 @@ function menuDePestana(e, tab) {
     { sep: true },
     ...(web ? [{ label: 'Duplicar pestaña', icon: 'square-2-stack', action: () => duplicarTab(tab) }] : []),
     { label: tab.pinned ? 'Soltar pestaña' : 'Fijar pestaña', icon: 'pin', action: () => setPinned(tab, !tab.pinned) },
-    ...(web ? [{ label: 'Guardar en marcadores', icon: 'bookmark-add', action: () => { if (tab.id !== activeId) activateTab(tab.id); if (!findBookmark(tab.url)) els.navStar.click(); else toast('Ya está en marcadores'); } }] : []),
+    ...(web ? [{ label: 'Guardar en marcadores', icon: 'folder-plus', action: () => { if (tab.id !== activeId) activateTab(tab.id); if (!findBookmark(tab.url)) els.navStar.click(); else toast('Ya está en marcadores'); } }] : []),
     { sep: true },
     ...(web && hostOf(tab.url) ? [{ label: (settings.noDormir || []).includes(hostOf(tab.url)) ? 'Dejar que este sitio se duerma' : 'No dormir nunca este sitio', icon: 'moon-zzz', action: () => alternaNoDormir(tab) }] : []),
     ...(web ? [{ label: tab.muted ? 'Activar sonido de la pestaña' : 'Silenciar pestaña', icon: tab.muted ? 'speaker-wave' : 'speaker-x-mark', action: () => toggleMute(tab) }] : []),
@@ -454,6 +455,7 @@ function makeTabEl(tab, mini) {
   el.dataset.tabId = tab.id;   // para seguirla mientras se arrastra
   el.className = 'tab' + (tab.id === activeId ? ' active' : '') + (tab.asleep ? ' asleep' : '') + (tab.autoLoot ? ' farming' : '') + (tab.pinned ? ' pinned' : '') + (mini ? ' mini loot-member' : '');
   el.title = textoEmergente(tab);
+  const zona = document.createElement('i'); zona.className = 't-zona'; el.appendChild(zona);   // zona de clic hasta el borde de la ventana
   if (tab.contenedor) {
     const marca = document.createElement('span');
     marca.className = 't-cont';
@@ -497,7 +499,7 @@ function makeTabEl(tab, mini) {
   el.addEventListener('auxclick', (e) => { if (e.button === 1 && !tab.pinned) closeTab(tab.id); });
   el.addEventListener('contextmenu', (e) => menuDePestana(e, tab));
   // Arrastrar: reordenar, y sacar la pestaña a su propia ventana.
-  if (!mini) el.addEventListener('pointerdown', (e) => empiezaArrastre(e, tab, el));
+  if (!mini) el.addEventListener('pointerdown', (e) => empiezaArrastre(e, tab));
   return el;
 }
 

@@ -6,8 +6,13 @@ contextBridge.exposeInMainWorld('navirisApp', {
   close: () => ipcRenderer.send('win:close'),
   newPrivateWindow: () => ipcRenderer.send('win:new-private'),
   newWindow: () => ipcRenderer.send('win:nueva'),
-  // Sacar una pestaña de la barra a su propia ventana, con su contenedor.
-  sacarPestana: (url, contenedorId) => ipcRenderer.send('win:sacar-pestana', url, contenedorId || null),
+  // Pestaña en la mano: sacarla a su ventana o llevarla a otra (ver 'arrastre:' en main.js)
+  arrastreEmpieza: (d) => ipcRenderer.send('arrastre:empieza', d),
+  arrastreMueve: (x, y) => ipcRenderer.send('arrastre:mueve', x, y),
+  arrastreCancela: () => ipcRenderer.send('arrastre:cancela'),
+  arrastreSuelta: () => ipcRenderer.invoke('arrastre:suelta'),
+  arrastreDentro: (si) => ipcRenderer.send('arrastre:dentro', si),
+  onArrastre: (cb) => { for (const c of ['encima', 'fuera', 'suelta']) ipcRenderer.on('arrastre:' + c, (_e, d) => cb(c, d)); },
   // Atrás y adelante de una pestaña que se duerme: se leen antes de quitar su
   // webview y se dejan apuntados al despertarla (NAV-VIVO-07). Son síncronos
   // para que lleguen antes de que se cree el webview nuevo.
@@ -105,6 +110,7 @@ contextBridge.exposeInMainWorld('navirisApp', {
   pwList: () => ipcRenderer.invoke('pw:list'),
   pwAdd: (site, username, password, esquema) => ipcRenderer.invoke('pw:add', { site, username, password, esquema }),
   pwForHost: (host, esquema) => ipcRenderer.invoke('pw:for-host', host, esquema),
+  pwIgual: (host, username, password, esquema) => ipcRenderer.invoke('pw:igual', { host, username, password, esquema }),
   pwDelete: (id) => ipcRenderer.invoke('pw:delete', id),
   pwImportCsv: () => ipcRenderer.invoke('pw:import-csv'),
   pwReveal: (id) => ipcRenderer.invoke('pw:reveal', id),
@@ -114,6 +120,8 @@ contextBridge.exposeInMainWorld('navirisApp', {
   cardsDelete: (id) => ipcRenderer.invoke('cards:delete', id),
   cardsReveal: (id) => ipcRenderer.invoke('cards:reveal', id),
   cardsFill: (id) => ipcRenderer.invoke('cards:fill', id),
+  cardsFillMarco: (id, marco) => ipcRenderer.invoke('cards:fill-marco', id, marco),
+  onMarcoPago: (cb) => ipcRenderer.on('marco-pago', (_e, que, d) => cb(que, d)),
 
   // Códigos de verificación en dos pasos (TOTP). El secreto NO sale de main:
   // por aquí solo viajan los códigos ya calculados, y solo con la caja abierta.

@@ -7,6 +7,7 @@ const pwPrompted = new Map();
 // Sitio al que va lo que ofrece rellenar la barra (null en "Guardar"). Si la
 // pestaña se va a otro sitio, la barra se quita y no se manda nada.
 let pwBarHost = null;
+let usuarioPaso = null;   // { wv, host, username, ts }
 function hidePwBar() { els.pwBar.classList.add('hidden'); pwBarHost = null; }
 function showPwBar(html, yesLabel, onYes, host = null) {
   els.pwText.innerHTML = html;
@@ -129,29 +130,31 @@ async function onWebviewMessage(wv, e) {
     else if (data.type === 'claim') apuntaReclamo(tab, data);
     return;
   }
-  if (activeTab()?.webview !== wv) return; // el resto (contraseñas) solo en la pestaña activa
+  // Campos con algo guardado que ofrecer (autorrelleno.js): en lo que se está viendo.
+  if (e.channel === 'naviris-campo') { if (e.args && e.args[0]) abreRelleno(wv, data); else if (!relleno || relleno.wv === wv) cierraRelleno(); return; }
+  if (e.channel === 'naviris-campo-tecla') { if (relleno && relleno.wv === wv) teclaRelleno(data); return; }
+  if (e.channel === 'naviris-tarjeta-nueva') { ofreceGuardarTarjeta(wv, data); return; }
+  // Usuario de un acceso en dos pantallas: vale para la contraseña que llegue después en ese sitio.
+  if (e.channel === 'naviris-usuario') { usuarioPaso = { wv, host: hostOf(data.url), username: String(data.username || ''), ts: Date.now() }; return; }
+  if (!seVe(wv)) return; // el resto (contraseñas) solo en lo que se ve
   if (e.channel === 'naviris-capture') {
     if (IS_PRIVATE) return; // en ventana privada no se guardan contraseñas
-    const { url, username, password } = data;
+    const { url, password } = data;
     if (!password) return;
     const host = hostOf(url); if (!host) return;
+    const deAntes = usuarioPaso && usuarioPaso.wv === wv && Date.now() - usuarioPaso.ts < 300000 && usuarioPaso.host.split('.').slice(-2).join('.') === host.split('.').slice(-2).join('.');
+    const username = data.username || (deAntes ? usuarioPaso.username : '');
     // Se guarda con el esquema de la página: la de https no se ofrecerá en http.
     const esquema = esquemaDe(url);
     const key = host + '|' + esquema + '|' + (username || '');
     if (pwPrompted.get(key) === password) return;
     pwPrompted.set(key, password);
+    // La misma que ya está guardada no se pregunta.
+    if (await window.navirisApp.pwIgual(host, username || '', password, esquema)) return;
     const existing = (await window.navirisApp.pwForHost(host, esquema)).find((c) => (c.username || '') === (username || ''));
     const who = username ? `<b>${escapeHtml(username)}</b> en <b>${escapeHtml(host)}</b>` : `<b>${escapeHtml(host)}</b>`;
     if (existing) showPwBar(`¿Actualizar la contraseña de ${who}?`, 'Actualizar', () => doSavePw(host, username, password, esquema));
     else showPwBar(`¿Guardar la contraseña de ${who} en Naviris?`, 'Guardar', () => doSavePw(host, username, password, esquema));
-  } else if (e.channel === 'naviris-loginform') {
-    const host = hostOf(data.url); if (!host) return;
-    const esquema = esquemaDe(data.url);
-    const creds = await window.navirisApp.pwForHost(host, esquema);
-    if (!creds.length) return;
-    const cred = creds[0];
-    const who = cred.username ? `<b>${escapeHtml(cred.username)}</b>` : 'la cuenta guardada';
-    showPwBar(`Rellenar ${who} en <b>${escapeHtml(host)}</b> — te pedirá verificación de Windows.`, 'Rellenar', () => doFillPw(wv, cred, host, esquema), host);
   } else if (e.channel === 'naviris-otpform') {
     /* Casilla de código de un solo uso: si hay una cuenta del autenticador que
        case con este sitio, se ofrece el codigo. Se empareja por el emisor
@@ -183,14 +186,6 @@ async function onWebviewMessage(wv, e) {
       try { wv.send('naviris-otp-fill', it.code, host); toast('Código puesto — caduca en ' + it.restan + ' s'); } catch { toast('No se pudo rellenar'); }
     };
     showPwBar('Rellenar el código de <b>' + nombre + '</b> desde tu autenticador.', 'Rellenar código', pon, host);
-  } else if (e.channel === 'naviris-cardform') {
-    // Formulario de pago detectado: ofrecer la tarjeta guardada (CVC no; lo teclea el usuario)
-    if (IS_PRIVATE) return;
-    const host = hostOf(data.url); if (!host) return;
-    const cards = await window.navirisApp.cardsList();
-    if (!cards.length) return;
-    const card = cards[0];
-    showPwBar(`Rellenar la tarjeta <b>${escapeHtml(card.brand)} •••• ${escapeHtml(card.last4)}</b> en <b>${escapeHtml(host)}</b> — te pedirá verificación de Windows. El CVC lo escribes tú.`, 'Rellenar', () => doFillCard(wv, card, host), host);
   }
 }
 // El aviso del muro de YouTube (ver 'naviris-yt-muro'): como mucho uno por pestaña

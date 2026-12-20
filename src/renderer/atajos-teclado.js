@@ -28,7 +28,7 @@ window.addEventListener('keydown', (e) => {
     if (!els.promptModal.classList.contains('hidden')) { els.promptCancel.click(); return; }
     if (!els.datosModal.classList.contains('hidden')) { els.datosModal.classList.add('hidden'); return; }
     // Y los menús y popovers del riel y de la barra, como en Chrome.
-    if ([els.menuPop, els.shieldPop, sitePop, els.ratPop, els.resPop, els.lootPanel, els.espPop].some((p) => !p.classList.contains('hidden')) || folderPop) { cerrarPopsHerramientas(); return; }
+    if ([els.menuPop, els.shieldPop, sitePop, els.ratPop, els.resPop, els.lootPanel, els.espPop, els.bmPop].some((p) => !p.classList.contains('hidden')) || folderPop) { cerrarPopsHerramientas(); return; }
     if (cerrarBuscar()) return;
     if (cierraMenusHub()) return;
     if (cierraNovedadesPagina()) return;

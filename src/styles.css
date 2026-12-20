@@ -453,8 +453,21 @@
    gris a mitad del circulo y sobre una foto de fondo el boton se perdia. */
 :root.mono .w-sp .sp-play, :root.mono .w-sp .sp-play:hover { background: var(--accent); color: var(--accent-fg); }
 :root.mono .iris-slot .iris-logo stop.i-a { stop-color: #ffffff; }
-:root.mono .iris-slot .iris-logo stop.i-b { stop-color: #ededed; }
-:root.mono .iris-slot .iris-logo stop.i-c { stop-color: #b4b4b4; }
+:root.mono .iris-slot .iris-logo stop.i-b { stop-color: #ffffff; }
+:root.mono .iris-slot .iris-logo stop.i-c { stop-color: #ffffff; }
+/* ROJO CARBÓN (Dosa, 2026-12-20): el tema Naviris con lo activo en el rojo de
+   IRIOS (#f50739). Va encima de .mono, así que hereda superficies, textos y el
+   peligro en BLANCO: en rojo se confundiría con un botón normal. */
+:root.mono.rojo {
+  --accent: #f50739; --accent-hover: #ff2b57; --accent-fg: #ffffff;
+  --realce: #f50739; --lima: #f50739;
+  --grad-realce: linear-gradient(135deg, #ff2b57 0%, #f50739 55%, #c4002a 100%);
+  --grad-medida: #f50739; --grad-fg: #ffffff;
+  --track-on: #f50739; --track-knob-on: #ffffff;
+  --cal-hoy-bg: #f50739; --cal-hoy-fg: #ffffff;
+  --bar-from: #c4002a; --bar-to: #f50739;
+}
+:root.mono.rojo .loot-go:not(.off) { background: var(--grad-realce); }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { font-family: "Inter Var", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; background: var(--marco); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; user-select: none; }
 button { font-family: inherit; }
@@ -470,9 +483,9 @@ button { font-family: inherit; }
 [data-ico], [data-brand] { display: inline-flex; align-items: center; justify-content: center; }
 [data-ico] svg { width: 16px; height: 16px; }
 .win-controls [data-ico] svg { width: 13px; height: 13px; }
-#newtab-btn svg { width: 16px; height: 16px; stroke-width: 2.1; }
+#newtab-btn svg { width: 16px; height: 16px; stroke-width: 1.5; }
 #url-secure svg { width: 12px; height: 12px; }
-.tab .t-close svg { width: 13px; height: 13px; stroke-width: 2.1; }
+.tab .t-close svg { width: 13px; height: 13px; stroke-width: 1.7; }
 #hub-search .g-ico svg { width: 16px; height: 16px; }
 .sb-btn svg { width: 17px; height: 17px; }
 .sb-btn[data-brand] svg { width: 16px; height: 16px; }
@@ -542,14 +555,32 @@ button { font-family: inherit; }
    separadores y con el texto en gris (pasa de 7:1 en los temas oscuros y de
    4,5:1 en los claros); la activa es del color de la hoja y baja hasta ella. */
 .tab { position: relative; display: flex; align-items: center; gap: 8px; height: 30px; margin-bottom: 5px; min-width: 33px; max-width: 240px; padding: 0 6px 0 10px; border-radius: 9px; background: transparent; color: var(--tab-hover-fg, var(--text)); font-size: 12.5px; cursor: pointer; flex: 0 1 240px; transition: background-color 120ms ease, color 120ms ease; }
-.tab.dragging { opacity: .5; }
-/* Mientras se arrastra: la pestaña que viaja se atenua y el resto no reacciona
-   al raton, que si no la barra parpadea al pasar por encima de cada una. */
-body.arrastrando-pestana .tab { transition: none; }
+/* La zona de clic llega hasta el borde de la ventana (Dosa, 2026-12-20): la
+   pestaña se ve igual, pero apuntar por encima o por debajo también acierta.
+   La X y el + hacen lo mismo en su trozo. La barra recorta lo que sobresale. */
+.tab .t-zona { position: absolute; inset: -20px -1px -8px; -webkit-app-region: no-drag; }
+.tab > :not(.t-zona):not(.t-cont) { position: relative; }
+.tab .t-close::after { content: ""; position: absolute; inset: -26px -6px -14px -3px; -webkit-app-region: no-drag; }
+#newtab-btn { position: relative; }
+#newtab-btn::after { content: ""; position: absolute; inset: -13px -4px -5px -1px; -webkit-app-region: no-drag; }
+html.vtabs #vtabs-slot .tab .t-zona { inset: -1px 0; }
+html.vtabs #vtabs-slot .tab .t-close::after { inset: -7px -6px -7px -3px; }
+/* Mientras se arrastra: la pestaña viaja levantada bajo el ratón y las demás se
+   apartan deslizándose (ver colocaArrastre). Ninguna reacciona al pasar por
+   encima, que si no la barra parpadea. */
+body.arrastrando-pestana .tab { transition: transform 180ms var(--frena); }
 body.arrastrando-pestana .tab:hover:not(.active) { background: transparent; }
-/* Bastante abajo como para sacarla: se avisa antes de soltar. */
-body.sacando-pestana .tab.dragging { opacity: .32; box-shadow: inset 0 0 0 1px var(--realce); }
-body.sacando-pestana { cursor: copy; }
+body.arrastrando-pestana .tab.dragging { transition: opacity 120ms ease; z-index: 3; box-shadow: 0 2px 12px rgba(0,0,0,.34); cursor: grabbing; }
+/* Despegada: aquí solo queda su hueco cerrado; la lleva el ratón. */
+.tab.despegada { opacity: 0; pointer-events: none; }
+body.sacando-pestana { cursor: grabbing; }
+/* Sobre la página el ratón se lo quedaría ella: no llegaban ni el movimiento ni el soltar. */
+body.arrastrando-pestana webview { pointer-events: none; }
+/* El sitio donde caería una pestaña traída de otra ventana */
+.tab-hueco { flex: 0 1 240px; min-width: 33px; height: 30px; margin-bottom: 5px; border-radius: 9px; background: color-mix(in srgb, var(--realce) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--realce) 60%, transparent); animation: hueco-abre 180ms var(--frena); }
+@keyframes hueco-abre { from { flex-basis: 0; min-width: 0; opacity: 0; } }
+html.vtabs #vtabs-slot .tab-hueco { flex: none; width: 100%; height: 34px; margin: 0; animation: none; }
+@media (prefers-reduced-motion: reduce) { body.arrastrando-pestana .tab { transition: none; } .tab-hueco { animation: none; } }
 /* Pestaña fijada: comprimida a solo el favicon, en el bloque izquierdo de la barra */
 .tab.pinned { flex: 0 0 auto; min-width: 0; max-width: none; width: 34px; padding: 0; justify-content: center; gap: 0; }
 /* Al pasar por encima se ACLARA EL FONDO y nada mas. Teñir el texto de
@@ -711,8 +742,55 @@ body.sacando-pestana { cursor: copy; }
 #navbar > button:disabled { opacity: .35; cursor: default; }
 /* Marcador guardado en el color de realce del tema (lima en oscuro) */
 #nav-star.starred { color: var(--realce); }
-/* Con el marcador guardado, el hover ofrece quitarlo: cinta con menos en rojo */
-#nav-star.removing { color: var(--danger); }
+#nav-star.open { background: var(--roce-2); }
+/* Guardar en marcadores: nombre y carpeta */
+#bm-pop { position: fixed; z-index: 500; top: calc(var(--titlebar-h) + var(--navbar-h) + 4px); right: 46px; width: 300px; padding: 14px; display: flex; flex-direction: column; gap: 7px; background: var(--menu-fondo); border-radius: 14px; box-shadow: var(--sombra-pop), 0 0 0 1px var(--menu-aro); font-size: 13px; color: var(--text); transform-origin: 85% top; animation: bmpop 180ms var(--frena); }
+@keyframes bmpop { from { opacity: 0; transform: scale(.96); } }
+#bm-pop h3 { font-size: 14px; font-weight: 600; color: var(--text-strong); margin-bottom: 3px; }
+#bm-pop label, .bmpop-lbl { font-size: 12px; color: var(--text-dim); }
+#bmpop-nombre, #bmpop-nueva input { min-width: 0; border: 1px solid var(--line-2); border-radius: 8px; background: var(--bg-2); color: var(--text); font: inherit; padding: 0 10px; height: 34px; outline: none; }
+#bmpop-nombre { margin-bottom: 4px; }
+#bmpop-nombre:focus { border-color: var(--focus); box-shadow: 0 0 0 3px var(--wash); }
+#bmpop-carpetas { display: flex; flex-direction: column; max-height: 214px; overflow-y: auto; margin: 0 -6px; }
+.bmpop-op { display: flex; align-items: center; gap: 10px; flex: none; height: 34px; padding: 0 10px; border: none; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.bmpop-op:hover { background: var(--roce-2); }
+.bmpop-op[aria-checked="true"] { background: var(--roce); color: var(--text-strong); font-weight: 560; }
+.bmpop-tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bmpop-v { display: flex; color: var(--realce); visibility: hidden; }
+.bmpop-op[aria-checked="true"] .bmpop-v { visibility: visible; }
+#bm-pop .bm-ic { display: flex; color: var(--text-dim); flex: none; }
+#bm-pop svg { width: 16px; height: 16px; }
+#bmpop-nueva { display: flex; align-items: center; gap: 10px; padding-left: 4px; }
+#bmpop-nueva input { flex: 1; height: 30px; padding: 0 2px; border: none; background: transparent; border-radius: 0; }
+#bmpop-nueva input:focus { box-shadow: 0 1px 0 var(--focus); }
+#bmpop-nueva button { visibility: hidden; }
+#bmpop-nueva:has(input:not(:placeholder-shown)) button { visibility: visible; }
+.bmpop-pie { display: flex; justify-content: space-between; margin-top: 5px; }
+.bmpop-pie button, #bmpop-nueva button { height: 32px; padding: 0 14px; border: none; border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-weight: 560; cursor: pointer; }
+.bmpop-pie button:hover, #bmpop-nueva button:hover { background: var(--roce-2); }
+.bmpop-pie .primary, .bmpop-pie .primary:hover { background: var(--accent); color: var(--accent-fg); }
+#bmpop-quitar { margin-left: -8px; }
+/* Arrastrar marcadores: raya donde caería, o la carpeta entera si va dentro */
+.bm-en-mano { opacity: .4; }
+.bookmark, .bm-folder, .bm-row { position: relative; }
+.bm-antes::before, .bm-despues::before { content: ""; position: absolute; z-index: 1; background: var(--realce); border-radius: 2px; pointer-events: none; top: 3px; bottom: 3px; width: 2px; }
+.bm-antes::before { left: -2px; } .bm-despues::before { right: -2px; }
+:is(.bm-folder-pop, #bm-tree) :is(.bm-antes, .bm-despues)::before { left: 4px; right: 4px; width: auto; height: 2px; top: auto; bottom: auto; }
+:is(.bm-folder-pop, #bm-tree) .bm-antes::before { top: -2px; } :is(.bm-folder-pop, #bm-tree) .bm-despues::before { bottom: -2px; }
+.bm-dentro { background: color-mix(in srgb, var(--realce) 18%, transparent) !important; box-shadow: inset 0 0 0 1px var(--realce); }
+/* Claves y tarjetas guardadas, bajo el campo de la página */
+#relleno-pop { position: fixed; z-index: 580; max-height: 292px; overflow-y: auto; padding: 5px; background: var(--menu-fondo); border-radius: 12px; box-shadow: var(--sombra-pop), 0 0 0 1px var(--menu-aro); font-size: 13px; color: var(--text); animation: bmpop 140ms var(--frena); }
+.rel-op { display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 5px 10px; border-radius: 8px; cursor: pointer; }
+.rel-op.on { background: var(--roce-2); }
+.rel-ic { display: flex; width: 18px; justify-content: center; flex: none; color: var(--text-dim); }
+.rel-ic svg, .rel-ic img { width: 18px; height: 18px; }
+.rel-tx { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rel-tx > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rel-t { font-weight: 520; } .rel-s { font-size: 12px; color: var(--text-dim); }
+.rel-pie { min-height: 34px; color: var(--text-dim); margin-top: 4px; }
+.rel-pie .rel-t { font-weight: 400; } .rel-pie .rel-ic svg { width: 15px; height: 15px; }
+#bm-pop.hidden, #relleno-pop.hidden { display: none; }
+@media (prefers-reduced-motion: reduce) { #bm-pop, #relleno-pop { animation: none; } }
 #nav-shield.off { color: var(--dim); }
 #nav-shield.open { background: var(--roce-2); color: var(--text); }
 /* Barra de direcciones SIN BORDE (propuesta aprobada): un campo apenas más
@@ -1325,6 +1403,7 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
    acababa ensenando un verde que no es el suyo (su acento es el lima #b8e351). */
 .tema-sw { width: 22px; height: 22px; border-radius: 7px; flex-shrink: 0; border: none; box-shadow: inset 0 0 0 1px var(--hub-hairline), 0 2px 6px -2px rgba(0,0,0,.55); }
 .sw-mono   { background: linear-gradient(125deg, #ffffff 0%, #dcdcdc 44%, #232323 44%, #131313 100%); }
+.sw-rojo   { background: linear-gradient(125deg, #ff2b57 0%, #f50739 44%, #232323 44%, #131313 100%); }
 .sw-oscuro { background: linear-gradient(125deg, #eaff77 0%, #b8e351 44%, #1a1a1a 44%, #0b0b0b 100%); }
 .sw-claro  { background: linear-gradient(125deg, #f59a35 0%, #d93a2b 44%, #ffffff 44%, #e6e8ec 100%); }
 .sw-rosa   { background: linear-gradient(125deg, #f2a0cd 0%, #d84f96 44%, #ffffff 44%, #f7e4ef 100%); }
@@ -2291,7 +2370,7 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
    Solo el check en el realce sobre un lavado suave; la tarea tachada ya dice
    lo que hay que decir. */
 .nt-i input:checked ~ .nt-box { background: color-mix(in srgb, var(--realce) 14%, transparent); border-color: color-mix(in srgb, var(--realce) 38%, transparent); color: var(--realce); }
-.nt-i input:checked ~ .nt-box svg { stroke-width: 2.6; }
+.nt-i input:checked ~ .nt-box svg { stroke-width: 2; }
 .nt-i:hover .nt-box { border-color: var(--realce); }
 .nt-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nt-i.ok .nt-t { text-decoration: line-through; color: var(--dim); }

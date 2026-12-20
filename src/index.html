@@ -85,7 +85,7 @@
           <div id="suggest" class="hidden"></div>
         </div>
         <button id="nav-shield" title="Bloqueador de anuncios" data-ico="shield-half"></button>
-        <button id="nav-star" title="Añadir a marcadores" data-ico="bookmark-add"></button>
+        <button id="nav-star" title="Añadir a marcadores" data-ico="folder-plus"></button>
         <button id="nav-menu" title="Menú" data-ico="ellipsis-vertical"></button>
       </div>
 
@@ -176,6 +176,7 @@
               <button id="hub-temas" class="hub-fab" title="Tema de Naviris"><span data-ico="swatch"></span><span class="lbl">Temas</span></button>
               <div id="temas-pop" class="temas-pop hidden">
                 <button class="tema-op" data-tema="mono"><span class="tema-sw sw-mono"></span>Naviris</button>
+                <button class="tema-op" data-tema="rojo"><span class="tema-sw sw-rojo"></span>Rojo carbón</button>
                 <button class="tema-op" data-tema="oscuro"><span class="tema-sw sw-oscuro"></span>Acid</button>
                 <button class="tema-op" data-tema="claro"><span class="tema-sw sw-claro"></span>Claro</button>
                 <button class="tema-op" data-tema="rosa"><span class="tema-sw sw-rosa"></span>Rosa</button>
@@ -447,6 +448,16 @@
   </div>
 
   <!-- ===== Bloqueador ===== -->
+  <!-- Guardar en marcadores: nombre y carpeta (marcadores.js) -->
+  <div id="bm-pop" class="hidden" role="dialog" aria-labelledby="bmpop-tit">
+    <h3 id="bmpop-tit">Marcador guardado</h3>
+    <label for="bmpop-nombre">Nombre</label>
+    <input id="bmpop-nombre" type="text" spellcheck="false" autocomplete="off" />
+    <span class="bmpop-lbl" id="bmpop-lbl">Guardar en</span>
+    <div id="bmpop-carpetas" role="radiogroup" aria-labelledby="bmpop-lbl"></div>
+    <form id="bmpop-nueva"><span class="bm-ic" data-ico="folder-plus"></span><input type="text" placeholder="Nueva carpeta" aria-label="Nombre de la carpeta nueva" spellcheck="false" autocomplete="off" /><button type="submit">Crear</button></form>
+    <div class="bmpop-pie"><button id="bmpop-quitar" type="button">Quitar</button><button id="bmpop-listo" type="button" class="primary">Listo</button></div>
+  </div>
   <div id="shield-pop" class="hidden">
     <div class="sp-head"><span class="sp-title">Bloqueador de anuncios</span><label class="switch"><input type="checkbox" id="adblock-toggle" /><span class="slider"></span></label></div>
     <div class="sp-count" id="adblock-count">0 peticiones bloqueadas</div>
@@ -665,6 +676,7 @@
   <script src="renderer/menu-principal.js" defer></script>
   <script src="renderer/traductor.js" defer></script>
   <script src="renderer/mensajes-paginas.js" defer></script>
+  <script src="renderer/autorrelleno.js" defer></script>
   <script src="renderer/avisos.js" defer></script>
   <script src="renderer/addons.js" defer></script>
   <script src="renderer/actualizaciones.js" defer></script>

@@ -1,25 +1,23 @@
 /* Barra de pestañas: arrastre, pintado, movimiento, pantalla dividida y pestañas en vertical. */
 
 /* ===== Arrastrar pestañas =====
-   Con eventos de PUNTERO, no con el arrastre de HTML5. Dos motivos, los dos
-   pedidos por Dosa el 2026-08-30:
+   Con eventos de PUNTERO, no con el arrastre de HTML5, que no dice dónde se
+   soltó si fue fuera de la ventana.
 
-   1. El de HTML5 no dice donde se solto si fue fuera de la ventana, y hacia
-      falta para poder SACAR una pestaña a una ventana nueva.
-   2. Reordenaba mal. La version vieja metia la pestaña siempre DELANTE de la
-      de destino, asi que arrastrarla una posicion a la derecha la dejaba
-      exactamente donde estaba y parecia que no funcionaba nada. Ahora la
-      posicion sale de comparar el puntero con el CENTRO de cada pestaña, que
-      es lo que hace que se sienta natural en las dos direcciones.
+   La pestaña VIAJA con el ratón y las demás se apartan para dejarle el hueco
+   donde caería (Dosa, 2026-12-20: «que se vea si queda delante o detrás»). El
+   orden de verdad no cambia hasta soltar: mientras, todo es transform, así la
+   barra no se rehace a cada paso. Si se rehace por otra cosa (una pestaña que
+   se cierra sola, una que empieza a sonar), colocaArrastre() lo vuelve a poner.
 
-   El reordenado es EN VIVO: la barra se repinta mientras se arrastra, asi que
-   los elementos se destruyen y se vuelven a crear. Por eso los escuchas van
-   en `window` y todo se sigue por el id de la pestaña, nunca por el nodo. */
+   Al alejarla de la barra se despega: se cierra su hueco y la lleva el ratón
+   como una tarjeta, que es una ventanita de main (fantasma-pestana.js) porque
+   tiene que verse también fuera de esta ventana. */
 let arrastre = null;
 const UMBRAL_ARRASTRE = 5;    // px antes de considerarlo arrastre y no un clic
-const UMBRAL_SACAR = 58;      // px por debajo/encima de la barra para sacarla
+const UMBRAL_SACAR = 30;      // px fuera de la barra para despegarla
 
-function empiezaArrastre(e, tab, el) {
+function empiezaArrastre(e, tab) {
   if (e.button !== 0) return;
   // Los botones de dentro (cerrar, silenciar) hacen lo suyo.
   if (e.target.closest('.t-close, .t-mute')) return;
@@ -33,29 +31,69 @@ function empiezaArrastre(e, tab, el) {
      (eso es para un clic sobre la que ya estabas viendo, ver makeTabEl). */
   tab.abiertaAlApretar = tab.id !== activeId;
   if (tab.abiertaAlApretar) activateTab(tab.id);
+  const esp = espacioDeTab(tab);
   arrastre = {
-    id: tab.id, x0: e.clientX, y0: e.clientY, movido: false,
-    fijada: !!tab.pinned, sacando: false
+    id: tab.id, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, puntero: e.pointerId,
+    movido: false, fuera: false,
+    // Una fijada no se despega, ni la de un espacio protegido: fuera de él saldría con otra sesión.
+    sacable: !tab.pinned && !(esp && esp.bloqueado)
   };
 }
 
-function posicionDestino(x, y) {
-  /* La ranura donde caeria ahora mismo: se mira el centro de cada pestaña del
-     mismo bloque (fijadas y sueltas no se mezclan). En vertical todas tienen
-     la misma X: ahí manda la altura. */
-  const arr = arrastre;
-  const vertical = document.documentElement.classList.contains('vtabs');
-  const cajas = [...els.tabstrip.querySelectorAll('.tab:not(.ida)')]
-    .map((n) => ({ n, id: Number(n.dataset.tabId), r: n.getBoundingClientRect() }))
-    .filter((c) => c.id && c.id !== arr.id);
-  let destino = null, antes = true;
-  for (const c of cajas) {
-    const t = tabs.find((x) => x.id === c.id);
-    if (!t || !!t.pinned !== arr.fijada) continue;
-    if (vertical ? y < c.r.top + c.r.height / 2 : x < c.r.left + c.r.width / 2) { destino = c.id; antes = true; break; }
-    destino = c.id; antes = false;
+const enVertical = () => document.documentElement.classList.contains('vtabs');
+/* Mide las pestañas de su mismo bloque (fijadas y sueltas no se mezclan) con
+   offsetLeft/offsetTop, que no cuentan los transform ni las animaciones. */
+function mideArrastre(a) {
+  const v = enVertical(), fijada = !!tabs.find((t) => t.id === a.id)?.pinned;
+  a.vertical = v;
+  a.orden = tabsVisibles().filter((t) => !!t.pinned === fijada).map((t) => {
+    const n = els.tabstrip.querySelector('.tab[data-tab-id="' + t.id + '"]:not(.ida)');
+    return n && { id: t.id, n, ini: v ? n.offsetTop : n.offsetLeft, tam: v ? n.offsetHeight : n.offsetWidth };
+  }).filter(Boolean);
+  a.desde = a.hasta = a.orden.findIndex((c) => c.id === a.id);
+  return a.desde >= 0;
+}
+function colocaArrastre(deNuevo) {
+  const a = arrastre;
+  if (!a || !a.movido) return;
+  if (deNuevo) {
+    const ini = a.orden?.[a.desde]?.ini;
+    if (!mideArrastre(a)) { cancelaArrastrePestana(); return; }
+    // Si se movió de sitio (se cerró una de delante), el ratón sigue cogiéndola por el mismo punto.
+    if (ini != null) { const d = a.orden[a.desde].ini - ini; if (a.vertical) a.y0 += d; else a.x0 += d; }
   }
-  return { destino, antes };
+  const { orden, desde } = a, yo = orden[desde], ult = orden[orden.length - 1];
+  const mueve = a.vertical ? a.y - a.y0 : a.x - a.x0;
+  const d = Math.max(orden[0].ini - yo.ini, Math.min(mueve, ult.ini + ult.tam - yo.ini - yo.tam));
+  // Cede el sitio la que ya tiene la mitad tapada.
+  let hasta = desde;
+  if (!a.fuera) orden.forEach((c, i) => {
+    const medio = c.ini + c.tam / 2;
+    if (i > desde && yo.ini + d + yo.tam > medio) hasta = i;
+    if (i < desde && yo.ini + d < medio && i < hasta) hasta = i;
+  });
+  a.hasta = hasta;
+  const eje = a.vertical ? 'translateY(' : 'translateX(', paso = yo.tam + HUECO_PESTANA;
+  orden.forEach((c, i) => {
+    if (i === desde) return;
+    const s = a.fuera ? (i > desde ? -paso : 0) : i > desde && i <= hasta ? -paso : i < desde && i >= hasta ? paso : 0;
+    c.n.style.transform = s ? eje + s + 'px)' : '';
+  });
+  yo.n.classList.add('dragging');
+  yo.n.classList.toggle('despegada', a.fuera);
+  yo.n.style.transform = eje + d + 'px)';
+}
+function quitaArrastre() {
+  const a = arrastre; arrastre = null;
+  document.body.classList.remove('arrastrando-pestana', 'sacando-pestana');
+  try { if (a) els.tabstrip.releasePointerCapture(a.puntero); } catch { /* ya suelto */ }
+  return a;
+}
+// La barra se rehace desde donde se ve todo ahora: cada pestaña vuelve deslizándose a su sitio.
+function cancelaArrastrePestana() {
+  const a = quitaArrastre(); if (!a) return;
+  if (a.fuera) window.navirisApp.arrastreCancela();
+  if (a.movido) renderTabs(true);
 }
 
 function mueveA(fromId, toId, antes) {
@@ -72,63 +110,103 @@ function mueveA(fromId, toId, antes) {
   return true;
 }
 
+// A cuánto está el punto de la barra (la columna, en vertical); 0 = encima.
+function lejosDeLaBarra(x, y) {
+  const r = (enVertical() ? els.vtabsCol : document.getElementById('titlebar')).getBoundingClientRect();
+  return Math.max(r.left - x, x - r.right, r.top - y, y - r.bottom, 0);
+}
 window.addEventListener('pointermove', (e) => {
-  if (!arrastre) return;
-  if (!arrastre.movido) {
-    if (Math.abs(e.clientX - arrastre.x0) < UMBRAL_ARRASTRE
-      && Math.abs(e.clientY - arrastre.y0) < UMBRAL_ARRASTRE) return;
-    arrastre.movido = true;
+  const a = arrastre;
+  if (!a || e.pointerId !== a.puntero) return;
+  a.x = e.clientX; a.y = e.clientY;
+  const empieza = !a.movido;
+  if (empieza) {
+    if (Math.abs(a.x - a.x0) < UMBRAL_ARRASTRE && Math.abs(a.y - a.y0) < UMBRAL_ARRASTRE) return;
+    a.movido = true;
     document.body.classList.add('arrastrando-pestana');
+    try { els.tabstrip.setPointerCapture(a.puntero); } catch { /* puntero ya suelto */ }
   }
-  const el = els.tabstrip.querySelector('.tab[data-tab-id="' + arrastre.id + '"]');
-  if (el) el.classList.add('dragging');
-
-  /* Fuera de la barra por arriba o por abajo: se va a sacar. Solo si queda
-     mas de una pestaña — sacar la unica que hay no separa nada. En vertical
-     la barra es la columna de la izquierda: se saca hacia la derecha. */
-  const vertical = document.documentElement.classList.contains('vtabs');
-  const r = (vertical ? els.vtabsCol : els.tabstrip).getBoundingClientRect();
-  const lejos = vertical ? e.clientX > r.right + UMBRAL_SACAR
-    : e.clientY > r.bottom + UMBRAL_SACAR || e.clientY < r.top - UMBRAL_SACAR;
-  const puede = tabsVisibles().length > 1 && !arrastre.fijada;
-  arrastre.sacando = lejos && puede;
-  document.body.classList.toggle('sacando-pestana', arrastre.sacando);
-  if (arrastre.sacando) return;
-
-  const { destino, antes } = posicionDestino(e.clientX, e.clientY);
-  if (destino != null && destino !== arrastre.id) {
-    if (mueveA(arrastre.id, destino, antes)) renderTabs(true);
+  const tab = tabs.find((t) => t.id === a.id);
+  if (!tab) { cancelaArrastrePestana(); return; }
+  // Para volver a pegarla basta acercarse; para despegarla hay que alejarse de verdad.
+  const lejos = lejosDeLaBarra(a.x, a.y);
+  const fuera = a.sacable && (a.fuera ? lejos > 4 : lejos > UMBRAL_SACAR);
+  if (fuera !== a.fuera) {
+    a.fuera = fuera;
+    document.body.classList.toggle('sacando-pestana', fuera);
+    if (fuera) {
+      let wc = null;
+      try { wc = tab.webview && !tab.asleep ? tab.webview.getWebContentsId() : null; } catch { /* aún sin montar */ }
+      const z = els.content.getBoundingClientRect();
+      window.navirisApp.arrastreEmpieza({
+        zona: { x: z.left, y: z.top, width: z.width, height: z.height },
+        url: tab.kind === 'web' ? (tab.sleptUrl || tab.url) : null, contenedor: tab.contenedor ? tab.contenedor.id : null,
+        titulo: tab.title, icono: tab.favicon || '', wc, historial: tab.asleep ? tab.historial || null : null, sola: tabs.length < 2
+      });
+    } else window.navirisApp.arrastreCancela();
   }
+  if (fuera) window.navirisApp.arrastreMueve(e.screenX, e.screenY);
+  colocaArrastre(empieza);
 });
 
-window.addEventListener('pointerup', () => {
-  if (!arrastre) return;
-  const a = arrastre; arrastre = null;
-  document.body.classList.remove('arrastrando-pestana', 'sacando-pestana');
-  document.querySelectorAll('.tab.dragging').forEach((n) => n.classList.remove('dragging'));
-  if (!a.movido) return;             // fue un clic, ya lo trata el click
+window.addEventListener('pointerup', async (e) => {
+  if (!arrastre || e.pointerId !== arrastre.puntero) return;
+  if (!arrastre.movido) { quitaArrastre(); return; }   // fue un clic, ya lo trata el click
+  const a = quitaArrastre();
   /* El clic llega DESPUES del pointerup. Sin esta marca, soltar una pestaña
      encima de otra activaba esa otra. */
   document.body.classList.add('acaba-de-arrastrar');
   setTimeout(() => document.body.classList.remove('acaba-de-arrastrar'), 0);
-  const tab = tabs.find((x) => x.id === a.id);
-  if (a.sacando && tab) {
-    const url = tab.sleptUrl || tab.url;
-    if (/^https?:/i.test(url)) {
-      window.navirisApp.sacarPestana(url, tab.contenedor ? tab.contenedor.id : null);
-      closeTab(tab.id);
+  if (a.fuera) {
+    const r = await window.navirisApp.arrastreSuelta().catch(() => null);
+    const tab = tabs.find((x) => x.id === a.id);
+    if (r && tab) {
+      // Era la única: una ventana sacada se va con ella, la principal se queda con el hub.
+      if (tabs.length === 1 && SACADA) { window.navirisApp.close(); return; }
+      closeTab(tab.id, true);
+      renderTabs(true);
       return;
     }
-  }
+  } else if (a.hasta !== a.desde) mueveA(a.id, a.orden[a.hasta].id, a.hasta < a.desde);
   renderTabs(true); saveSession();
 });
 // Si el puntero se pierde (alt-tab, la ventana deja de tener el foco) no se
-// queda un arrastre colgado para siempre.
-window.addEventListener('pointercancel', () => {
-  if (!arrastre) return;
-  arrastre = null;
-  document.body.classList.remove('arrastrando-pestana', 'sacando-pestana');
-  renderTabs(true);
+// queda un arrastre colgado para siempre. Esc la devuelve a su sitio.
+window.addEventListener('pointercancel', cancelaArrastrePestana);
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && arrastre && arrastre.movido) { e.preventDefault(); e.stopImmediatePropagation(); cancelaArrastrePestana(); }
+}, true);
+
+/* ===== Una pestaña que llega de OTRA ventana =====
+   main dice por dónde pasa el ratón. Si está en la barra se abre un hueco donde
+   caería; al soltar, la pestaña entra justo ahí. */
+const huecoPestana = document.createElement('div'); huecoPestana.className = 'tab-hueco';
+let huecoDelante = null;   // id de la pestaña que quedaría detrás; null = al final
+function cierraHueco() { if (huecoPestana.isConnected) { huecoPestana.remove(); ajustaPestanas(); } }
+window.navirisApp.onArrastre((que, d) => {
+  if (que === 'fuera') { cierraHueco(); return; }
+  if (que === 'encima') {
+    // En un espacio protegido no entra nada de fuera: cambiaría de sesión.
+    const dentro = lejosDeLaBarra(d.x, d.y) <= 10 && !espacioProtegidoActivo();
+    window.navirisApp.arrastreDentro(dentro);
+    if (!dentro) { cierraHueco(); return; }
+    const v = enVertical(), r = els.tabstrip.getBoundingClientRect();
+    const p = v ? d.y - r.top + els.tabstrip.scrollTop : d.x - r.left + els.tabstrip.scrollLeft;
+    const sig = [...els.tabstrip.querySelectorAll('.tab:not(.ida):not(.pinned)')]
+      .find((n) => p < (v ? n.offsetTop + n.offsetHeight / 2 : n.offsetLeft + n.offsetWidth / 2)) || null;
+    huecoDelante = sig ? Number(sig.dataset.tabId) : null;
+    if (!huecoPestana.isConnected || huecoPestana.nextElementSibling !== sig) {
+      els.tabstrip.insertBefore(huecoPestana, sig);
+      ajustaPestanas();
+    }
+    return;
+  }
+  cierraHueco();
+  const cont = d.contenedor ? contenedores.find((c) => c.id === d.contenedor) || null : null;
+  const tab = createTab(d.url, true, cont);
+  if (huecoDelante !== null && mueveA(tab.id, huecoDelante, true)) renderTabs(true);
+  huecoDelante = null;
+  saveSession();
 });
 // Firma del estado visible de las pestañas: si no cambia, no se repinta. Antes
 // se recreaba la barra entera en CADA evento (título, favicon, media-started,
@@ -176,7 +254,8 @@ function renderTabs(forzar) {
   const forma = firmaForma();
   if (!forzar && forma === ultimaFormaTabs && actualizaEnSitio()) { ultimaFirmaTabs = f; return; }
   ultimaFirmaTabs = f; ultimaFormaTabs = forma;
-  const antes = fotoPestanas();
+  // Con una pestaña en la mano no hay viaje: la barra se rehace debajo de ella.
+  const antes = arrastre && arrastre.movido ? null : fotoPestanas();
   // AutoClaim v2: un solo canal, sin grupo de pestañas acopladas; la pestaña
   // que farmea se queda en su sitio con su indicador (.farming)
   els.tabstrip.innerHTML = '';
@@ -185,6 +264,7 @@ function renderTabs(forzar) {
   ajustaPestanas();
   if (antes) animaPestanas(antes);
   pestanaPintadaActiva = activeId;
+  colocaArrastre(true);
 }
 /* ===== Movimiento de la barra de pestañas (Naviris 3) =====
    La sección «Movimiento» de las propuestas, en la barra de verdad. Solo
@@ -317,7 +397,7 @@ function ajustaPestanas() {
   if (document.documentElement.classList.contains('vtabs')) {
     strip.classList.remove('compacto', 'minimo'); strip.style.flexBasis = ''; return;
   }
-  const sueltas = strip.querySelectorAll('.tab:not(.pinned):not(.ida)').length;
+  const sueltas = strip.querySelectorAll('.tab:not(.pinned):not(.ida), .tab-hueco').length;
   if (!sueltas) { strip.classList.remove('compacto', 'minimo'); strip.style.flexBasis = ''; return; }
   let fijas = 0;
   strip.querySelectorAll('.tab.pinned:not(.ida)').forEach((t) => { fijas += t.offsetWidth + HUECO_PESTANA; });
