@@ -796,6 +796,7 @@ class MainActivity : ConTema(), Avisos.Pantalla {
                     }
                     tt.urlPagina = url; tt.hostPagina = u.host ?: ""; prepararSitio(tt, url, esperar = true); return null
                 }
+                if (tt.urlPagina == HOME) IconosInicio.sirve(this@MainActivity, u)?.let { return it }
                 if (!adblock || tt.sinBloqueo) return null
                 val tipo = tipoDe(request)
                 if (tipo == "sub_frame") prepararSitio(tt, url, esperar = true)

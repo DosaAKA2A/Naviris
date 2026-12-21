@@ -12,10 +12,12 @@
   :root {
     --text:#f2f2f4; --muted:rgba(242,242,244,.72); --glass:rgba(16,16,20,.52); --glass2:rgba(255,255,255,.08);
     --line:rgba(255,255,255,.10); --marca:#b9aae6; --sombra:0 10px 30px rgba(0,0,0,.35);
+    --cuadro:#f2f2f4; --letra:#1d1d20; --fav:grayscale(1) brightness(.45); --fav-negro:grayscale(1); --fav-oscuro:grayscale(1) invert(1);
   }
   html.claro {
     --text:#16161a; --muted:rgba(22,22,26,.66); --glass:rgba(255,255,255,.62); --glass2:rgba(0,0,0,.05);
       --line:rgba(0,0,0,.08); --marca:#6e5bc4; --sombra:0 10px 30px rgba(40,40,60,.12);
+      --cuadro:#26272c; --letra:#fff; --fav:grayscale(1) brightness(1.5); --fav-negro:grayscale(1) invert(1); --fav-oscuro:grayscale(1);
   }
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { height:100%; }
@@ -73,13 +75,18 @@
   a.acceso { display:flex; flex-direction:column; align-items:center; gap:7px; text-decoration:none; color:var(--text);
     padding:6px 2px 8px; border-radius:16px; transition:transform .15s ease, background .15s ease; }
   a.acceso:active { transform:scale(.92); background:var(--glass2); }
-  .ico { width:50px; height:50px; border-radius:15px; background:var(--glass2); border:1px solid var(--line);
-    display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:20px; font-weight:600; }
-  .ico { position:relative; }
-  .ico img { position:absolute; width:30px; height:30px; border-radius:7px; opacity:0; transition:opacity .2s; }
-  /* Con logo: baldosa blanca (así se ven también los logos negros, como el de GitHub) */
-  .ico.img { background:#fff; border-color:transparent; color:transparent; }
-  .ico.img img { opacity:1; }
+  /* Todos en el mismo cuadrado lleno con el logo recortado, como en el ordenador (marcas.js) */
+  .ico { position:relative; width:52px; height:52px; border-radius:14px; display:flex; align-items:center; justify-content:center;
+    overflow:hidden; font-size:22px; font-weight:700; background:var(--cuadro); color:var(--letra); }
+  .ico.marca { background:none; color:var(--cuadro); }
+  .ico.marca svg { width:100%; height:100%; display:block; }
+  .ico.mas { background:var(--glass2); color:var(--text); font-weight:400; font-size:26px; }
+  .ico img { position:absolute; width:62.5%; height:62.5%; object-fit:contain; opacity:0; filter:var(--fav); }
+  .ico.img { color:transparent; } .ico.img img { opacity:1; }
+  /* Lo que mira miraIcono: con fondo propio llena el cuadrado; blanco u oscuro según ese fondo */
+  .ico img.lleno { width:106%; height:106%; max-width:none; object-fit:cover; filter:grayscale(1); }
+  .ico img.negro, .ico img.blanco { filter:var(--fav-negro); }
+  .ico img.oscuro { filter:var(--fav-oscuro); }
   .acceso .n { font-size:11.5px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); }
 
   .pie { margin-top:auto; text-align:center; }
@@ -120,6 +127,7 @@
 
     <div class="pie"><a class="ver" id="ver" href="naviris://update">Naviris</a></div>
   </main>
+<script src="marcas.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -150,20 +158,38 @@
   function tiempo(s) { return s >= 3600 ? [(s / 3600).toFixed(1).replace('.', ','), 'h'] : s >= 60 ? [String(Math.round(s / 60)), 'min'] : [String(Math.round(s)), 's']; }
   function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
 
+  // Cómo es el icono de una web, para el cuadrado (la misma que accesos.js del ordenador)
+  function miraIcono(im) {
+    const c = document.createElement('canvas'); c.width = c.height = 16;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    let px; try { ctx.drawImage(im, 0, 0, 16, 16); px = ctx.getImageData(0, 0, 16, 16).data; } catch { return ''; }
+    const gris = (i) => .3 * px[i] + .59 * px[i + 1] + .11 * px[i + 2];
+    const borde = [[2, 2], [13, 2], [2, 13], [13, 13], [8, 1], [8, 14], [1, 8], [14, 8]].map(([x, y]) => (y * 16 + x) * 4);
+    if (borde.every((i) => px[i + 3] > 200)) {
+      const fondo = borde.slice(0, 4).reduce((s, i) => s + gris(i), 0) / 4;
+      return fondo > 170 ? 'lleno blanco' : fondo < 85 ? 'lleno oscuro' : 'lleno';
+    }
+    let luz = 0, peso = 0;
+    for (let i = 0; i < px.length; i += 4) { luz += px[i + 3] * gris(i); peso += px[i + 3]; }
+    return peso && luz / peso < 110 ? 'negro' : '';
+  }
+
   function acceso(a, i) {
     var el = document.createElement('a');
     el.className = 'acceso'; el.href = a.url;
     var ico = document.createElement('span'); ico.className = 'ico';
     var letra = (a.name || host(a.url) || '?').trim().charAt(0).toUpperCase();
     var h = host(a.url);
-    if (h) {
+    var marca = window.brandDeHost && brandDeHost(h);
+    if (marca) { ico.classList.add('marca'); ico.innerHTML = brandCuadro(marca); }
+    else if (h) {
       // Primero el icono grande que da Google; si no tiene (devuelve un globo de 16 px),
       // el de la propia web; y si tampoco, la inicial
       var fuentes = ['https://www.google.com/s2/favicons?sz=128&domain=' + h, 'https://' + h + '/apple-touch-icon.png'];
-      var im = document.createElement('img'); im.alt = '';
+      var im = document.createElement('img'); im.alt = ''; im.crossOrigin = 'anonymous'; // la app los sirve con permiso para mirarlos
       var k = 0;
       function siguiente() { if (k < fuentes.length) im.src = fuentes[k++]; else { im.remove(); ico.classList.remove('img'); ico.textContent = letra; } }
-      im.onload = function () { if (im.naturalWidth < 32) siguiente(); else ico.classList.add('img'); };
+      im.onload = function () { if (im.naturalWidth < 32) siguiente(); else { miraIcono(im).split(' ').forEach(function (c) { if (c) im.classList.add(c); }); ico.classList.add('img'); } };
       im.onerror = siguiente;
       ico.textContent = letra; ico.appendChild(im); siguiente();
     } else ico.textContent = letra;
@@ -199,7 +225,7 @@
       var r = $('rejilla'); r.innerHTML = '';
       d.accesos.forEach(function (a, i) { r.appendChild(acceso(a, i)); });
       var mas = document.createElement('a'); mas.className = 'acceso'; mas.href = 'naviris://acceso?i=-1';
-      mas.innerHTML = '<span class="ico">+</span><span class="n">Añadir</span>';
+      mas.innerHTML = '<span class="ico mas">+</span><span class="n">Añadir</span>';
       r.appendChild(mas);
     }
     ponFondo(d.fondo || null);

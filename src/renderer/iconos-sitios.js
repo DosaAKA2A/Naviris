@@ -1,8 +1,7 @@
 /* Iconos de sitios: marca monocroma, favicon en caché y su color dominante. */
 
 /* ============ Marcas → icono monocromo ============ */
-const BRAND_BY_HOST = { 'youtube.com': 'youtube', 'youtu.be': 'youtube', 'twitch.tv': 'twitch', 'discord.com': 'discord', 'whatsapp.com': 'whatsapp', 'github.com': 'github', 'x.com': 'x', 'twitter.com': 'x', 'crunchyroll.com': 'crunchyroll', 'spotify.com': 'spotify', 'reddit.com': 'reddit', 'claude.ai': 'claude', 'mail.google.com': 'gmail', 'instagram.com': 'instagram', 'pinterest.com': 'pinterest', 'pinterest.es': 'pinterest', 'moovin.live': 'moovin' };
-function brandOf(url) { const h = hostOf(url); for (const dom in BRAND_BY_HOST) if (h === dom || h.endsWith('.' + dom)) return BRAND_BY_HOST[dom]; return null; }
+function brandOf(url) { return window.brandDeHost(hostOf(url)); }
 
 /* ============ Favicons + color ============ */
 const tileCache = store.get('naviris.tiles4', {});

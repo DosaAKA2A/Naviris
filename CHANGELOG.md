@@ -21,6 +21,10 @@ Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las
 - **Conexión segura primero**: las direcciones http se intentan antes por https, y si la web no puede, Naviris te avisa.
 - **Arreglado**: una pestaña que habías mirado mucho rato podía dormirse segundos después de cambiar a otra.
 
+## Android 4.0.2 · sin publicar
+
+- **Accesos como en el ordenador**: todos los logos del inicio van en el mismo cuadrado, claro u oscuro según el tema. Las webs sin logo propio también se adaptan.
+
 ## Android 4.0.1 · 21 de diciembre de 2026
 
 - **Icono nuevo**, el mismo que en el ordenador. Llena toda la forma del icono, sin el borde blanco, y se adapta a los iconos de un solo color de Android.
