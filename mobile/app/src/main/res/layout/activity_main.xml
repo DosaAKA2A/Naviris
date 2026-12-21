@@ -40,8 +40,9 @@
                 android:inputType="textUri" android:imeOptions="actionGo"
                 android:maxLines="1" android:singleLine="true"
                 android:completionThreshold="1"
-                android:popupBackground="@color/bg3"
-                android:dropDownVerticalOffset="10dp"
+                android:popupBackground="@drawable/desplegable"
+                android:dropDownAnchor="@id/barra"
+                android:dropDownWidth="match_parent"
                 android:selectAllOnFocus="true" android:importantForAutofill="no" />
         </FrameLayout>
 

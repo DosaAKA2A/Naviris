@@ -178,7 +178,7 @@ class AparatosActivity : AppCompatActivity(), Enlace.Oyente, Avisos.Pantalla {
     }
 
     private fun quitar(a: Aparato) {
-        AlertDialog.Builder(this).setTitle("¿Quitar ${a.nombre}?").setMessage("Dejará de ver tus pestañas y saldrá de tu cuenta Naviris. Para volver a unirlo habrá que escanear otra vez el código.")
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("¿Quitar ${a.nombre}?").setMessage("Dejará de ver tus pestañas y saldrá de tu cuenta Naviris. Para volver a unirlo habrá que escanear otra vez el código.")
             .setPositiveButton("Quitar") { _, _ -> if (Enlace.quita(a.d)) aviso("${a.nombre} se ha quitado", null, null) else aviso("Sin conexión: no se pudo quitar", null, null) }
             .setNegativeButton("Cancelar", null).show()
     }

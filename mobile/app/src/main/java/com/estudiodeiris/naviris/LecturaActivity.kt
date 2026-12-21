@@ -161,7 +161,7 @@ blockquote{padding:.9em 1.1em;background:var(--m);border-radius:12px}blockquote>
         d.show()
     }
     private fun opcion(t: String, puesta: Boolean, f: Int, tinta: Int, cara: android.graphics.Typeface? = null, y: () -> Unit) = TextView(this).apply {
-        text = t; textSize = 15f; gravity = Gravity.CENTER; setTextColor(tinta); typeface = cara ?: Piezas.MEDIA; isSelected = puesta
+        text = if (puesta) "✓  $t" else t; textSize = 15f; gravity = Gravity.CENTER; setTextColor(tinta); typeface = cara ?: Piezas.MEDIA; isSelected = puesta
         background = Piezas.fondo(this@LecturaActivity, f, 16).apply { setStroke(dp(if (puesta) 2.5f else 1f), getColor(if (puesta) R.color.accent else R.color.line3)) }
         setOnClickListener { Piezas.vibra(it); y() }; Piezas.hunde(this)
     }

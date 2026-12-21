@@ -86,7 +86,7 @@ class PasswordActivity : AppCompatActivity() {
         val user = EditText(this).apply { hint = "Usuario o correo"; setSingleLine() }
         val pass = EditText(this).apply { hint = "Contraseña"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
         box.addView(site); box.addView(user); box.addView(pass)
-        AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("Nueva contraseña")
             .setView(box)
             .setPositiveButton("Guardar") { _, _ ->
@@ -132,7 +132,7 @@ class PasswordActivity : AppCompatActivity() {
     private fun showPassword(key: String) {
         val pw = store.getString(key, null) ?: return
         val tv = TextView(this).apply { text = pw; setTextIsSelectable(true); textSize = 16f; setPadding(50, 40, 50, 10) }
-        AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("Contraseña")
             .setView(tv)
             .setPositiveButton("Copiar") { _, _ ->

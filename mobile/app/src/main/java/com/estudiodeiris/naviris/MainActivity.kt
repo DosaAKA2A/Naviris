@@ -114,8 +114,8 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
         "bing" to ("Bing" to "https://www.bing.com/search?q="),
         "brave" to ("Brave Search" to "https://search.brave.com/search?q=")
     )
-    @Volatile private var buscador = "google"
-    @Volatile private var sugerenciasOnline = true
+    @Volatile internal var buscador = "google"
+    @Volatile internal var sugerenciasOnline = true
 
     internal val handler = Handler(Looper.getMainLooper())
     internal var enPrimerPlano = false
@@ -209,15 +209,17 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
                 go(urlBar.text.toString()); true
             } else false
         }
-        urlBar.setOnFocusChangeListener { _, f -> pintarIconoSitio(f) }
+        val propuestas = Propuestas(this)
+        urlBar.setOnFocusChangeListener { _, f -> pintarIconoSitio(f); if (f && tabs.isNotEmpty()) propuestas.alEmpezar() }
         GestoPestanas(this).poner(urlBar)
         // Sugerencias: historial + marcadores y, si se quiere, las del buscador elegido
         Historial.iniciar(prefs)
-        urlBar.setAdapter(SuggestAdapter())
+        urlBar.setAdapter(propuestas)
         urlBar.setOnItemClickListener { parent, _, pos, _ ->
-            val url = (parent.getItemAtPosition(pos) as? String ?: "").substringAfterLast('\n')
-            urlBar.dismissDropDown()
-            if (url.isNotBlank()) { cargar(url); hideKeyboard(); web.requestFocus() }
+            val p = parent.getItemAtPosition(pos) as? Propuestas.Una ?: return@setOnItemClickListener
+            urlBar.dismissDropDown(); hideKeyboard()
+            val suya = tabs.indexOf(p.pestana)
+            if (suya >= 0) { switchTab(suya); web.requestFocus() } else { cargar(p.url); web.requestFocus() }
         }
 
         setupFindBar()
@@ -857,6 +859,8 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
                 val host = url?.let { Uri.parse(it).host } ?: ""
                 tt.hostPagina = host
                 tt.urlPagina = url ?: ""
+                // Las páginas propias ya van a su tamaño
+                (if (url == null || esInicio(url)) 100 else prefs.getInt("letra", 100)).let { if (view.settings.textZoom != it) view.settings.textZoom = it }
                 tt.sinBloqueo = host.isNotEmpty() && Cuenta.bloqueadorApagadoEn(host)
                 tt.bloqueados.set(0)
                 tt.sinTirar = false
@@ -1277,7 +1281,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
         }
     }
 
-    private fun urlDeBusqueda(q: String) = BUSCADORES[buscador]!!.second + Uri.encode(q)
+    internal fun urlDeBusqueda(q: String) = BUSCADORES[buscador]!!.second + Uri.encode(q)
 
     private fun go(input: String) {
         val t = input.trim()
@@ -1327,7 +1331,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
         when {
             decididas.all { it == true } -> seguir(true)
             decididas.any { it == false } -> seguir(false)
-            else -> AlertDialog.Builder(this)
+            else -> com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle(host)
                 .setMessage("Esta web quiere usar $nombre.")
                 .setPositiveButton("Permitir") { _, _ -> recordar(host, recursos, true); seguir(true) }
@@ -1401,7 +1405,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
         return b.build()
     }
 
-    /** Android 12+: al salir con un vídeo sonando entra solo en el minireproductor (con el gesto de inicio). */
+    /** Android 12+: al salir con un video sonando entra solo en el minireproductor (con el gesto de inicio). */
     internal fun actualizarPipAuto() {
         if (Build.VERSION.SDK_INT < 31 || !pipSoportado()) return
         try { setPictureInPictureParams(parametrosPip(videoSonando && prefs.getBoolean("pipAuto", true))!!) } catch (e: Exception) {}
@@ -1424,7 +1428,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
             val p = (r ?: "").trim('"').split('x')
             val w = p.getOrNull(0)?.toIntOrNull() ?: 0
             val h = p.getOrNull(1)?.toIntOrNull() ?: 0
-            if (w == 0) { if (avisar) toast("No hay ningún vídeo en esta página"); return@evaluateJavascript }
+            if (w == 0) { if (avisar) toast("No hay ningún video en esta página"); return@evaluateJavascript }
             videoAncho = w; videoAlto = h
             if (!videoSonando) web.evaluateJavascript("(function(){var v=document.querySelector('video');if(v&&v.paused)v.play()})()", null)
             try { enterPictureInPictureMode(parametrosPip(false)!!) } catch (e: Exception) { if (avisar) toast("No se pudo abrir el minireproductor") }
@@ -1449,7 +1453,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
     // ---------- Traductor ----------
 
     private fun traducirTexto(texto: String) {
-        val d = AlertDialog.Builder(this)
+        val d = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("Traduciendo…")
             .setMessage(texto.take(400))
             .setPositiveButton("Copiar", null)
@@ -1753,7 +1757,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
 
     private fun olvidarSitio(host: String) {
         val t = tab; val u = t.url ?: return
-        AlertDialog.Builder(this).setTitle("¿Olvidar $host?")
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("¿Olvidar $host?")
             .setMessage("Se cerrará tu sesión en esta web y se borrará todo lo que guardó en el móvil. Tus contraseñas y marcadores se quedan.")
             .setPositiveButton("Olvidar") { _, _ ->
                 OlvidarSitio.hazlo(t.web, u, prefs) {
@@ -1842,7 +1846,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
         val nombre = EditText(this).apply { hint = "Nombre"; setSingleLine(true); setText(actual?.optString("name") ?: "") }
         val url = EditText(this).apply { hint = "Dirección"; setSingleLine(true); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; setText(actual?.optString("url") ?: "") }
         caja.addView(nombre); caja.addView(url)
-        val b = AlertDialog.Builder(this)
+        val b = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(if (actual == null) "Añadir acceso" else "Cambiar acceso")
             .setView(caja)
             .setPositiveButton("Guardar") { _, _ ->
@@ -1908,7 +1912,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
             siNo(R.drawable.ic_sincronizar, "Conservar las pestañas al cerrar", "La próxima vez siguen ahí", "conservarPestanas"))
         grupo("Video y sonido",
             siNo(R.drawable.ic_sonido, "Seguir sonando al salir", "Con la pantalla apagada o en otra app", "sonidoFondo") { if (!it) SonidoService.pon(this, null) },
-            siNo(R.drawable.ic_pip, "Minireproductor al salir con un vídeo", null, "pipAuto") { actualizarPipAuto() })
+            siNo(R.drawable.ic_pip, "Minireproductor al salir con un video", null, "pipAuto") { actualizarPipAuto() })
         grupo("Protección",
             siNo(R.drawable.ic_aviso, "Avisar de webs peligrosas", "Estafas y virus conocidos. Se mira en tu móvil, sin mandar nada", "peligros") { Peligros.activo = it },
             siNo(R.drawable.ic_enlace, "Quitar el rastreo de los enlaces", "Lo que añaden para seguirte de una web a otra", "enlacesLimpios"),
@@ -1924,7 +1928,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
                 }
             },
             Fila(R.drawable.ic_candado, "Borrar permisos de los sitios", "Cámara, micrófono, ubicación y ventanas permitidas") {
-                AlertDialog.Builder(this)
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                     .setTitle("Borrar permisos")
                     .setMessage("Las webs volverán a preguntar antes de usar la cámara, el micrófono o la ubicación, y se bloquearán otra vez sus ventanas emergentes.")
                     .setPositiveButton("Borrar") { _, _ ->
@@ -1976,7 +1980,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
 
     private fun deleteBookmarks(lista: List<Triple<String, String, String?>>) {
         val checked = BooleanArray(lista.size)
-        AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("Quitar marcadores")
             .setMultiChoiceItems(lista.map { it.first.ifBlank { it.second } }.toTypedArray(), checked) { _, i, on -> checked[i] = on }
             .setPositiveButton("Quitar") { _, _ ->
@@ -1988,41 +1992,6 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
     }
 
     // ---------- Historial ----------
-
-    // ---------- Sugerencias de la barra (historial + marcadores + buscador) ----------
-
-    private inner class SuggestAdapter : ArrayAdapter<String>(this@MainActivity, R.layout.suggest_item, ArrayList<String>()) {
-
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val v = super.getView(position, convertView, parent) as TextView
-            val item = getItem(position) ?: ""
-            // Las sugerencias del buscador se ven solo como texto; las páginas, con su dirección debajo
-            v.text = if (item.startsWith("🔍 ")) item.substringBefore('\n') else item
-            return v
-        }
-
-        override fun getFilter(): Filter = object : Filter() {
-            override fun performFiltering(c: CharSequence?): FilterResults {
-                val q = c?.toString()?.trim() ?: ""
-                val ql = q.lowercase(); val all = Historial.sugeridas
-                val locales = if (ql.isEmpty()) all.take(8) else all.filter { it.lowercase().contains(ql) }.take(if (sugerenciasOnline) 4 else 8)
-                val res = ArrayList(locales)
-                // Este método corre en un hilo aparte: se puede preguntar al buscador sin congelar la barra
-                if (sugerenciasOnline && !tab.privada && q.length >= 2 && !q.contains("://") && !(q.contains('.') && !q.contains(' '))) {
-                    for (s in Sugerencias.de(q, buscador)) res.add("🔍 $s\n${urlDeBusqueda(s)}")
-                }
-                return FilterResults().apply { values = res; count = res.size }
-            }
-            @Suppress("UNCHECKED_CAST")
-            override fun publishResults(c: CharSequence?, r: FilterResults) {
-                clear()
-                addAll(r.values as? List<String> ?: emptyList())
-                if (r.count > 0) notifyDataSetChanged() else notifyDataSetInvalidated()
-            }
-            override fun convertResultToString(resultValue: Any?): CharSequence =
-                (resultValue as? String)?.let { if (it.startsWith("🔍 ")) it.substringBefore('\n').removePrefix("🔍 ") else it.substringAfterLast('\n') } ?: ""
-        }
-    }
 
     private fun showHistory() = Historial.todo { l ->
         if (isDestroyed) return@todo
@@ -2117,7 +2086,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
     private fun showDownloads() {
         val arr = try { JSONArray(prefs.getString("downloads", "[]")) } catch (e: Exception) { JSONArray() }
         if (arr.length() == 0) {
-            AlertDialog.Builder(this)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("Descargas")
                 .setMessage("Aún no has descargado nada desde Naviris.")
                 .setNeutralButton("Carpeta del sistema") { _, _ -> openDownloads() }
@@ -2133,7 +2102,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
             labels.add("$n\n${groupOf(t)} · ${fecha.format(java.util.Date(t))} · ${typeOf(n)}")
             ids.add(o.optLong("id", -1))
         }
-        AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("Descargas de Naviris")
             .setItems(labels.toTypedArray()) { _, i -> openDownloadedFile(ids[i]) }
             .setNeutralButton("Carpeta del sistema") { _, _ -> openDownloads() }
@@ -2168,7 +2137,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
 
     private fun openRatTool() {
         val barUrl = web.url
-        if (barUrl == null || barUrl.startsWith("file://")) { toast("Abre un vídeo primero"); return }
+        if (barUrl == null || barUrl.startsWith("file://")) { toast("Abre un video primero"); return }
         // En sitios de una sola página (YouTube móvil) la barra puede ir por
         // detrás del vídeo que se está viendo: manda la URL canónica del DOM.
         web.evaluateJavascript(
@@ -2193,7 +2162,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
                     runOnUiThread {
                         toast(
                             if (msg.contains("not accepted", true) || msg.contains("ParsingException", true))
-                                "No reconozco este enlace de YouTube. Abre el vídeo en su propia página."
+                                "No reconozco este enlace de YouTube. Abre el video en su propia página."
                             else "No se pudo extraer: $msg"
                         )
                     }
@@ -2213,7 +2182,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
             when {
                 src.startsWith("https://") && !src.contains(".m3u8") && !src.contains(".mpd") -> {
                     val host = Uri.parse(pageUrl).host?.removePrefix("www.") ?: "video"
-                    AlertDialog.Builder(this)
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                         .setTitle("Rat Tool")
                         .setMessage("Vídeo detectado en $host. ¿Descargar MP4?")
                         .setPositiveButton("Descargar") { _, _ ->
@@ -2224,14 +2193,14 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
                 }
                 src.startsWith("blob:") || src.contains(".m3u8") || src.contains(".mpd") ->
                     toast("Este sitio emite en streaming: no se puede guardar directo")
-                else -> toast("No se detectó ningún vídeo en la página")
+                else -> toast("No se detectó ningún video en la página")
             }
         }
     }
 
     private fun showRatOptions(info: RatTool.Info, pageUrl: String) {
         val labels = info.options.map { it.label }.toTypedArray()
-        AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(info.title)
             .setItems(labels) { _, i ->
                 val o = info.options[i]
@@ -2332,7 +2301,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
         val cur = appVersion()
         if (apkUrl == null || apkName == null) {
             if (silent) return
-            AlertDialog.Builder(this)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("Buscar actualización")
                 .setMessage(
                     if (tag.isEmpty()) "No hay releases publicadas todavía."
@@ -2346,7 +2315,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
         val remote = Regex("\\d+(\\.\\d+)+").find(apkName)?.value ?: tag
         if (compareVersions(remote, cur) <= 0) {
             if (silent) return
-            AlertDialog.Builder(this)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("Estás al día")
                 .setMessage("Naviris $cur es la versión más reciente para Android.")
                 .setPositiveButton("OK", null)
@@ -2358,7 +2327,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
             "forma, así que Android no dejará instalar la nueva encima. Desinstala " +
             "esta app primero y luego abre el APK descargado (se perderán los " +
             "marcadores y contraseñas guardados en ella)."
-        AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("Actualización disponible")
             .setMessage("Hay una nueva versión: $remote (tienes la $cur).\nSe descarga, se comprueba que es la oficial y se instala.$aviso")
             .setPositiveButton("Actualizar") { _, _ -> descargarActualizacion(apkUrl, apkName, digest) }
@@ -2396,7 +2365,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
                     if (problema == null) instalar(f)
                     else {
                         f.delete()
-                        AlertDialog.Builder(this@MainActivity)
+                        com.google.android.material.dialog.MaterialAlertDialogBuilder(this@MainActivity)
                             .setTitle("Actualización no instalada")
                             .setMessage(problema)
                             .setPositiveButton("OK", null)
@@ -2424,7 +2393,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
     private fun instalar(f: File) {
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
             apkPendiente = f
-            AlertDialog.Builder(this)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("Un paso más")
                 .setMessage("Para instalar la actualización, Android te pide permitir que Naviris instale apps. Actívalo y vuelve.")
                 .setPositiveButton("Abrir ajustes") { _, _ ->
@@ -2457,7 +2426,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
     // ---------- Varios ----------
 
     private fun showAbout() {
-        AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("Naviris para Android")
             .setMessage("Versión ${appVersion()}\nIRIS Studio\n\nNavegador con bloqueo de anuncios (EasyList, EasyPrivacy, EasyList en español, Peter Lowe y AdGuard para móviles), tu ordenador unido al móvil, pestañas privadas y que se duermen solas, modo lectura con voz, sonido de fondo, minireproductor, traductor, tema claro u oscuro, buscador a elegir, Rat Tool, marcadores, historial, descargas y contraseñas.")
             .setPositiveButton("OK", null)
