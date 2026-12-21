@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger
 internal class Pendiente(val abre: Tab, val enlace: String?, val tocoEnlace: Boolean, val permitido: Boolean)
 
 /** Un video que venía de otro aparato: por dónde seguir y hasta cuándo intentarlo. */
-internal class Seguir(val pos: Double, val hasta: Long) { var veces = 0 }
+internal class Seguir(val pos: Double, var hasta: Long) { var veces = 0; var va = false }
 
 /**
  * Una pestaña. Su WebView se crea la primera vez que hace falta: las dormidas y las que se

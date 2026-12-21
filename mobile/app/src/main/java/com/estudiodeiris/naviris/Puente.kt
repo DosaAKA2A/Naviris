@@ -72,10 +72,17 @@ internal class Puente(private val a: MainActivity) : Navegador {
         val m = Medios.alguno(t.vista) ?: return
         if (m.dur > 0 && m.dur < s.pos) return // un anuncio, o aún no es ese video
         if (m.dur <= 0 && m.pos <= 0) return
-        if (kotlin.math.abs(m.pos - s.pos) < 4 && !m.pausa) { t.seguir = null; return }
+        m.sono = true // lo ha pedido la persona: cuenta aunque la web lo arranque en silencio (YouTube lo hace)
+        // Ya va. Unos segundos más pendiente del sonido: YouTube lo quita justo después de arrancar
+        if (s.va || kotlin.math.abs(m.pos - s.pos) < 4 && !m.pausa && !m.mudo) {
+            if (!s.va) { s.va = true; s.hasta = System.currentTimeMillis() + 6000 }
+            if (m.mudo) { s.veces++; m.manda("mudo", false) }
+            return
+        }
         s.veces++
         if (kotlin.math.abs(m.pos - s.pos) >= 4) m.manda("ir", s.pos)
         m.manda("play")
+        if (m.mudo) m.manda("mudo", false)
     }
 
     // ---------- Lo que ven los otros aparatos ----------
