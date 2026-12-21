@@ -17,7 +17,7 @@ Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las
 
 ## Android 4.0.1 · 21 de diciembre de 2026
 
-- **Icono nuevo**, con el logo actual en blanco sobre negro. Llena toda la forma del icono, sin el borde blanco, y se adapta a los iconos de un solo color de Android.
+- **Icono nuevo**, el mismo que en el ordenador. Llena toda la forma del icono, sin el borde blanco, y se adapta a los iconos de un solo color de Android.
 
 ## Android 4.0.0 · 21 de diciembre de 2026
 

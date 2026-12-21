@@ -71,15 +71,18 @@ function svg(nombre, px) {
     `<path d="${PLACA}" fill="none" stroke="url(#L)" stroke-width="${Math.max(11, 1024 / px)}"/></g></svg>`;
 }
 
-// Android (Dosa, 2026-12-21): negro puro y el logo blanco de Grabado, más grande. El lanzador pone
-// la forma, así que el fondo va entero. De los 108 dp se ven 72: la placa de 1024.
-const ANCHO_ANDROID = 790;
+// Android (Dosa, 2026-12-21): Grabado completo, con su placa, su hueco y su filo de luz, y el logo
+// más grande. El lanzador pone la forma (círculo, cuadrado…), así que el fondo va entero y sin
+// borde. De los 108 dp se ven 72: la placa de 1024.
+const ANCHO_ANDROID = 700;
 function capaAndroid(capa, px) {
-  const margen = (1024 - ANCHO_ANDROID) / 2, entero = capa === 'entero';
-  const fondo = entero ? `<path d="${PLACA}" fill="#050507"/>` : '<path d="M-256-256H1280V1280H-256Z" fill="#050507"/>';
-  const logo = `<g transform="translate(${margen} ${margen}) scale(${ANCHO_ANDROID / 364})">${simbolo('url(#w)')}</g>`;
+  const { defs, logo } = ICONOS.grabado, margen = (1024 - ANCHO_ANDROID) / 2, entero = capa === 'entero';
+  // El degradado de la placa, fijado a los 1024 visibles para que no se estire con el fondo
+  const placa = defs.replace('id="f" cx=".62" cy=".05" r="1.05"', 'id="f" gradientUnits="userSpaceOnUse" cx="635" cy="51" r="1075"');
+  const fondo = `<path d="${entero ? PLACA : 'M-256-256H1280V1280H-256Z'}" fill="url(#f)"/>`;
+  const dibujo = `<g transform="translate(${margen} ${margen}) scale(${ANCHO_ANDROID / 364})">${logo}</g>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="${entero ? '0 0 1024 1024' : '-256 -256 1536 1536'}">` +
-    `<defs>${ICONOS.grabado.defs}</defs>${capa === 'logo' ? '' : fondo}${capa === 'fondo' ? '' : logo}</svg>`;
+    `<defs>${placa}</defs>${capa === 'logo' ? '' : fondo}${capa === 'fondo' ? '' : dibujo}</svg>`;
 }
 
 module.exports = { NOMBRES: Object.keys(ICONOS), BASE: 'grabado', TAMANOS: [256, 128, 64, 48, 40, 32, 24, 20, 16], SIMBOLO, ANCHO_ANDROID, svg, capaAndroid };
