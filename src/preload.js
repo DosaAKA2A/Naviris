@@ -108,6 +108,7 @@ contextBridge.exposeInMainWorld('navirisApp', {
   onSuenaArranque: (cb) => ipcRenderer.on('app:suena-arranque', () => cb()),
   onUsaMedia: (cb) => ipcRenderer.on('tab:usa-media', (_e, id) => cb(id)),
   onPeligroCortado: (cb) => ipcRenderer.on('peligro:cortado', (_e, id, url, info) => cb(id, url, info)),
+  onHttpsVuelta: (cb) => ipcRenderer.on('https:vuelta', (_e, host) => cb(host)),
   readClipboard: () => ipcRenderer.invoke('clipboard:read'),
 
   pwAvailable: () => ipcRenderer.invoke('pw:available'),

@@ -35,6 +35,7 @@ const { creaMarcosPago } = require('./marcos-pago'); // tarjetas en los marcos d
 const iconoApp = require('./icono-app'); // el icono de la app según el tema (se prueba en test/)
 const rat = require('./rat'); // Rat Tool: argumentos de yt-dlp, errores, binarios (se prueba en test/)
 const atajos = require('./atajos');             // tabla única de atajos (también la lee el renderer)
+const { creaHttpsPrimero, creaPregunta } = require('./https-primero'); // http:// se intenta antes por https:// (se prueba en test/)
 const { crearFreno } = require('./freno-recargas');
 const { aplicacionPara } = require('./externos');
 const abrirDesdeFuera = require('./abrir-desde-fuera'); // enlaces y archivos que llegan de Windows (se prueba en test/)
@@ -356,6 +357,7 @@ const DEFAULT_SETTINGS = {
   adblockEnabled: true,
   adblockWhitelist: [],
   avisoPeligros: true,      // avisa antes de abrir IP loggers, phishing y malware (ver peligros.js)
+  httpsPrimero: true,       // una dirección http:// se intenta antes por https:// (ver https-primero.js)
   limpiaEnlaces: true,      // quita los parámetros de rastreo al navegar y al copiar (ver enlaces-limpios.js)
   agentMode: false,
   updatesAuto: true,        // las actualizaciones se bajan solas; apagado = avisa y el usuario decide
@@ -576,13 +578,13 @@ if (settings.agentMode) app.commandLine.appendSwitch('remote-debugging-port', pr
 // ---------- Rendimiento y seguridad ----------
 // (Se quitó renderer-process-limit: limitaba procesos y debilitaba el aislamiento
 //  de sitios. El ahorro de memoria lo cubre el sueño de pestañas.)
-// HttpsUpgrades: sube automáticamente las navegaciones http:// a https:// con
-//  reintento si el sitio no soporta https. Aislamiento estricto de sitios activo por defecto.
+// (HttpsUpgrades no hace nada en Electron: vive en la parte de Chrome. Lo hace https-primero.js.)
+//  Aislamiento estricto de sitios activo por defecto.
 // MemoryPurgeOnFreeze: purga la memoria de renderers congelados (menos RAM retenida)
 // FluentScrollbar+FluentOverlayScrollbar: scrollbars finos estilo Windows 11 que se
 //  ocultan solos y se adaptan al tema de la página, en la UI y en todas las webs
 //  (los sitios con scrollbar propio por CSS conservan el suyo).
-app.commandLine.appendSwitch('enable-features', 'BackForwardCache,ReduceUserAgent,HttpsUpgrades,MemoryPurgeOnFreeze,FluentScrollbar,FluentOverlayScrollbar');
+app.commandLine.appendSwitch('enable-features', 'BackForwardCache,ReduceUserAgent,MemoryPurgeOnFreeze,FluentScrollbar,FluentOverlayScrollbar');
 // FedCm: Chromium en Electron expone la API FedCM pero sin la interfaz del diálogo,
 //  así que navigator.credentials.get({identity}) ("Iniciar sesión con Google" en
 //  webs de terceros) fallaba siempre con "Error retrieving a token". Apagada, los
@@ -1047,9 +1049,23 @@ const saltosPrincipales = new Map();   // webContentsId -> { de, a }: la última
 /* La página principal de una pestaña, antes de pedirla: se le quitan los
    parámetros de rastreo (enlaces-limpios.js). Solo llega aquí lo que es GET. */
 const limpiaAlNavegar = enlacesLimpios.creaLimpiador();
-function antesDeNavegar(details, callback) {
+const preguntaHttps = creaPregunta(net);
+const httpsPrimeroDe = new WeakMap();   // sesión -> lo que se sabe de cada sitio (la privada no comparte lo suyo)
+function httpsDe(ses) {
+  if (!httpsPrimeroDe.has(ses)) httpsPrimeroDe.set(ses, creaHttpsPrimero({
+    pregunta: (url) => preguntaHttps(ses, url),
+    avisa: (id, host) => { try { webContents.fromId(id)?.hostWebContents?.send('https:vuelta', host); } catch { /* pestaña cerrada */ } }
+  }));
+  return httpsPrimeroDe.get(ses);
+}
+/* Y si va por http:// se prueba antes por https (https-primero.js). Las dos cosas
+   en una sola redirección: la pestaña no ve la dirección intermedia. */
+function antesDeNavegar(ses, details, callback) {
   const limpia = settings.limpiaEnlaces !== false ? limpiaAlNavegar(details.webContentsId, details.url) : null;
-  callback(limpia ? { redirectURL: limpia } : {});
+  const sigue = (url) => callback(url ? { redirectURL: url } : {});
+  if (settings.httpsPrimero === false) return sigue(limpia);
+  const r = httpsDe(ses).sube(limpia || details.url, { pestana: details.webContentsId, salto: saltosPrincipales.get(details.webContentsId), pedida: details.url });
+  if (r && r.then) r.then((url) => sigue(url || limpia), () => sigue(limpia)); else sigue(r || limpia);
 }
 const paraCopiar = (url) => (settings.limpiaEnlaces !== false ? enlacesLimpios.limpia(url) : url);
 
@@ -1153,7 +1169,7 @@ function setupSession(ses) {
     // referrer: con "no-referrer", o desde un iframe de terceros, el referrer
     // no es el sitio y se seguía bloqueando en un sitio que el usuario permitió.
     const pagina = paginaDe(details);
-    if (details.resourceType === 'mainFrame' && details.method === 'GET') return antesDeNavegar(details, callback);
+    if (details.resourceType === 'mainFrame' && details.method === 'GET') return antesDeNavegar(ses, details, callback);
     if (!settings.adblockEnabled || details.resourceType === 'mainFrame' || isWhitelisted(pagina)) {
       return callback({});
     }
@@ -1463,7 +1479,7 @@ ipcMain.handle('perm:clear', soloUI(() => { settings.permissions = {}; saveSetti
 ipcMain.handle('sec:status', soloUI(() => ({
   sandbox: true,                                                   // sandbox activado en cada webview
   siteIsolation: !app.commandLine.hasSwitch('disable-site-isolation-trials'), // Chromium: por defecto activo
-  httpsUpgrades: true                                             // auto-subida http→https
+  httpsUpgrades: settings.httpsPrimero !== false                  // http → https (https-primero.js)
 })));
 
 // ---------- yt-dlp: vídeo y audio (mp3) ----------
@@ -3361,7 +3377,7 @@ ipcMain.on('x:age-gate-on', (e) => { e.returnValue = !!settings.xRevealSensitive
    la lista: el dominio caducó en octubre y hoy lo sirve una página de aparcado,
    o sea un tercero; quien lo registre recibiría la prueba de identidad de cada
    cuenta que pase por ahí. Y por http cualquiera en la misma red (una wifi
-   pública) puede servir una página falsa de moovin.live: HttpsUpgrades vuelve a
+   pública) puede servir una página falsa de moovin.live: HTTPS primero vuelve a
    http si el https falla, y eso lo provoca el propio atacante. */
 const esMoovin = (e) => {
   try {
