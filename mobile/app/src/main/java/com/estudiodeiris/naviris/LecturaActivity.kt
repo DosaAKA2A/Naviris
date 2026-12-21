@@ -20,7 +20,6 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
 import com.estudiodeiris.naviris.Piezas.JUSTO
 import com.estudiodeiris.naviris.Piezas.LLENO
 import com.estudiodeiris.naviris.Piezas.dp
@@ -34,7 +33,7 @@ import java.util.Locale
  * letra y color a tu gusto, y leído en voz alta con la voz del móvil. La voz sigue con la
  * pantalla apagada, con los mismos controles que cualquier otra cosa que suene.
  */
-class LecturaActivity : AppCompatActivity() {
+class LecturaActivity : ConTema() {
 
     class Articulo(val url: String, val titulo: String, val autor: String, val html: String, val idioma: String, val largo: Int, val privada: Boolean)
 

@@ -43,7 +43,6 @@ import android.widget.*
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -72,7 +71,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
-class MainActivity : AppCompatActivity(), Avisos.Pantalla {
+class MainActivity : ConTema(), Avisos.Pantalla {
 
     internal lateinit var container: FrameLayout
     internal lateinit var barra: View
@@ -398,6 +397,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
             "oscuro" -> AppCompatDelegate.MODE_NIGHT_YES
             else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         }
+        recordarTema()
         if (AppCompatDelegate.getDefaultNightMode() != modo) AppCompatDelegate.setDefaultNightMode(modo)
     }
 
