@@ -538,8 +538,10 @@ button { font-family: inherit; }
    juntas. Y el + se queda pegado a la ultima, que era el motivo de no dejar
    crecer la barra sin mas. */
 /* Las pestañas se apoyan abajo (la activa toca la hoja) y el relleno lateral
-   deja sitio a las curvas de la primera y de la última. */
-#tabstrip { position: relative; display: flex; align-items: flex-end; gap: 2px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; height: 100%; padding: 0 10px; -webkit-app-region: drag; }
+   deja sitio a las curvas de la primera y de la última. A la izquierda son 24:
+   los 14 de la esquina de la hoja (#main-col) y los 10 de la curva, para que
+   caiga en la parte recta; encima de la esquina se cruzaban y salía un pico. */
+#tabstrip { position: relative; display: flex; align-items: flex-end; gap: 2px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; height: 100%; padding: 0 10px 0 24px; -webkit-app-region: drag; }
 #tabstrip::-webkit-scrollbar { display: none; }
 #tabstrip > * { -webkit-app-region: no-drag; }
 /* Al llenarse la barra las pestañas encogen hasta quedarse en el favicon, como

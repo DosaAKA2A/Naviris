@@ -417,7 +417,7 @@ function aplicaVerticales(on) {
 /* Lo que mide una pestaña con sitio de sobra, el hueco entre dos y el relleno
    de los lados de la barra (el sitio de las curvas de la activa). Tienen que
    ir a la par con `.tab { max-width }` y `#tabstrip { gap; padding }` del CSS. */
-const ANCHO_PESTANA = 240, HUECO_PESTANA = 2, RELLENO_BARRA = 20;
+const ANCHO_PESTANA = 240, HUECO_PESTANA = 2, RELLENO_BARRA = 34;
 /* Cuánto le toca a cada pestaña con el ancho que hay: por debajo de cierto
    tamaño se les quita primero la X y luego el título, hasta quedarse en el
    favicon. Lo decide JS porque el CSS no puede medir a sus hermanas. */
