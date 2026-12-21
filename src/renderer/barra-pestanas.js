@@ -414,15 +414,16 @@ function aplicaVerticales(on) {
   ajustaPestanas();
 }
 
-/* Lo que mide una pestaña con sitio de sobra, el hueco entre dos y el relleno
-   de los lados de la barra (el sitio de las curvas de la activa). Tienen que
-   ir a la par con `.tab { max-width }` y `#tabstrip { gap; padding }` del CSS. */
-const ANCHO_PESTANA = 240, HUECO_PESTANA = 2, RELLENO_BARRA = 34;
+/* Lo que mide una pestaña con sitio de sobra y el hueco entre dos. Tienen que
+   ir a la par con `.tab { max-width }` y `#tabstrip { gap }` del CSS. */
+const ANCHO_PESTANA = 240, HUECO_PESTANA = 2;
 /* Cuánto le toca a cada pestaña con el ancho que hay: por debajo de cierto
    tamaño se les quita primero la X y luego el título, hasta quedarse en el
    favicon. Lo decide JS porque el CSS no puede medir a sus hermanas. */
 function ajustaPestanas() {
   const strip = els.tabstrip;
+  // Con la primera activa, su lado sigue recto por el de la hoja (ver #tabstrip en el CSS)
+  document.documentElement.classList.toggle('primera-activa', !!strip.querySelector('.tab:not(.ida)')?.classList.contains('active'));
   // En vertical cada pestaña ocupa el ancho entero: no hay nada que repartir, y
   // los modos compacto/mínimo esconderían el título teniendo sitio de sobra.
   if (document.documentElement.classList.contains('vtabs')) {
@@ -436,8 +437,9 @@ function ajustaPestanas() {
      y las pestañas salian estrechas con hueco vacio al lado (medido el
      2026-08-30: 503 px de 1260). Se pide lo que ocuparian todas a su ancho
      completo; si no cabe, el `flex-shrink` las encoge como siempre. */
-  strip.style.flexBasis = (RELLENO_BARRA + fijas + sueltas * (ANCHO_PESTANA + HUECO_PESTANA)) + 'px';
-  const cada = (strip.clientWidth - RELLENO_BARRA - fijas) / sueltas - HUECO_PESTANA;
+  const cs = getComputedStyle(strip), relleno = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  strip.style.flexBasis = (relleno + fijas + sueltas * (ANCHO_PESTANA + HUECO_PESTANA)) + 'px';
+  const cada = (strip.clientWidth - relleno - fijas) / sueltas - HUECO_PESTANA;
   strip.classList.toggle('compacto', cada < 108);
   strip.classList.toggle('minimo', cada < 66);
 }

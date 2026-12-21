@@ -537,11 +537,14 @@ button { font-family: inherit; }
    `flex-basis`. Sigue con shrink 1: cuando de verdad se llena, encogen todas
    juntas. Y el + se queda pegado a la ultima, que era el motivo de no dejar
    crecer la barra sin mas. */
-/* Las pestañas se apoyan abajo (la activa toca la hoja) y el relleno lateral
-   deja sitio a las curvas de la primera y de la última. A la izquierda son 24:
-   los 14 de la esquina de la hoja (#main-col) y los 10 de la curva, para que
-   caiga en la parte recta; encima de la esquina se cruzaban y salía un pico. */
-#tabstrip { position: relative; display: flex; align-items: flex-end; gap: 2px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; height: 100%; padding: 0 10px 0 24px; -webkit-app-region: drag; }
+/* Las pestañas se apoyan abajo (la activa toca la hoja) y el relleno de
+   la derecha deja sitio a la curva de la última. La primera empieza justo donde
+   la hoja: activa, su lado y el de la hoja son una sola línea recta, sin curva
+   ni esquina (Dosa, 2026-12-21). Con un distintivo delante (ventana privada,
+   modo agente) ya no cae en el borde y vuelve a necesitar su curva. */
+#tabstrip { position: relative; display: flex; align-items: flex-end; gap: 2px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; height: 100%; padding: 0 10px 0 0; -webkit-app-region: drag; }
+#titlebar > [id$="-badge"]:not(.hidden) ~ #tabstrip { padding-left: 10px; }
+html.primera-activa:not(.vtabs):not(:has(#titlebar > [id$="-badge"]:not(.hidden))) body:not(.arrastrando-pestana) #main-col { border-top-left-radius: 0; }
 #tabstrip::-webkit-scrollbar { display: none; }
 #tabstrip > * { -webkit-app-region: no-drag; }
 /* Al llenarse la barra las pestañas encogen hasta quedarse en el favicon, como
