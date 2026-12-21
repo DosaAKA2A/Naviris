@@ -459,7 +459,7 @@ function setPinned(tab, pin) {
 }
 function copiarDireccion(tab) {
   const u = tab.sleptUrl || tab.url; if (!u) return;
-  navigator.clipboard.writeText(u).then(() => toast('Dirección copiada'), () => toast('No se pudo copiar'));
+  navigator.clipboard.writeText(enlaceParaCopiar(u)).then(() => toast('Dirección copiada'), () => toast('No se pudo copiar'));
 }
 function duplicarTab(tab) {
   const nueva = createTab(tab.sleptUrl || tab.url, false, tab.contenedor, tab.id);   // mismo contenedor y espacio

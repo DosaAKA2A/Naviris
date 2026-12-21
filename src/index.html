@@ -409,6 +409,7 @@
       <label class="menu-toggle"><span>Burbuja para traducir<br /><small>Sale al seleccionar texto en una página · el clic derecho sigue teniendo «Traducir»</small></span><input type="checkbox" id="opt-traducir" /></label>
       <label class="menu-toggle"><span>Sonidos<br /><small>Al abrir Naviris, al terminar una descarga y en los recordatorios</small></span><input type="checkbox" id="opt-sonidos" /></label>
       <label class="menu-toggle"><span>Avisar de webs peligrosas<br /><small>IP loggers, phishing y malware, con listas que se miran en tu equipo</small></span><input type="checkbox" id="opt-peligros" /></label>
+      <label class="menu-toggle"><span>Enlaces limpios<br /><small>Quita de las direcciones lo que solo sirve para rastrearte, al abrirlas y al copiarlas</small></span><input type="checkbox" id="opt-limpios" /></label>
       <label class="menu-toggle"><span>Bloquear claves de acceso<br /><small>Evita la ventana de Windows Hello · reinicia pestaña</small></span><input type="checkbox" id="opt-passkeys" /></label>
       <label class="menu-toggle"><span>Actualizaciones automáticas<br /><small>Se bajan solas y se instalan al cerrar · apagado: te avisa y decides tú</small></span><input type="checkbox" id="opt-updauto" /></label>
       <label class="menu-toggle"><span>Aceleración por GPU<br /><small>Requiere reiniciar</small></span><input type="checkbox" id="opt-gpu" /></label>
@@ -700,6 +701,7 @@
   <script src="atajos.js"></script>
   <script src="buscadores.js"></script>
   <script src="paleta.js"></script>
+  <script src="enlaces-limpios.js"></script>
   <script src="migra-claves.js"></script>
   <script src="centro-rendimiento.js"></script>
   <!-- La interfaz: scripts clásicos que comparten el ámbito global (lo que uno declara lo ven
@@ -735,6 +737,7 @@
   <script src="renderer/actualizaciones.js" defer></script>
   <script src="renderer/centro.js" defer></script>
   <script src="renderer/buscar.js" defer></script>
+  <script src="renderer/navegacion-segura.js" defer></script>
   <script src="renderer/paleta.js" defer></script>
   <script src="renderer/atajos-teclado.js" defer></script>
   <script src="renderer/arranque.js" defer></script>

@@ -28,6 +28,7 @@ const firmas = require('./firmas'); // feed del actualizador y catálogo de addo
 const emergentes = require('./emergentes'); // ventanas emergentes solo con gesto (se prueba en test/)
 const archivosLocales = require('./archivos-locales'); // lo que puede cargar una página file:// (se prueba en test/)
 const peligros = require('./peligros'); // IP loggers, phishing y malware (se prueba en test/)
+const enlacesLimpios = require('./enlaces-limpios'); // quita los parámetros de rastreo (también lo usa el renderer; se prueba en test/)
 const { creaDownloadTo } = require('./descarga-binarios');
 const { creaFantasma, ventanaEn, sitioNueva } = require('./fantasma-pestana'); // la pestaña que se lleva en la mano
 const { creaMarcosPago } = require('./marcos-pago'); // tarjetas en los marcos de pago de otro sitio
@@ -355,6 +356,7 @@ const DEFAULT_SETTINGS = {
   adblockEnabled: true,
   adblockWhitelist: [],
   avisoPeligros: true,      // avisa antes de abrir IP loggers, phishing y malware (ver peligros.js)
+  limpiaEnlaces: true,      // quita los parámetros de rastreo al navegar y al copiar (ver enlaces-limpios.js)
   agentMode: false,
   updatesAuto: true,        // las actualizaciones se bajan solas; apagado = avisa y el usuario decide
   smartSearch: true,        // autocompletado inteligente de la barra
@@ -1042,6 +1044,15 @@ app.on('before-quit', (e) => {
 
 const saltosPrincipales = new Map();   // webContentsId -> { de, a }: la última redirección de su página
 
+/* La página principal de una pestaña, antes de pedirla: se le quitan los
+   parámetros de rastreo (enlaces-limpios.js). Solo llega aquí lo que es GET. */
+const limpiaAlNavegar = enlacesLimpios.creaLimpiador();
+function antesDeNavegar(details, callback) {
+  const limpia = settings.limpiaEnlaces !== false ? limpiaAlNavegar(details.webContentsId, details.url) : null;
+  callback(limpia ? { redirectURL: limpia } : {});
+}
+const paraCopiar = (url) => (settings.limpiaEnlaces !== false ? enlacesLimpios.limpia(url) : url);
+
 function setupSession(ses) {
   // UA de Chrome puro para navegar: el UA por defecto lleva los tokens
   // "Naviris/x" y "Electron/x", y los sitios que husmean el navegador no lo
@@ -1142,6 +1153,7 @@ function setupSession(ses) {
     // referrer: con "no-referrer", o desde un iframe de terceros, el referrer
     // no es el sitio y se seguía bloqueando en un sitio que el usuario permitió.
     const pagina = paginaDe(details);
+    if (details.resourceType === 'mainFrame' && details.method === 'GET') return antesDeNavegar(details, callback);
     if (!settings.adblockEnabled || details.resourceType === 'mainFrame' || isWhitelisted(pagina)) {
       return callback({});
     }
@@ -2077,7 +2089,7 @@ function menuContextual(contents, host = contents.hostWebContents, ventanita = n
         if (!privada) items.push({ label: 'Abrir el enlace en una ventana privada', icon: 'venetian-mask', click: () => ventanaConUrl(p.linkURL, true) });
         sep();
       }
-      items.push({ label: 'Copiar el enlace', icon: 'link', click: () => clipboard.writeText(p.linkURL) });
+      items.push({ label: 'Copiar el enlace', icon: 'link', click: () => clipboard.writeText(paraCopiar(p.linkURL)) });
       const texto = (p.linkText || '').trim();
       if (web && texto) items.push({ label: 'Copiar el texto del enlace', icon: 'copy', click: () => clipboard.writeText(texto) });
       if (web) items.push({ label: 'Guardar el destino como…', icon: 'download', click: () => descargaPreguntando(contents, p.linkURL) });
@@ -2125,7 +2137,7 @@ function menuContextual(contents, host = contents.hostWebContents, ventanita = n
     items.push({ label: 'Añadir a marcadores', icon: 'folder-plus', accelerator: 'Ctrl+D', click: () => aRenderer('marcador', { url: contents.getURL(), titulo: contents.getTitle() }) });
     sep();
     if (!ventanita) items.push({ label: 'Pantalla completa', icon: 'arrows-pointing-out', accelerator: 'F11', click: () => aRenderer('pantalla-completa') });
-    items.push({ label: 'Copiar la dirección de la página', icon: 'link', click: () => clipboard.writeText(contents.getURL()) });
+    items.push({ label: 'Copiar la dirección de la página', icon: 'link', click: () => clipboard.writeText(paraCopiar(contents.getURL())) });
     sep();
     // Con el atajo que hace lo mismo desde el teclado (los tres existen desde la parte «huecos»).
     items.push({ label: 'Guardar la página como…', icon: 'download', accelerator: 'Ctrl+S', click: () => guardarComo(contents, false) });
