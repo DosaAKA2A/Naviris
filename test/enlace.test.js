@@ -69,6 +69,7 @@ test('dos aparatos de punta a punta', { timeout: 60000 }, async (t) => {
   await espera(() => suPc()?.pestanas.length && suPc().medio && suMv()?.online);
   assert.equal(suPc().nombre, 'PC de prueba'); assert.equal(suPc().pestanas[0].t, 'Página A'); assert.ok(suPc().medio.pos >= 40 && suPc().medio.pos < 48); assert.equal(pc.de('nuevo').nombre, 'Móvil');
   const PC = pc.datos().id, MV = mv.datos().id;
+  mv.x.despierta(); await espera(() => mv.x.resumen().conectado && suPc()?.online && suMv()?.online);
 
   assert.equal(await mv.x.envia(PC, { k: 'orden', a: 'salta', v: -10, tab: '1.1' }), 'entregado');
   assert.deepEqual((({ a, v: n, tab }) => [a, n, tab])(await espera(() => pc.de('orden'))), ['salta', -10, '1.1']);

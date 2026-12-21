@@ -344,6 +344,8 @@ function creaEnlace(op) {
     resumen, hayAlguien, envia, mandaArchivo,
     cuenta(t) { if (t === token) return; corta(); token = t || ''; intento = 0; if (token) conecta(); cambia(); },
     salir() { token = ''; olvidaTodo(); datos.id = nuevoId(); guarda(); },
+    // Al despertar el equipo la conexión parece viva y no lo está: se hace otra
+    despierta() { if (ws) { const s = ws; ws = null; dentro = false; clearInterval(relojPing); s.onclose = null; try { s.close(); } catch { /* ya caída */ } } intento = 0; conecta(); cambia(); },
     reintenta() { if (!dentro) { intento = 0; if (!ws) conecta(); } },
     async nuevoVinculo() {
       if (!token) return { ok: false, error: 'Entra primero en tu cuenta Naviris' };

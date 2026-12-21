@@ -11,7 +11,7 @@ const { creaEnlace, esWeb } = require('./enlace');
 const medios = require('./medio-enlace');
 
 /* ctx: { app, ipcMain, soloUI, winOf, safeStorage, webContents, dialog, Notification,
-          archivo (ruta de sus datos), escribe, ventana() (la normal más reciente o null),
+          powerMonitor, archivo (ruta de sus datos), escribe, ventana() (la normal más reciente o null),
           ventanas() (las normales), abre(url), carpeta(), nombreLibre, apuntaDescarga } */
 function monta(ctx) {
   const { ipcMain, soloUI, winOf, safeStorage } = ctx;
@@ -158,6 +158,7 @@ function monta(ctx) {
   ipcMain.on('enlace:olvida', soloUI((_e, d) => enlace.olvida(d)));
   ipcMain.on('enlace:control', soloUI((_e, si) => enlace.control(si)));
   ipcMain.on('enlace:vacia', soloUI(() => enlace.vaciaRecibidos()));
+  ctx.powerMonitor.on('resume', () => setTimeout(() => enlace.despierta(), 3000));   // que vuelva antes la red
   ipcMain.on('enlace:reintenta', soloUI(() => enlace.reintenta()));
   return enlace;
 }

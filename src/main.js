@@ -1775,7 +1775,7 @@ app.on('second-instance', (_e, _argv, _cwd, datos) => {
 let enlaceMontado = null;
 app.whenReady().then(() => {
   enlaceMontado = require('./enlace-escritorio').monta({
-    app, ipcMain, soloUI, winOf, safeStorage, webContents, dialog, Notification: require('electron').Notification,
+    app, ipcMain, soloUI, winOf, safeStorage, webContents, dialog, Notification: require('electron').Notification, powerMonitor: require('electron').powerMonitor,
     archivo: path.join(app.getPath('userData'), ARCHIVOS + 'enlace.json'), escribe: escribeSeguro,
     ventana: () => [...normales].pop() || null, ventanas: () => [...normales], abre: (u) => abreDestinos([u]),
     carpeta: () => app.getPath('downloads'), nombreLibre, apuntaDescarga: recordDlHistory
