@@ -52,6 +52,7 @@ function accionesPaleta() {
     a('Marcadores', 'bookmark', () => showBookmarkPage(), { claves: 'favoritos' }),
     a('Contraseñas', 'key', () => els.sbPasswords.click(), { claves: 'claves tarjetas direcciones' }),
     a('Rendimiento de las pestañas', 'gauge', () => togglePerf(true), { claves: 'memoria ram cpu gasto' }),
+    ...(IS_PRIVATE ? [] : [a('Mis aparatos', 'monitor-smartphone', () => toggleEnlace(true), { claves: 'movil telefono conectar enlazar qr enviar mando' })]),
     a('Centro de rendimiento', 'gauge', abreCentro, { claves: 'pruebas medir velocidad' }),
     a('Rat Tool: descargar video o audio', 'mouse', () => els.sbRat.click(), { claves: 'bajar mp3 mp4' }),
     a('Addons', 'puzzle-piece', () => document.getElementById('hub-addons').click(), { claves: 'extensiones complementos' }),
