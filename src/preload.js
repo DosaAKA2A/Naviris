@@ -34,6 +34,9 @@ contextBridge.exposeInMainWorld('navirisApp', {
   updateNovedades: () => ipcRenderer.invoke('update:novedades'),
   version: () => ipcRenderer.invoke('app:version'),
   gpuStatus: () => ipcRenderer.invoke('gpu:status'),
+  peligroInfo: (url) => ipcRenderer.invoke('peligro:info', url),
+  peligroPermite: (url) => ipcRenderer.invoke('peligro:permite', url),
+  enlaceDestino: (url) => ipcRenderer.invoke('enlace:destino', url),
   // Navegador predeterminado: { registrado, predeterminado } y abrir su página de Configuración de Windows
   navegadorEstado: () => ipcRenderer.invoke('navegador:estado'),
   hacerPredeterminado: () => ipcRenderer.invoke('navegador:hacer-predeterminado'),
@@ -104,6 +107,7 @@ contextBridge.exposeInMainWorld('navirisApp', {
   // Arranque sin splash: el sonido de abrir lo pone la interfaz (main.js, sonidoArranquePendiente)
   onSuenaArranque: (cb) => ipcRenderer.on('app:suena-arranque', () => cb()),
   onUsaMedia: (cb) => ipcRenderer.on('tab:usa-media', (_e, id) => cb(id)),
+  onPeligroCortado: (cb) => ipcRenderer.on('peligro:cortado', (_e, id, url, info) => cb(id, url, info)),
   readClipboard: () => ipcRenderer.invoke('clipboard:read'),
 
   pwAvailable: () => ipcRenderer.invoke('pw:available'),
@@ -121,6 +125,10 @@ contextBridge.exposeInMainWorld('navirisApp', {
   cardsReveal: (id) => ipcRenderer.invoke('cards:reveal', id),
   cardsFill: (id) => ipcRenderer.invoke('cards:fill', id),
   cardsFillMarco: (id, marco) => ipcRenderer.invoke('cards:fill-marco', id, marco),
+  dirsList: () => ipcRenderer.invoke('dirs:list'),
+  dirsSave: (d) => ipcRenderer.invoke('dirs:save', d),
+  dirsPrincipal: (id) => ipcRenderer.invoke('dirs:principal', id),
+  dirsDelete: (id) => ipcRenderer.invoke('dirs:delete', id),
   onMarcoPago: (cb) => ipcRenderer.on('marco-pago', (_e, que, d) => cb(que, d)),
 
   // Códigos de verificación en dos pasos (TOTP). El secreto NO sale de main:

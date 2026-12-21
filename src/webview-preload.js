@@ -888,10 +888,13 @@ function campoUsuarioSuelto() {
 function tipoDeCampo(el) {
   if (!el || el.tagName !== 'INPUT' && el.tagName !== 'SELECT' || el.disabled || el.readOnly) return null;
   if (esCampoTarjeta(document, el)) return { tipo: 'tarjeta' };
-  if (el.tagName !== 'INPUT') return null;
+  if (el.tagName !== 'INPUT' && !esCampoDireccion(el)) return null;
+  if (el.tagName !== 'INPUT') return { tipo: 'direccion' };
   if (el.type === 'password') return /new-password/i.test(el.autocomplete || '') ? null : { tipo: 'clave' };
   const l = findLogin();
-  if (l && esVisible(l.pass)) return l.user === el ? { tipo: 'clave' } : null;
+  if (l && esVisible(l.pass) && l.user === el) return { tipo: 'clave' };
+  if (esCampoDireccion(el)) return { tipo: 'direccion' };
+  if (l && esVisible(l.pass)) return null;
   return campoUsuarioSuelto() === el ? { tipo: 'clave', soloUsuario: true } : null;
 }
 let campoOfrecido = null, listaCampo = null;   // listaCampo: la lista abierta en la interfaz ({ marcada })
@@ -1030,7 +1033,117 @@ function rellenaTarjeta(d, t) {
   return n;
 }
 /* TARJETA: FIN */
-ipcRenderer.on('naviris-fill-card', (_e, card, host) => { if (esElSitio(host) && segura()) rellenaTarjeta(document, card); });
+
+/* --- Direcciones: reconocer y rellenar envío y facturación (2026-12-21) ---
+   Como Chrome: primero el autocomplete estándar (con sus secciones shipping y
+   billing) y, si la web no lo pone, el nombre, el id, el placeholder o la
+   etiqueta del campo. El orden de las reglas importa: «Dirección de correo» es
+   el email, no la calle, y «Nombre de usuario» no es un nombre. */
+const REGLAS_DIR = [
+  ['email', /^email$/, /e-?mail|correo/i],
+  ['tel', /^tel(-national)?$/, /phone|tel[eé]fono|m[oó]vil|celular|^tel$|mobile/i],
+  ['cp', /^postal-code$/, /postal|zip|c[oó]digo\s?postal|^cp$|post-?_?code/i],
+  ['pais', /^country(-name)?$/, /country|pa[ií]s/i],
+  ['provincia', /^address-level1$/, /state|province|provincia|regi[oó]n|departamento|county/i],
+  ['ciudad', /^address-level2$/, /city|ciudad|localidad|municipio|poblaci[oó]n|town/i],
+  ['piso', /^address-line2$/, /address-?_?(line)?-?_?2|piso|puerta|apartamento|apartment|apt|suite|bloque|escalera/i],
+  ['direccion', /^(street-address|address-line1)$/, /address-?_?(line)?-?_?1|street|calle|direcci[oó]n|domicilio|^address$/i],
+  ['apellidos', /^family-name$/, /last-?_?name|surname|family-?_?name|lname|apellido/i],
+  ['nombreCompleto', /^name$/, /full-?_?name|nombre\s?(y\s?apellidos|completo)|^name$/i],
+  ['nombre', /^given-name$/, /first-?_?name|given-?_?name|fname|^nombre$|^name$/i]
+];
+const NO_ES_DIR = /user(name)?|usuario|login|password|contrase|empresa|company|cup[oó]n|coupon|promo|search|buscar|titular|holder|card|tarjeta/i;
+function seccionDir(el) {
+  const ac = String(el.getAttribute('autocomplete') || '').toLowerCase();
+  const s = [el.name, el.id].join(' ');
+  if (/\bbilling\b/.test(ac) || /billing|factura/i.test(s)) return 'billing';
+  if (/\bshipping\b/.test(ac) || /shipping|env[ií]o|delivery/i.test(s)) return 'shipping';
+  return '';
+}
+function campoDir(el) {
+  if (el.disabled || el.readOnly || /^(hidden|checkbox|radio|submit|button|password|search|file|image|reset|range|color|date|number)$/.test(el.type)) return null;
+  const ac = String(el.getAttribute('autocomplete') || '').trim().toLowerCase().split(/\s+/).pop();
+  if (/^cc-/.test(ac) || /^(username|current-password|new-password|one-time-code|off|organization)$/.test(ac)) return null;
+  let k = (REGLAS_DIR.find(([, a]) => a.test(ac)) || [])[0];
+  if (!k) {
+    const et = (el.labels && el.labels[0] && el.labels[0].textContent.trim().slice(0, 60)) || '';
+    const textos = [el.name, el.id, el.placeholder, el.getAttribute('aria-label'), et].filter(Boolean);
+    if (textos.some((t) => NO_ES_DIR.test(t))) return null;
+    k = (REGLAS_DIR.find(([, , re]) => textos.some((t) => re.test(t.trim()))) || [])[0];
+  }
+  return k || null;
+}
+// Los campos de dirección de un formulario (o de la página), por sección.
+// Un formulario de acceso o de boletín no cuenta: hace falta la calle o el
+// código postal y al menos tres datos.
+function camposDireccion(scope, seccion) {
+  const tarjeta = camposTarjeta(document) || {};
+  const deTarjeta = new Set(Object.values(tarjeta));
+  const c = {};
+  for (const el of scope.querySelectorAll('input, select, textarea')) {
+    if (deTarjeta.has(el) || !esVisible(el) && el.tagName !== 'SELECT') continue;
+    if (seccion != null && seccionDir(el) !== seccion) continue;
+    const k = campoDir(el);
+    if (k && !c[k]) c[k] = el;
+  }
+  return (c.direccion || c.cp) && Object.keys(c).length >= 3 ? c : null;
+}
+function esCampoDireccion(el) {
+  const k = campoDir(el); if (!k) return false;
+  const c = camposDireccion(el.form || document, seccionDir(el));
+  return !!c && c[k] === el;
+}
+const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const CODIGOS_PAIS = { espana: 'ES', mexico: 'MX', argentina: 'AR', colombia: 'CO', chile: 'CL', peru: 'PE', venezuela: 'VE', ecuador: 'EC', uruguay: 'UY', paraguay: 'PY', bolivia: 'BO', 'estados unidos': 'US', 'reino unido': 'GB', portugal: 'PT', francia: 'FR', alemania: 'DE', italia: 'IT', andorra: 'AD', 'republica dominicana': 'DO', cuba: 'CU', guatemala: 'GT', honduras: 'HN', 'el salvador': 'SV', nicaragua: 'NI', 'costa rica': 'CR', panama: 'PA', 'puerto rico': 'PR', brasil: 'BR', canada: 'CA' };
+function rellenaDireccion(scope, dir, { soloVacios = false, seccion = null } = {}) {
+  const c = camposDireccion(scope, seccion); if (!c || !dir) return 0;
+  let n = 0;
+  const vals = {
+    email: dir.email, tel: dir.tel, cp: dir.cp, pais: dir.pais, provincia: dir.provincia, ciudad: dir.ciudad,
+    piso: dir.piso, apellidos: dir.apellidos,
+    // Sin campo de piso, el piso va en la misma línea que la calle.
+    direccion: c.piso ? dir.direccion : [dir.direccion, dir.piso].filter(Boolean).join(', '),
+    // Con un solo campo de nombre (y sin apellidos aparte) va el nombre completo.
+    nombre: c.apellidos ? dir.nombre : [dir.nombre, dir.apellidos].filter(Boolean).join(' '),
+    nombreCompleto: c.apellidos && !c.nombre ? dir.nombre : [dir.nombre, dir.apellidos].filter(Boolean).join(' ')
+  };
+  for (const [k, el] of Object.entries(c)) {
+    const val = vals[k];
+    if (!val || (soloVacios && el.value && el.tagName !== 'SELECT')) continue;
+    if (el.tagName === 'SELECT') {
+      const buscado = [sinTildes(val), sinTildes(CODIGOS_PAIS[sinTildes(val)] || '')].filter(Boolean);
+      const o = [...el.options].find((x) => buscado.includes(sinTildes(x.value)) || buscado.includes(sinTildes(x.textContent)))
+        || [...el.options].find((x) => sinTildes(x.textContent).startsWith(buscado[0]));
+      if (!o || (soloVacios && el.selectedIndex > 0)) continue;
+      el.value = o.value;
+    } else {
+      const set = (Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value') || {}).set;
+      try { set ? set.call(el, String(val)) : (el.value = String(val)); } catch (e) { el.value = String(val); }
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    n++;
+  }
+  return n;
+}
+// La dirección elegida en la lista: el formulario y la sección del campo con el foco.
+ipcRenderer.on('naviris-fill-dir', (_e, dir, host) => {
+  if (!esElSitio(host)) return;
+  const el = document.activeElement;
+  const scope = (el && el.form) || document;
+  const sec = el && el.tagName ? seccionDir(el) : '';
+  rellenaDireccion(scope, dir, { seccion: camposDireccion(scope, sec) ? sec : null });
+});
+// La facturación de una tarjeta: la sección billing si la hay; si no, la del
+// formulario de pago. Nunca pisa lo que ya está escrito.
+function rellenaFacturacion(dir) {
+  if (!dir) return;
+  if (camposDireccion(document, 'billing')) { rellenaDireccion(document, dir, { soloVacios: true, seccion: 'billing' }); return; }
+  const t = camposTarjeta(document), f = t && t.number && t.number.form;
+  if (f) rellenaDireccion(f, dir, { soloVacios: true });
+}
+ipcRenderer.on('naviris-fill-card', (_e, card, host) => { if (esElSitio(host) && segura()) { rellenaTarjeta(document, card); rellenaFacturacion(card.direccion); } });
+ipcRenderer.on('naviris-fill-billing', (_e, dir, host) => { if (esElSitio(host) && segura()) rellenaFacturacion(dir); });
 
 // --- Twitch: AutoClaim por pestaña. Lo enciende y lo apaga la interfaz con 'naviris-autoloot'. ---
 // Cada reclamo se avisa con un 'claim' y la cuenta de la sesión la lleva la interfaz.

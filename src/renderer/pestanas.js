@@ -142,12 +142,39 @@ function motivoFallo(f) {
   if (c <= -200 && c > -300) return ['La conexión no es segura', 'El certificado de ' + h + ' no es válido, así que Naviris no abrió la página.'];
   return ['No se puede acceder a este sitio', 'La página no se pudo cargar.'];
 }
+/* Aviso de web peligrosa (2026-12-21): la misma página de error en rojo, con
+   qué es, de dónde venías y quién lo detectó. Lo decide main antes de pedir la
+   página (ver peligros.js); aquí solo se pinta. */
+const TEXTO_PELIGRO = {
+  'ip-logger': ['Este enlace registra tu IP', (h) => h + ' es un IP logger: con solo abrirlo, quien te pasó el enlace ve tu dirección IP y la ciudad desde la que te conectas. Naviris lo ha parado antes de cargarlo, así que no ha visto nada.', 'IP logger'],
+  phishing: ['Esta web intenta robarte la cuenta', (h) => h + ' está reportada como phishing: imita a otra web (un banco, Steam, Discord…) para quedarse con tu usuario y tu contraseña. Naviris no la ha abierto.', 'Phishing'],
+  malware: ['Esta web reparte virus', (h) => h + ' está reportada por repartir malware: lo que descargues de aquí puede infectar tu equipo. Naviris no la ha abierto.', 'Malware']
+};
+const cortaUrl = (u) => { try { const x = new URL(u); return (x.hostname + x.pathname).replace(/\/$/, '').slice(0, 60); } catch { return String(u).slice(0, 60); } };
+function pintaPeligro(tab, f) {
+  const p = f.peligro, [titulo, texto, tipo] = TEXTO_PELIGRO[p.tipo] || TEXTO_PELIGRO.malware;
+  document.getElementById('fallo-tit').textContent = titulo;
+  const m = document.getElementById('fallo-motivo'); m.textContent = texto(p.host); m.title = '';
+  const ficha = document.getElementById('fallo-ficha');
+  ficha.replaceChildren();
+  const dato = (nombre, valor, rojo) => { const d = document.createElement('div'); d.textContent = nombre; const b = document.createElement('b'); b.textContent = valor; if (rojo) b.className = 'rojo'; d.append(b); ficha.append(d); };
+  dato('Tipo', tipo, true);
+  const desde = p.origen || f.antes;
+  if (desde) dato('Llegaste desde', cortaUrl(desde));
+  dato('Detectado por', p.fuente || 'Listas de Naviris');
+  document.getElementById('fallo-volver').textContent = f.antes ? 'Volver a la página anterior' : 'Cerrar pestaña';
+}
 function pintaFallo() {
   const caja = document.getElementById('fallo-pagina'); if (!caja) return;
   const tab = activeTab();
   const f = tab && tab.kind === 'web' && !tab.asleep ? tab.fallo : null;
   caja.classList.toggle('hidden', !f);
+  const peligro = !!(f && f.peligro);
+  caja.classList.toggle('peligro', peligro);
+  for (const id of ['fallo-ico', 'fallo-ficha', 'fallo-volver', 'fallo-entrar', 'fallo-reportar']) document.getElementById(id).classList.toggle('hidden', !peligro);
+  document.getElementById('fallo-reintentar').classList.toggle('hidden', peligro);
   if (!f) return;
+  if (peligro) { pintaPeligro(tab, f); return; }
   const [titulo, motivo] = motivoFallo(f);
   document.getElementById('fallo-tit').textContent = titulo;
   const m = document.getElementById('fallo-motivo'); m.textContent = motivo; m.title = f.desc;   // el código de Chromium, solo al pasar el ratón
@@ -158,6 +185,58 @@ document.getElementById('fallo-reintentar')?.addEventListener('click', () => {
   const tab = activeTab();
   if (tab && tab.fallo && tab.webview) recargaWv(tab.webview);
 });
+/* main cortó una web peligrosa en esta pestaña. La pestaña sigue en la página
+   de antes (si la había): el aviso la tapa, y «Volver» solo lo quita. */
+window.navirisApp.onPeligroCortado((wcId, url, info) => {
+  const tab = pestanaDeWebContents(wcId); if (!tab || !info) return;
+  const antes = /^https?:/i.test(tab.url || '') && tab.url !== url ? tab.url : null;
+  tab.fallo = { url, codigo: -20, desc: '', peligro: info, antes };
+  tab.tituloAntes = tab.title; tab.title = 'Enlace peligroso';
+  ocultaBurbuja();   // era del enlace que se acaba de pulsar
+  renderTabs();
+  if (tab.id === activeId) { pintaFallo(); syncNavUI(); }
+});
+document.getElementById('fallo-volver')?.addEventListener('click', () => {
+  const tab = activeTab(); if (!tab || !tab.fallo) return;
+  if (!tab.fallo.antes) { closeTab(tab.id); return; }
+  tab.fallo = null; tab.title = tab.tituloAntes || tab.title;
+  renderTabs(); pintaFallo(); syncNavUI();
+});
+// «Entrar igualmente»: main deja pasar ese dominio hasta cerrar Naviris y se carga.
+document.getElementById('fallo-entrar')?.addEventListener('click', async () => {
+  const tab = activeTab(); if (!tab || !tab.fallo || !tab.fallo.peligro || !tab.webview) return;
+  const url = tab.fallo.url;
+  if (await window.navirisApp.peligroPermite(url)) tab.webview.loadURL(url).catch(() => {});
+});
+document.getElementById('fallo-reportar')?.addEventListener('click', () => {
+  const tab = activeTab(); const r = tab && tab.fallo && tab.fallo.peligro && tab.fallo.peligro.reporte;
+  if (r) createTab(r, true);
+});
+
+/* ===== Burbuja del enlace bajo el ratón (2026-12-21) =====
+   Abajo a la izquierda, donde los navegadores enseñan la dirección de un
+   enlace. Solo sale cuando aporta algo: un acortador (bit.ly, t.co…) que lleva
+   a otro sitio, o un enlace a una web peligrosa. main sigue los saltos por
+   detrás y se para antes de tocar un dominio peligroso (ver destinoDeEnlace). */
+let burbujaUrl = '', burbujaReloj = 0;
+function ocultaBurbuja() { burbujaUrl = ''; clearTimeout(burbujaReloj); document.getElementById('enlace-burbuja')?.classList.add('hidden'); }
+function burbujaEnlace(tab, url) {
+  if (tab.id !== activeId || !url || !/^https?:/i.test(url)) { ocultaBurbuja(); return; }
+  if (url === burbujaUrl) return;
+  ocultaBurbuja(); burbujaUrl = url;
+  burbujaReloj = setTimeout(async () => {
+    const r = await window.navirisApp.enlaceDestino(url).catch(() => null);
+    if (burbujaUrl !== url || !r) return;
+    const caja = document.getElementById('enlace-burbuja'); caja.replaceChildren();
+    const trozo = (cls, txt) => { const s = document.createElement('span'); s.className = cls; s.textContent = txt; caja.append(s); };
+    const nombre = { 'ip-logger': 'IP logger, no lo abras', phishing: 'phishing, no lo abras', malware: 'reparte malware, no lo abras' };
+    if (r.saltos) { trozo('eb-de', cortaUrl(url)); trozo('eb-flecha', '→'); }
+    trozo('eb-a' + (r.peligro ? ' rojo' : ''), r.peligro ? r.host : cortaUrl(r.destino));
+    if (r.peligro) trozo('eb-nota', '· ' + nombre[r.peligro]);
+    caja.classList.remove('hidden');
+  }, 120);
+}
+
 let mediaTimer = null;
 function attachWebview(tab, url) {
   const wv = document.createElement('webview');
@@ -175,6 +254,7 @@ function attachWebview(tab, url) {
      completa (Dosa, 2026-09-19). Es cosa de Chromium con <webview>: el guest
      no vuelve a preguntar dónde está en pantalla hasta que cambia de tamaño.
      Se le obliga: un píxel menos de alto y vuelta, dos frames después. */
+  wv.addEventListener('update-target-url', (e) => burbujaEnlace(tab, e.url));
   wv.addEventListener('leave-html-full-screen', () => {
     wv.style.height = 'calc(100% - 1px)';
     requestAnimationFrame(() => requestAnimationFrame(() => { wv.style.height = ''; }));
@@ -297,7 +377,7 @@ function activateTab(id) {
      marca como la última usada para que sea la que abra al entrar. */
   const destino = tabs.find((t) => t.id === id);
   if (destino && !enEspacio(destino)) { destino.lastActive = Date.now(); cambiaEspacio(destino.espacio || null); return; }
-  cierraRelleno();
+  cierraRelleno(); ocultaBurbuja();
   if (pwBarHost && id !== activeId) hidePwBar();   // ofrecía rellenar la pestaña que se deja
   if (emergAviso && id !== emergAviso.tab) ocultaEmergentes();   // era de la pestaña que se deja
   activeId = id; const tab = activeTab(); if (!tab) return; tab.lastActive = Date.now();

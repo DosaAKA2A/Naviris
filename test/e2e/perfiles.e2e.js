@@ -75,7 +75,7 @@ async function hasta(f, ms = 15000) {
 
 // ---------- La app ----------
 async function abreNaviris(perfil) {
-  const proc = spawn(electron, [RAIZ, '--user-data-dir=' + perfil, '--remote-debugging-port=' + PUERTO], { stdio: 'ignore' });
+  const proc = spawn(electron, [RAIZ, '--user-data-dir=' + perfil, '--remote-debugging-port=' + PUERTO, '--mute-audio'], { stdio: 'ignore' });
   const t = await hasta(async () => (await lista()).find((x) => x.type === 'page' && /index\.html/.test(x.url)), 30000);
   const ui = await conecta(t.webSocketDebuggerUrl);
   await hasta(() => ui.ev(`typeof createTab === 'function' && typeof window.navirisApp === 'object'`));

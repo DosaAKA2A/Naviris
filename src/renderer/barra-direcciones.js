@@ -14,13 +14,16 @@ function navigateActive(input) {
 }
 function syncNavUI() {
   const tab = activeTab(); const wv = tab?.kind === 'web' ? tab.webview : null;
-  if (document.activeElement !== els.urlbar) els.urlbar.value = tab?.kind === 'web' ? tab.url : '';
+  // Con el aviso de web peligrosa delante se ve la dirección cortada, no la de detrás.
+  if (document.activeElement !== els.urlbar) els.urlbar.value = tab?.kind === 'web' ? (tab.fallo?.peligro ? tab.fallo.url : tab.url) : '';
   try { els.navBack.disabled = !wv?.canGoBack(); els.navFwd.disabled = !wv?.canGoForward(); } catch { els.navBack.disabled = els.navFwd.disabled = true; }
   const marked = tab?.kind === 'web' && findBookmark(tab.url);
   els.navStar.classList.toggle('starred', !!marked);
   els.navStar.innerHTML = window.icon(marked ? 'folder-saved' : 'folder-plus');
   els.navStar.title = marked ? 'Editar marcador (Ctrl+D)' : 'Añadir a marcadores (Ctrl+D)';
   pintaVistaUrl();
+  // La web peligrosa que se cortó, con su dominio en rojo (ver pintaPeligro).
+  document.getElementById('urlbox')?.classList.toggle('peligro', !!(tab && tab.kind === 'web' && tab.fallo && tab.fallo.peligro));
 }
 /* Barra sin foco (Naviris 3): el dominio en blanco y el resto en gris, sin el
    https:// delante. Solo si lo escrito ES la dirección de la pestaña; con foco,
@@ -31,7 +34,7 @@ function pintaVistaUrl() {
   let u = null;
   // Con el menú de la barra abierto, la barra sigue como con foco (se ve lo que se va a copiar o cortar).
   const conFoco = document.activeElement === els.urlbar || (ctxMenuEl && ctxFocoPrevio === els.urlbar);
-  if (!conFoco && t?.kind === 'web' && v && v === t.url) { try { u = new URL(v); } catch { /* se queda el campo */ } }
+  if (!conFoco && t?.kind === 'web' && v && v === (t.fallo?.peligro ? t.fallo.url : t.url)) { try { u = new URL(v); } catch { /* se queda el campo */ } }
   const web = u && /^https?:$/.test(u.protocol);
   urlVista.box.classList.toggle('vista', !!web);
   if (!web) return;

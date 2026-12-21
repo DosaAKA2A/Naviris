@@ -16,6 +16,12 @@ const PAGINAS = {
   '/paso2': h('<title>Paso 2</title><form onsubmit="return false"><input id="p" type="password"><button id="ir">Entrar</button></form>'),
   '/pagar': h('<title>Pagar</title><form onsubmit="return false"><input id="n" autocomplete="cc-number"><input id="t" autocomplete="cc-name"><select id="m" autocomplete="cc-exp-month"><option value="">Mes<option value="3">marzo<option value="9">septiembre</select><select id="a" autocomplete="cc-exp-year"><option value="">Año<option>2029<option>2031</select><input id="c" autocomplete="cc-csc"><button id="ir">Pagar</button></form>'),
   '/buscar': h('<title>Buscar</title><input id="q" name="q" type="text"><input id="exp" name="experiencia">'),
+  // Envío como lo hacen muchas tiendas: sin autocomplete, solo etiquetas, y provincia y país en desplegables.
+  '/envio': h('<title>Envío</title><form onsubmit="return false"><label>Nombre<input id="no" name="nombre"></label><label>Apellidos<input id="ap" name="apellidos"></label><label>Dirección<input id="di" name="direccion"></label><label>Piso / puerta<input id="pi" name="piso"></label><label>Código postal<input id="cp" name="cp"></label><label>Ciudad<input id="ci" name="ciudad"></label><label>Provincia<select id="pr" name="provincia"><option value="">Elige<option value="M">Madrid<option value="SE">Sevilla</select></label><label>País<select id="pa" name="pais"><option value="">Elige<option value="ES">España<option value="PT">Portugal</select></label><label>Teléfono<input id="te" name="telefono" type="tel"></label><label>Email<input id="em" name="email" type="email"></label><button id="ir">Continuar</button></form>'),
+  // Con autocomplete estándar, un solo campo de nombre y sin línea para el piso.
+  '/envio-ac': h('<title>Envío AC</title><form onsubmit="return false"><input id="na" autocomplete="shipping name"><input id="l1" autocomplete="shipping address-line1"><input id="zc" autocomplete="shipping postal-code"><input id="ci" autocomplete="shipping address-level2"><input id="te" autocomplete="shipping tel"></form>'),
+  // Pago con la facturación en la misma página; el código postal ya viene escrito.
+  '/pagar-fact': h('<title>Pagar fact</title><form onsubmit="return false"><input id="n" autocomplete="cc-number"><input id="t" autocomplete="cc-name"><input id="e" autocomplete="cc-exp" placeholder="MM/AA"><input id="fn" autocomplete="billing name"><input id="fd" autocomplete="billing street-address"><input id="fc" autocomplete="billing postal-code" value="99999"><input id="fl" autocomplete="billing address-level2"></form>'),
   '/tarjeta': h('<input id="n" name="cardnumber" autocomplete="cc-number"><input id="e" name="exp-date" autocomplete="cc-exp" placeholder="MM / AA"><input id="c" name="cvc" autocomplete="cc-csc">')
 };
 let app, ui, srv, B, M;
@@ -62,12 +68,16 @@ test('las dos cuentas bajo el campo, y la elegida se rellena entera', { timeout:
 
 test('con el teclado: flechas e Intro, Esc, y al escribir se quita', { timeout: 60000 }, async () => {
   const w = await abre('/entrar');
-  await pulsa(w, '#p'); await hasta(ops);
+  // La lista se ve antes de que la página sepa que está abierta (ese aviso pasa
+  // por main; la tecla de la prueba va directa por CDP). Una persona no pulsa
+  // tan rápido; la prueba espera un poco para no ganar esa carrera.
+  const conLista = async () => { await hasta(ops); await espera(150); };
+  await pulsa(w, '#p'); await conLista();
   await tecla(w, 'Escape', 27); await hasta(async () => !(await ops()));
-  await pulsa(w, '#p'); await hasta(ops);
+  await pulsa(w, '#p'); await conLista();
   await w.envia('Input.insertText', { text: 'z' }); await hasta(async () => !(await ops()));
   await w.evalua(`document.getElementById('p').value = ''`);
-  await pulsa(w, '#u'); await hasta(ops);
+  await pulsa(w, '#u'); await conLista();
   await tecla(w, 'ArrowDown', 40); await hasta(() => ui.evalua('relleno && relleno.i === 0')); await espera(100);
   await tecla(w, 'Enter', 13);
   await hasta(() => w.evalua(`document.getElementById('p').value === 'clave-ana'`));
@@ -133,4 +143,80 @@ test('tarjeta en un marco de pago de otro sitio', { timeout: 60000 }, async () =
   const valores = async () => { const m = (await lista()).find((x) => x.url === M + '/tarjeta'); const s = m ? await conecta(m.webSocketDebuggerUrl) : null; if (!s) return null; const v = await s.evalua(`['n','e','c'].map((i) => document.getElementById(i).value)`); s.cierra(); return v[0] && v; };
   assert.deepEqual(await hasta(valores), ['4242424242424242', '09/31', '']);
   w.cierra();
+});
+
+/* ===== Direcciones (2026-12-21) ===== */
+// Abre la lista de un campo sin confundirla con la de la página anterior, que
+// puede seguir a la vista unos milisegundos: se espera a que se cierre y a la nueva.
+const listaDe = async (w, sel, re) => { await hasta(async () => !(await ops())); await pulsa(w, sel); const l = await hasta(async () => { const x = await ops(); return x && re.test(x[0]) && x; }); await espera(150); return l; };
+const DIRS = { casa: { etiqueta: 'Casa', nombre: 'Ana', apellidos: 'Prueba Ejemplo', direccion: 'Calle Falsa 1', piso: '2ºA', cp: '28013', ciudad: 'Madrid', provincia: 'Madrid', pais: 'España', tel: '600000001', email: 'ana@prueba.test' },
+  trabajo: { etiqueta: 'Trabajo', nombre: 'Ana', apellidos: 'Prueba Ejemplo', direccion: 'Avenida Inventada 50', piso: '', cp: '41001', ciudad: 'Sevilla', provincia: 'Sevilla', pais: 'Portugal', tel: '600000002', email: '' } };
+let idCasa;
+test('direcciones: se guardan cifradas y la primera es la principal', { timeout: 30000 }, async () => {
+  const r1 = await ui.evalua(`window.navirisApp.dirsSave(${JSON.stringify(DIRS.casa)})`);
+  const r2 = await ui.evalua(`window.navirisApp.dirsSave(${JSON.stringify(DIRS.trabajo)})`);
+  assert.ok(r1.ok && r2.ok); idCasa = r1.id;
+  const l = await ui.evalua('window.navirisApp.dirsList()');
+  assert.deepEqual(l.map((d) => [d.etiqueta, d.principal]), [['Casa', true], ['Trabajo', false]]);
+  assert.equal((await ui.evalua(`window.navirisApp.dirsSave({ nombre: 'X' })`)).error, 'Falta la dirección');
+});
+
+test('envío sin autocomplete: la principal primero y un clic rellena todo, desplegables incluidos', { timeout: 60000 }, async () => {
+  const w = await abre('/envio');
+  const l = await listaDe(w, '#no', /Casa/);
+  assert.match(l[0], /^Casa \| Ana Prueba Ejemplo · Calle Falsa 1, Madrid/); assert.match(l[1], /^Trabajo/); assert.match(l[2], /Gestionar direcciones/);
+  await captura('direccion-web');
+  await elige('Trabajo');
+  await hasta(() => w.evalua(`document.getElementById('di').value === 'Avenida Inventada 50'`));
+  assert.deepEqual(await w.evalua(`['no','ap','di','pi','cp','ci','pr','pa','te','em'].map((i) => document.getElementById(i).value)`),
+    ['Ana', 'Prueba Ejemplo', 'Avenida Inventada 50', '', '41001', 'Sevilla', 'SE', 'PT', '600000002', '']);
+  w.cierra();
+});
+
+test('envío con autocomplete: nombre completo en un campo y el piso pegado a la calle', { timeout: 60000 }, async () => {
+  const w = await abre('/envio-ac');
+  await listaDe(w, '#zc', /Casa/); await elige('Casa');
+  await hasta(() => w.evalua(`document.getElementById('na').value !== ''`));
+  assert.deepEqual(await w.evalua(`['na','l1','zc','ci','te'].map((i) => document.getElementById(i).value)`),
+    ['Ana Prueba Ejemplo', 'Calle Falsa 1, 2ºA', '28013', 'Madrid', '600000001']);
+  w.cierra();
+});
+
+test('la tarjeta rellena también su facturación, sin pisar lo escrito', { timeout: 60000 }, async () => {
+  const c = (await ui.evalua('window.navirisApp.cardsList()')).find((x) => x.last4 === '4242');
+  const r = await ui.evalua(`window.navirisApp.cardsAdd({ id: ${JSON.stringify(c.id)}, holder: 'Ana Prueba', expMonth: 9, expYear: 2031, apodo: 'Débito', color: 'verde', dirId: ${JSON.stringify(idCasa)} })`);
+  assert.ok(r.ok && r.updated);
+  const c2 = (await ui.evalua('window.navirisApp.cardsList()')).find((x) => x.id === c.id);
+  assert.deepEqual([c2.apodo, c2.color, c2.dirId, c2.last4], ['Débito', 'verde', idCasa, '4242'], 'editar sin número conserva la tarjeta');
+  const w = await abre('/pagar-fact');
+  const l = await listaDe(w, '#n', /4242/); assert.match(l[0], /^Débito •••• 4242/);
+  await elige('4242');
+  await hasta(() => w.evalua(`document.getElementById('n').value === '4242424242424242'`));
+  await hasta(() => w.evalua(`document.getElementById('fd').value !== ''`));
+  assert.deepEqual(await w.evalua(`['t','e','fn','fd','fc','fl'].map((i) => document.getElementById(i).value)`),
+    ['Ana Prueba', '09/31', 'Ana Prueba Ejemplo', 'Calle Falsa 1, 2ºA', '99999', 'Madrid']);
+  w.cierra();
+});
+
+test('panel: la tarjeta se reconoce al escribir y se guarda con color y facturación', { timeout: 60000 }, async () => {
+  await ui.evalua(`(async () => { togglePwPanel(true); switchPwTab('cards'); await new Promise((r) => setTimeout(r, 300)); return 1; })()`);
+  assert.ok(await hasta(() => ui.evalua(`document.querySelectorAll('#card-list .tj-fila-tj').length >= 2`)));
+  await captura('panel-tarjetas');
+  await ui.evalua(`(() => { abreFormTarjeta(null); const n = cardEls.number; n.value = '378282246310005'; n.dispatchEvent(new Event('input')); return 1; })()`);
+  assert.equal(await ui.evalua(`cardEls.number.value`), '3782 822463 10005', 'American Express en 4-6-5');
+  assert.equal(await ui.evalua(`cardEls.prevMarca.textContent`), 'AMEX');
+  assert.equal(await ui.evalua(`getComputedStyle(cardEls.preview).getPropertyValue('--tj-a').trim()`), '#127a8e', 'el color de su marca');
+  await ui.evalua(`(() => { const e = cardEls.exp; e.value = '0428'; e.dispatchEvent(new Event('input')); cardEls.holder.value = 'Ana Prueba'; cardEls.apodo.value = 'Viajes'; cardEls.colores.querySelector('[data-color="lila"]').click(); return 1; })()`);
+  assert.equal(await ui.evalua(`cardEls.exp.value`), '04/28');
+  await hasta(() => ui.evalua(`cardEls.dir.options.length > 2`));
+  await ui.evalua(`(() => { cardEls.dir.value = ${JSON.stringify(idCasa)}; cardEls.dir.dispatchEvent(new Event('change')); return 1; })()`);
+  assert.equal(await ui.evalua(`cardEls.factTit.textContent`), 'Casa');
+  await captura('panel-nueva-tarjeta');
+  await ui.evalua(`cardEls.form.requestSubmit()`);
+  const t = await hasta(async () => (await ui.evalua('window.navirisApp.cardsList()')).find((x) => x.last4 === '0005'));
+  assert.deepEqual([t.brand, t.apodo, t.color, t.dirId, t.expMonth, t.expYear], ['American Express', 'Viajes', 'lila', idCasa, 4, 2028]);
+  await ui.evalua(`switchPwTab('dirs')`);
+  assert.ok(await hasta(() => ui.evalua(`document.querySelectorAll('#dir-lista .dir-bx.principal').length === 1`)));
+  await captura('panel-direcciones');
+  await ui.evalua(`togglePwPanel(false)`);
 });

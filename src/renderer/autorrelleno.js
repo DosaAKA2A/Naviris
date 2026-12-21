@@ -34,8 +34,16 @@ async function abreRelleno(wv, d, marco = null) {
   if (d.tipo === 'tarjeta') {
     if (!paginaSegura(url)) return;
     ops = (await window.navirisApp.cardsList()).map((c) => ({
-      icono: 'credit-card', titulo: `${c.brand} •••• ${c.last4}`, sub: [`${String(c.expMonth).padStart(2, '0')}/${String(c.expYear).slice(-2)}`, c.holder].filter(Boolean).join(' · '),
+      icono: 'credit-card', titulo: `${c.apodo || c.brand} •••• ${c.last4}`, sub: [`${String(c.expMonth).padStart(2, '0')}/${String(c.expYear).slice(-2)}`, c.holder].filter(Boolean).join(' · '),
       usa: () => (marco ? rellenaMarco(wv, marco, c) : doFillCard(wv, c, host))
+    }));
+  } else if (d.tipo === 'direccion') {
+    // La principal primero; un clic rellena todo el formulario (o su sección).
+    const dirs = (await window.navirisApp.dirsList()).sort((a, b) => (b.principal ? 1 : 0) - (a.principal ? 1 : 0));
+    ops = dirs.map((x) => ({
+      icono: 'home', titulo: x.etiqueta || 'Dirección',
+      sub: [[x.nombre, x.apellidos].filter(Boolean).join(' '), [x.direccion, x.ciudad].filter(Boolean).join(', ')].filter(Boolean).join(' · '),
+      usa: () => { if (!sigueEnSitio(wv, host)) { toast('La página cambió; vuelve a intentarlo'); return; } try { wv.send('naviris-fill-dir', x, host); } catch { toast('No se pudo rellenar'); } }
     }));
   } else {
     const esquema = esquemaDe(url);
@@ -46,10 +54,11 @@ async function abreRelleno(wv, d, marco = null) {
     }));
   }
   if (pide !== rellenoPide || !ops.length || !seVe(wv)) return;
-  const gestiona = { icono: d.tipo === 'tarjeta' ? 'credit-card' : 'key', titulo: d.tipo === 'tarjeta' ? 'Gestionar tarjetas' : 'Gestionar contraseñas', pie: true, usa: () => { if (els.pwPanel.classList.contains('hidden')) togglePwPanel(true); switchPwTab(d.tipo === 'tarjeta'); } };
+  const GESTIONA = { tarjeta: ['credit-card', 'Gestionar tarjetas'], direccion: ['home', 'Gestionar direcciones'], clave: ['key', 'Gestionar contraseñas'] }[d.tipo] || ['key', 'Gestionar contraseñas'];
+  const gestiona = { icono: GESTIONA[0], titulo: GESTIONA[1], pie: true, usa: () => { if (els.pwPanel.classList.contains('hidden')) togglePwPanel(true); switchPwTab(d.tipo === 'tarjeta' ? 'cards' : d.tipo === 'direccion' ? 'dirs' : 'pw'); } };
   relleno = { wv, marco, ops: [...ops, gestiona], i: -1 };
   rellenoPop.innerHTML = '';
-  rellenoPop.setAttribute('aria-label', d.tipo === 'tarjeta' ? 'Tarjetas guardadas' : 'Contraseñas guardadas');
+  rellenoPop.setAttribute('aria-label', d.tipo === 'tarjeta' ? 'Tarjetas guardadas' : d.tipo === 'direccion' ? 'Direcciones guardadas' : 'Contraseñas guardadas');
   relleno.ops.forEach((o, i) => {
     const b = document.createElement('div'); b.className = 'rel-op' + (o.pie ? ' rel-pie' : ''); b.setAttribute('role', 'option');
     const ic = document.createElement('span'); ic.className = 'rel-ic'; ic.innerHTML = window.icon(o.icono); if (o.fav) ponFavicon(ic, o.fav);
@@ -94,6 +103,8 @@ function ponUsuario(wv, cred, host) {
 }
 async function rellenaMarco(wv, marco, card) {
   const r = await window.navirisApp.cardsFillMarco(card.id, marco);
+  // El marco de pago es de otro sitio; la facturación está en la página.
+  if (r.ok && r.direccion) { try { wv.send('naviris-fill-billing', r.direccion, hostOf(wv.getURL())); } catch { /* ya cerrada */ } }
   toast(r.ok ? 'Tarjeta rellenada (falta el CVC)' : r.error === 'verificacion cancelada' ? 'Verificación cancelada' : 'No se pudo rellenar');
 }
 

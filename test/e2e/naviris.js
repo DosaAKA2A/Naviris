@@ -67,7 +67,7 @@ async function conecta(urlWs) {
 // `antes`: los de Electron (p. ej. ['-r', gancho] para hacer de Windows Hello).
 async function arranca(extra = [], antes = []) {
   const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'naviris-e2e-'));
-  const proc = spawn(require('electron'), [...antes, '.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, SIN_X, ...extra], { cwd: RAIZ, stdio: 'ignore', env: { ...process.env, NAVIRIS_SEGUNDO_PLANO: process.env.NAVIRIS_E2E_VISIBLE === '1' ? '' : '1' } });
+  const proc = spawn(require('electron'), [...antes, '.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, SIN_X, '--mute-audio', ...extra], { cwd: RAIZ, stdio: 'ignore', env: { ...process.env, NAVIRIS_SIN_LISTAS: '1', NAVIRIS_SEGUNDO_PLANO: process.env.NAVIRIS_E2E_VISIBLE === '1' ? '' : '1' } });
   const t = await hasta(async () => (await lista()).find((x) => x.type === 'page' && /index\.html/.test(x.url)), 40000);
   const ui = await conecta(t.webSocketDebuggerUrl);
   await hasta(() => ui.evalua('typeof createTab === "function" && Array.isArray(tabs)'));

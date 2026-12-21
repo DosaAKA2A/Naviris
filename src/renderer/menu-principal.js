@@ -124,6 +124,7 @@ els.optPreguntarDescargas.addEventListener('change', async () => {
   settings = await window.navirisApp.setSettings({ preguntarDescargas: els.optPreguntarDescargas.checked });
   toast(els.optPreguntarDescargas.checked ? 'Cada descarga preguntará dónde guardarse' : 'Las descargas van directas a Descargas');
 });
+els.optPeligros.addEventListener('change', async () => { settings = await window.navirisApp.setSettings({ avisoPeligros: els.optPeligros.checked }); toast(els.optPeligros.checked ? 'Naviris avisará de las webs peligrosas' : 'Ya no se avisa de las webs peligrosas'); });
 els.optPasskeys.addEventListener('change', async () => { settings = await window.navirisApp.setSettings({ blockPasskeys: els.optPasskeys.checked }); toast(els.optPasskeys.checked ? 'Claves de acceso bloqueadas (recarga o reinicia)' : 'Claves de acceso permitidas (reinicia Naviris)'); activeTab()?.webview?.reload(); });
 els.optRestore.addEventListener('change', async () => { settings = await window.navirisApp.setSettings({ restoreSession: els.optRestore.checked }); if (els.optRestore.checked) saveSession(); else store.set('naviris.session', []); toast(els.optRestore.checked ? 'Se reabrirán tus pestañas al iniciar' : 'Se iniciará en el hub'); });
 els.optPowersaver.addEventListener('change', async () => { settings = await window.navirisApp.setSettings({ powerSaver: els.optPowersaver.checked }); els.optDormir.disabled = !settings.powerSaver; });

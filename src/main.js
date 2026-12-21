@@ -27,6 +27,7 @@ const { canalDeActualizacion } = require('./canal-actualizaciones');
 const firmas = require('./firmas'); // feed del actualizador y catálogo de addons firmados (se prueba en test/)
 const emergentes = require('./emergentes'); // ventanas emergentes solo con gesto (se prueba en test/)
 const archivosLocales = require('./archivos-locales'); // lo que puede cargar una página file:// (se prueba en test/)
+const peligros = require('./peligros'); // IP loggers, phishing y malware (se prueba en test/)
 const { creaDownloadTo } = require('./descarga-binarios');
 const { creaFantasma, ventanaEn, sitioNueva } = require('./fantasma-pestana'); // la pestaña que se lleva en la mano
 const { creaMarcosPago } = require('./marcos-pago'); // tarjetas en los marcos de pago de otro sitio
@@ -353,6 +354,7 @@ const DEFAULT_SETTINGS = {
   powerSaver: true,
   adblockEnabled: true,
   adblockWhitelist: [],
+  avisoPeligros: true,      // avisa antes de abrir IP loggers, phishing y malware (ver peligros.js)
   agentMode: false,
   updatesAuto: true,        // las actualizaciones se bajan solas; apagado = avisa y el usuario decide
   smartSearch: true,        // autocompletado inteligente de la barra
@@ -870,6 +872,26 @@ const YT_AD_PATHS = ['/pagead/', '/api/stats/ads', '/ptracking'];
    Cloudflare (y cualquier antifraude) lo lee como cliente falseado. Se calcula
    una vez y de aquí beben las cabeceras (main) y navigator.userAgentData (que
    fija el preload en cada web). */
+/* YOUTUBE CON EL UA DE ELECTRON (2026-12-20). A amigos de Dosa se les paraba el
+   video en Naviris y en Brave no. Medido con perfil nuevo, con el bloqueador
+   apagado y encendido: a los 25-60 s googlevideo deja de mandar video y contesta
+   solo con STREAM_PROTECTION_STATUS = 3 («hace falta verificar la integridad»);
+   tras 10 reintentos el reproductor da el error 5 y se vacía. Con el UA de Chrome
+   (UA_LIMPIO) YouTube exige esa verificación (BotGuard) y dentro de Electron no
+   se supera: falló 9 de 12 pasadas. Con el UA original de Electron no la pide:
+   0 de 8 fallos. Solo cambia el UA: probado también quitar la marca «Google
+   Chrome» de los client hints (3 de 4 fallos), el preload entero (3 de 4) y las
+   cabeceras (3 de 3); nada de eso influye.
+   Por eso YouTube (y su video) va con el UA original y el resto de la web sigue
+   con UA_LIMPIO: Cloudflare y el inicio de sesión de Google lo necesitan (ver
+   abajo), y accounts.youtube.com es inicio de sesión, así que se queda fuera. */
+const UA_ELECTRON = app.userAgentFallback;
+const esDeYouTube = (url) => {
+  let h = '';
+  try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) return false; h = u.hostname.toLowerCase(); } catch { return false; }
+  if (h === 'accounts.youtube.com') return false;
+  return /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|googlevideo\.com)$/.test(h);
+};
 const UA_BRUTO = app.userAgentFallback.replace(/\s(?:Naviris|Electron)\/\S+/g, '');
 const VERSION_COMPLETA = (UA_BRUTO.match(/Chrome\/([\d.]+)/) || [, '0.0.0.0'])[1];
 const VERSION_MAYOR = VERSION_COMPLETA.split('.')[0];
@@ -1018,6 +1040,8 @@ app.on('before-quit', (e) => {
   Promise.race([tareas, new Promise((r) => setTimeout(r, 8000))]).finally(() => app.quit());
 });
 
+const saltosPrincipales = new Map();   // webContentsId -> { de, a }: la última redirección de su página
+
 function setupSession(ses) {
   // UA de Chrome puro para navegar: el UA por defecto lleva los tokens
   // "Naviris/x" y "Electron/x", y los sitios que husmean el navegador no lo
@@ -1063,6 +1087,9 @@ function setupSession(ses) {
     for (const k of Object.keys(orig)) {
       // Puede llegar con cualquier combinación de mayúsculas según el origen.
       if (/^sec-ch-ua(-mobile|-platform)?$/i.test(k)) continue;   // se rehacen abajo
+      // Ver UA_ELECTRON. Fuera de YouTube, siempre UA_LIMPIO: la pestaña que viene
+      // de YouTube aún lleva su UA al pedir la página siguiente.
+      if (/^user-agent$/i.test(k)) { ponHints(); h[k] = esDeYouTube(details.url) ? UA_ELECTRON : UA_LIMPIO; continue; }
       if (/^(upgrade-insecure-requests|user-agent)$/i.test(k)) ponHints();
       if (/^sec-ch-ua-full-version-list$/i.test(k)) h[k] = UA_CH.marcasCompletas;
       else if (/^sec-ch-ua-full-version$/i.test(k)) h[k] = '"' + UA_CH.versionCompleta + '"';
@@ -1093,6 +1120,24 @@ function setupSession(ses) {
   ses.webRequest.onBeforeRequest((details, callback) => {
     // Va antes que nada: no depende del bloqueador (ver archivos-locales.js).
     if (archivosLocales.corta(details)) return callback({ cancel: true });
+    /* Webs peligrosas (ver peligros.js): tampoco dependen del bloqueador. La
+       página no llega a pedirse —un IP logger apunta tu IP con la propia
+       petición— y se avisa a la interfaz, que tapa la pestaña con el aviso.
+       Hace falta avisarla: con la navegación cortada Chromium se queda en la
+       página de antes y no dispara did-fail-load (medido). Lo que la página
+       pida a uno de esos dominios (la «imagen» de un logger metida en otra web)
+       se corta sin más. */
+    if (settings.avisoPeligros !== false) {
+      const peligro = peligros.revisa(details.url);
+      if (peligro) {
+        if (details.resourceType === 'mainFrame') {
+          const salto = saltosPrincipales.get(details.webContentsId);
+          peligros.apunta(details.url, peligro, salto && salto.a === details.url ? salto.de : null);
+          try { details.webContents?.hostWebContents?.send('peligro:cortado', details.webContentsId, details.url, peligros.infoDe(details.url)); } catch { /* pestaña cerrándose */ }
+        }
+        return callback({ cancel: true });
+      }
+    }
     // La lista blanca (y Spotify, abajo) miran la PÁGINA de la pestaña, no el
     // referrer: con "no-referrer", o desde un iframe de terceros, el referrer
     // no es el sitio y se seguía bloqueando en un sitio que el usuario permitió.
@@ -1185,6 +1230,14 @@ function setupSession(ses) {
       }
     } catch { /* URL no válida */ }
     callback({});
+  });
+
+  // De dónde viene cada redirección de una página: el aviso de web peligrosa
+  // dice «llegaste desde bit.ly/…» (ver peligros.js).
+  ses.webRequest.onBeforeRedirect((d) => {
+    if (d.resourceType !== 'mainFrame' || !d.webContentsId) return;
+    saltosPrincipales.set(d.webContentsId, { de: d.url, a: d.redirectURL });
+    if (saltosPrincipales.size > 200) saltosPrincipales.delete(saltosPrincipales.keys().next().value);
   });
 
   // Un solo onHeadersReceived (Electron solo admite uno por sesión): (a) relaja el CSP
@@ -2621,6 +2674,15 @@ app.on('web-contents-created', (_event, contents) => {
     }
     suppressWebAuthn(contents);
     atajosDeWebview(contents);
+    /* El navigator.userAgent de la página, a juego con la cabecera (ver
+       UA_ELECTRON): YouTube lo copia al contexto de sus peticiones. Se cambia al
+       empezar cada navegación del documento principal, solo si cambia. */
+    let uaPuesto = UA_LIMPIO;
+    contents.on('did-start-navigation', (_e, url, enDocumento, principal) => {
+      if (!principal || enDocumento) return;
+      const ua = esDeYouTube(url) ? UA_ELECTRON : UA_LIMPIO;
+      if (ua !== uaPuesto) { uaPuesto = ua; try { contents.setUserAgent(ua); } catch { /* cerrándose */ } }
+    });
     // Página que no contesta (un bucle de JavaScript): la interfaz ofrece cerrarla.
     // Con un diálogo suyo abierto no cuenta: está esperando la respuesta, no colgada.
     contents.on('unresponsive', () => {
@@ -3366,6 +3428,76 @@ ipcMain.handle('navegador:estado', soloUI(async () => {
 // Windows 10 se queda en la lista general). El nombre es el de RegisteredApplications.
 ipcMain.handle('navegador:hacer-predeterminado', soloUI(() => shell.openExternal('ms-settings:defaultapps?registeredAppUser=Naviris').then(() => true, () => false)));
 ipcMain.handle('gpu:status', soloUI(() => app.getGPUFeatureStatus()));
+
+/* ---------- Webs peligrosas y destino real de los enlaces (ver peligros.js) ---------- */
+// Lo que pinta el aviso de una dirección que se cortó por peligrosa.
+ipcMain.handle('peligro:info', soloUI((_e, url) => peligros.infoDe(String(url || ''))));
+// «Entrar igualmente»: ese dominio deja de avisar hasta cerrar Naviris. Solo
+// desde la interfaz (soloUI): la página bloqueada no puede pulsarlo por ti.
+ipcMain.handle('peligro:permite', soloUI((_e, url) => peligros.permite(peligros.hostDe(String(url || '')))));
+
+/* A dónde lleva un enlace acortado (bit.ly, t.co…), para la burbuja de abajo a
+   la izquierda. Se siguen los saltos por detrás, en una sesión en memoria sin
+   cookies ni nada de las pestañas, y NUNCA se pide un dominio peligroso: un IP
+   logger apunta la IP con la propia petición, así que se para justo antes. Las
+   pasarelas con anuncios y cuenta atrás no se resuelven aquí (eso es Strainer). */
+const destinos = new Map();   // url -> { hora, resultado }
+/* Un salto: a dónde manda esta dirección, sin seguirla. net.fetch no sirve aquí:
+   con redirect 'manual' no deja leer el Location (medido: devolvía null).
+   net.request avisa de la redirección con su destino y se corta ahí. Si
+   contesta 200 con una página (t.co a los navegadores), se busca su meta
+   refresh o su location.replace en los primeros 64 KB. */
+function unSalto(url) {
+  return new Promise((resolve) => {
+    let fin = false;
+    const acaba = (v) => { if (fin) return; fin = true; clearTimeout(reloj); try { req.abort(); } catch { /* ya cerrada */ } resolve(v || null); };
+    const reloj = setTimeout(() => acaba(null), 5000);
+    const req = net.request({ url, method: 'GET', session: sesionEnlaces, redirect: 'manual', useSessionCookies: false });
+    req.setHeader('User-Agent', UA_LIMPIO);
+    req.on('redirect', (_codigo, _metodo, destino) => acaba(destino));
+    req.on('response', (r) => {
+      const tipo = String([].concat(r.headers['content-type'] || '')[0] || '');
+      if (r.statusCode !== 200 || !/html/i.test(tipo)) { acaba(null); return; }
+      let html = '';
+      r.on('data', (trozo) => { html += trozo.toString('latin1'); if (html.length > 65536) busca(); });
+      r.on('end', () => busca());
+      const busca = () => {
+        const m = html.match(/http-equiv=["']?refresh["']?[^>]*content=["'][^"']*url=([^"'>]+)/i) || html.match(/location\.replace\(["']([^"']+)["']\)/i);
+        acaba(m ? m[1].replace(/&amp;/g, '&') : null);
+      };
+    });
+    req.on('error', () => acaba(null));
+    req.end();
+  });
+}
+let sesionEnlaces = null;
+async function destinoDeEnlace(url) {
+  const peligroDe = (u) => (settings.avisoPeligros !== false ? peligros.revisa(u) : null);
+  const p0 = peligroDe(url);
+  if (p0) return { destino: url, peligro: p0.tipo, host: p0.host, saltos: 0 };
+  if (!peligros.esAcortador(url)) return null;
+  const guardado = destinos.get(url);
+  if (guardado && Date.now() - guardado.hora < 10 * 60 * 1000) return guardado.resultado;
+  if (!sesionEnlaces) sesionEnlaces = session.fromPartition('naviris-enlaces', { cache: false });
+  let actual = url, saltos = 0, resultado = null;
+  try {
+    while (saltos < 8) {
+      let siguiente = await unSalto(actual);
+      if (!siguiente) break;
+      siguiente = new URL(siguiente, actual).href;
+      saltos++;
+      actual = siguiente;
+      const p = peligroDe(actual);
+      if (p) { resultado = { destino: actual, peligro: p.tipo, host: p.host, saltos }; break; }
+      if (!peligros.esAcortador(actual)) break;
+    }
+  } catch { /* sin red o el acortador no contestó: se dice lo que se sepa */ }
+  if (!resultado) resultado = actual !== url ? { destino: actual, peligro: null, host: peligros.hostDe(actual), saltos } : null;
+  destinos.set(url, { hora: Date.now(), resultado });
+  if (destinos.size > 300) destinos.delete(destinos.keys().next().value);
+  return resultado;
+}
+ipcMain.handle('enlace:destino', soloUI((_e, url) => destinoDeEnlace(String(url || ''))));
 ipcMain.handle('clipboard:read', soloUI(async () => { try { return await clipboard.readText(); } catch { return ''; } }));
 
 // ---------- Gestor de contraseñas (safeStorage/DPAPI + Windows Hello) ----------
@@ -3550,7 +3682,9 @@ function saveCards(list) { try { escribeSeguro(cardsPath(), JSON.stringify(list)
 let cardSeq = Date.now();
 
 function cardBrand(num) {
+  if (/^(5018|5020|5038|5893|6304|6759|676[1-3])/.test(num)) return 'Maestro';
   if (/^4/.test(num)) return 'Visa';
+  if (/^62/.test(num)) return 'UnionPay';
   if (/^(5[1-5]|22[2-9]|2[3-6]|27[01]|2720)/.test(num)) return 'Mastercard';
   if (/^3[47]/.test(num)) return 'American Express';
   if (/^(6011|65|64[4-9])/.test(num)) return 'Discover';
@@ -3568,21 +3702,39 @@ function luhnOk(num) {
   return sum % 10 === 0;
 }
 
-ipcMain.handle('cards:list', soloUI(() => loadCards().map((c) => ({ id: c.id, brand: c.brand, last4: c.last4, holder: c.holder, expMonth: c.expMonth, expYear: c.expYear }))));
-ipcMain.handle('cards:add', soloUI((_e, { number, holder, expMonth, expYear }) => {
+/* Apodo, color de la tarjeta y su dirección de facturación (2026-12-21): lo
+   que se ve en el panel. El color, solo uno de los de la paleta; vacío = el de
+   su marca. La dirección es el id de una de direcciones.json. */
+const COLORES_TARJETA = ['', 'grafito', 'azul', 'lila', 'turquesa', 'verde', 'oro', 'naranja', 'rojo', 'rosa'];
+const metaTarjeta = (c) => ({ id: c.id, brand: c.brand, last4: c.last4, holder: c.holder, expMonth: c.expMonth, expYear: c.expYear, apodo: c.apodo || '', color: c.color || '', dirId: c.dirId || '' });
+ipcMain.handle('cards:list', soloUI(() => loadCards().map(metaTarjeta)));
+ipcMain.handle('cards:add', soloUI((_e, { id, number, holder, expMonth, expYear, apodo, color, dirId } = {}) => {
   if (!safeStorage.isEncryptionAvailable()) return { ok: false, error: 'Cifrado no disponible' };
-  const num = String(number || '').replace(/[\s-]/g, '');
-  if (!/^\d{12,19}$/.test(num)) return { ok: false, error: 'Número no válido' };
-  if (!luhnOk(num)) return { ok: false, error: 'El número no supera la comprobación (revísalo)' };
-  const m = parseInt(expMonth, 10), y = parseInt(expYear, 10);
-  if (!(m >= 1 && m <= 12) || !(y >= 2020 && y <= 2100)) return { ok: false, error: 'Caducidad no válida' };
   const list = loadCards();
-  const last4 = num.slice(-4);
-  const enc = safeStorage.encryptString(num).toString('base64');
-  // Misma tarjeta (mismos últimos 4 y marca): se actualiza en vez de duplicar
-  const existing = list.find((c) => c.last4 === last4 && c.brand === cardBrand(num));
-  if (existing) { existing.enc = enc; existing.holder = String(holder || ''); existing.expMonth = m; existing.expYear = y; }
-  else list.push({ id: 'card' + (++cardSeq), brand: cardBrand(num), last4, holder: String(holder || ''), expMonth: m, expYear: y, enc });
+  // Editar una guardada: el número solo cambia si se escribe uno nuevo.
+  const editando = id ? list.find((c) => c.id === id) : null;
+  if (id && !editando) return { ok: false, error: 'Esa tarjeta ya no está' };
+  const num = String(number || '').replace(/[\s-]/g, '');
+  if (!editando || num) {
+    if (!/^\d{12,19}$/.test(num)) return { ok: false, error: 'Número no válido' };
+    if (!luhnOk(num)) return { ok: false, error: 'El número no supera la comprobación (revísalo)' };
+  }
+  const m = parseInt(expMonth, 10), y0 = parseInt(expYear, 10), y = y0 < 100 ? 2000 + y0 : y0;
+  if (!(m >= 1 && m <= 12) || !(y >= 2020 && y <= 2100)) return { ok: false, error: 'Caducidad no válida' };
+  const meta = {
+    holder: String(holder || '').slice(0, 80), expMonth: m, expYear: y,
+    ...(apodo !== undefined ? { apodo: String(apodo || '').slice(0, 40) } : {}),
+    ...(color !== undefined ? { color: COLORES_TARJETA.includes(color) ? color : '' } : {}),
+    ...(dirId !== undefined ? { dirId: loadDirecciones().some((d) => d.id === dirId) ? dirId : '' } : {})
+  };
+  let existing = editando;
+  if (num) {
+    const enc = safeStorage.encryptString(num).toString('base64');
+    // Misma tarjeta (mismos últimos 4 y marca): se actualiza en vez de duplicar
+    existing = existing || list.find((c) => c.last4 === num.slice(-4) && c.brand === cardBrand(num));
+    if (existing) Object.assign(existing, { enc, brand: cardBrand(num), last4: num.slice(-4) }, meta);
+    else list.push({ id: 'card' + (++cardSeq), brand: cardBrand(num), last4: num.slice(-4), enc, apodo: '', color: '', dirId: '', ...meta });
+  } else Object.assign(existing, meta);
   saveCards(list);
   return { ok: true, updated: !!existing };
 }));
@@ -3593,7 +3745,9 @@ async function revealCard(id, reason) {
   if (!c) return { ok: false, error: 'no encontrada' };
   const verified = await verifyWindowsHello(reason);
   if (!verified) return { ok: false, error: 'verificacion cancelada' };
-  try { return { ok: true, number: safeStorage.decryptString(Buffer.from(c.enc, 'base64')), holder: c.holder, expMonth: c.expMonth, expYear: c.expYear }; }
+  // Con la tarjeta va su dirección de facturación, para rellenarla también.
+  const dir = c.dirId ? loadDirecciones().find((d) => d.id === c.dirId) || null : null;
+  try { return { ok: true, number: safeStorage.decryptString(Buffer.from(c.enc, 'base64')), holder: c.holder, expMonth: c.expMonth, expYear: c.expYear, direccion: dir }; }
   catch { return { ok: false, error: 'no se pudo descifrar' }; }
 }
 ipcMain.handle('cards:reveal', soloUI((_e, id) => revealCard(id, 'Naviris: verifica tu identidad para ver la tarjeta')));
@@ -3604,9 +3758,61 @@ ipcMain.handle('cards:fill-marco', soloUI(async (e, id, marco) => {
   if (!r.ok) return r;
   // Mientras se verificaba, el marco se pudo ir a otro sitio.
   if (marcosPago.sigue(marco, e.sender) !== m) return { ok: false, error: 'el marco cambió' };
-  return { ok: await marcosPago.rellena(m, { number: r.number, holder: r.holder, expMonth: r.expMonth, expYear: r.expYear }) };
+  // La dirección de facturación no va al marco (es de otro sitio): la pone la interfaz en la página.
+  return { ok: await marcosPago.rellena(m, { number: r.number, holder: r.holder, expMonth: r.expMonth, expYear: r.expYear }), direccion: r.direccion };
 }));
 ipcMain.handle('cards:fill', soloUI((_e, id) => revealCard(id, 'Naviris: verifica tu identidad para autorrellenar la tarjeta')));
+
+/* ---------- Direcciones (2026-12-21) ----------
+   Para rellenar envíos y la facturación de las tarjetas, como Chrome. Son datos
+   personales: el archivo entero va cifrado con safeStorage (DPAPI), pero verlas
+   o usarlas no pide Windows Hello (Chrome tampoco): no abren ninguna cuenta. */
+const dirsPath = () => path.join(app.getPath('userData'), ARCHIVOS + 'direcciones.json');
+const CAMPOS_DIR = { etiqueta: 30, nombre: 60, apellidos: 80, direccion: 120, piso: 60, cp: 12, ciudad: 60, provincia: 60, pais: 40, tel: 30, email: 100 };
+function loadDirecciones() {
+  try {
+    const j = JSON.parse(fs.readFileSync(dirsPath(), 'utf8'));
+    return JSON.parse(safeStorage.decryptString(Buffer.from(j.enc, 'base64')));
+  } catch { return []; }
+}
+function saveDirecciones(list) {
+  try { escribeSeguro(dirsPath(), JSON.stringify({ v: 1, enc: safeStorage.encryptString(JSON.stringify(list)).toString('base64') })); }
+  catch (e) { console.error('direcciones save', e); }
+}
+let dirSeq = Date.now();
+ipcMain.handle('dirs:list', soloUI(() => loadDirecciones()));
+ipcMain.handle('dirs:save', soloUI((_e, d = {}) => {
+  if (!safeStorage.isEncryptionAvailable()) return { ok: false, error: 'Cifrado no disponible' };
+  const limpia = {};
+  for (const [k, max] of Object.entries(CAMPOS_DIR)) limpia[k] = String(d[k] || '').replace(/\s+/g, ' ').trim().slice(0, max);
+  if (!limpia.nombre && !limpia.apellidos) return { ok: false, error: 'Falta el nombre' };
+  if (!limpia.direccion) return { ok: false, error: 'Falta la dirección' };
+  if (limpia.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpia.email)) return { ok: false, error: 'El email no es válido' };
+  const list = loadDirecciones();
+  let dir = d.id ? list.find((x) => x.id === d.id) : null;
+  if (d.id && !dir) return { ok: false, error: 'Esa dirección ya no está' };
+  if (dir) Object.assign(dir, limpia);
+  else { dir = { id: 'dir' + (++dirSeq), ...limpia, principal: !list.length }; list.push(dir); }
+  if (!dir.etiqueta) dir.etiqueta = dir.principal ? 'Casa' : 'Dirección ' + list.length;
+  saveDirecciones(list);
+  return { ok: true, id: dir.id };
+}));
+ipcMain.handle('dirs:principal', soloUI((_e, id) => {
+  const list = loadDirecciones();
+  if (!list.some((x) => x.id === id)) return { ok: false };
+  for (const x of list) x.principal = x.id === id;
+  saveDirecciones(list); return { ok: true };
+}));
+ipcMain.handle('dirs:delete', soloUI((_e, id) => {
+  const list = loadDirecciones().filter((x) => x.id !== id);
+  if (list.length && !list.some((x) => x.principal)) list[0].principal = true;
+  saveDirecciones(list);
+  // Las tarjetas que la usaban para facturar se quedan sin dirección.
+  const cards = loadCards(); let cambia = false;
+  for (const c of cards) if (c.dirId === id) { c.dirId = ''; cambia = true; }
+  if (cambia) saveCards(cards);
+  return { ok: true };
+}));
 
 /* ---------- Códigos de verificación en dos pasos (TOTP) ----------
    Mismo trato que las contraseñas y las tarjetas: el secreto se guarda cifrado
@@ -4525,6 +4731,11 @@ app.whenReady().then(async () => {
      carga antes de que la interfaz avise con 'ui:listo', y esto termina antes de
      que el hilo principal atienda nada más. */
   braveAdblock.init();
+  peligros.init(app.getPath('userData'), async (url) => {
+    const r = await net.fetch(url, { signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.text();
+  });
   // Lo que traía el arranque (o llegó mientras): pestañas nuevas detrás de la sesión restaurada.
   if (paraLaPrimera.length) urlPendiente.set(principal.id, paraLaPrimera.map((url) => ({ url, contenedor: null })));
   paraLaPrimera = null;

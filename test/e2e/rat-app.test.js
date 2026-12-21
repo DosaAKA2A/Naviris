@@ -62,7 +62,7 @@ test.before(async () => {
   for (const n of [RESTOS.viejo, RESTOS.ajeno, RESTOS.cookies]) fs.utimesSync(enTemp(n), haceDosHoras, haceDosHoras);
   log = path.join(perfil, 'naviris.log');
   const salida = fs.openSync(log, 'a');
-  app = spawn(ELECTRON, [REPO, '--user-data-dir=' + perfil, '--remote-debugging-port=' + PUERTO], { stdio: ['ignore', salida, salida], windowsHide: true });
+  app = spawn(ELECTRON, [REPO, '--user-data-dir=' + perfil, '--remote-debugging-port=' + PUERTO, '--mute-audio'], { stdio: ['ignore', salida, salida], windowsHide: true });
   const pagina = await hasta(async () => {
     try { return (await json('/json/list')).find((t) => t.type === 'page' && /^naviris:\/\/app\/index\.html/.test(t.url)); } catch { return null; }
   }, 60000, 'la ventana de Naviris');

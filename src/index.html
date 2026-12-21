@@ -145,12 +145,23 @@
         <!-- Página de error: la dirección no existe o no hay conexión (la rellena pintaFallo) -->
         <section id="fallo-pagina" class="hidden">
           <div class="fallo-inner">
+            <!-- Solo en el aviso de web peligrosa (ver peligros.js y pintaFallo) -->
+            <div id="fallo-ico" class="hidden" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/></svg></div>
             <h2 id="fallo-tit"></h2>
             <p id="fallo-motivo"></p>
             <p id="fallo-url"></p>
-            <button id="fallo-reintentar" type="button"><span data-ico="arrow-path"></span>Reintentar</button>
+            <div id="fallo-ficha" class="hidden"></div>
+            <div class="fallo-acciones">
+              <button id="fallo-reintentar" type="button"><span data-ico="arrow-path"></span>Reintentar</button>
+              <button id="fallo-volver" type="button" class="hidden">Volver a la página anterior</button>
+              <button id="fallo-entrar" type="button" class="fallo-enlace hidden">Entrar igualmente</button>
+              <button id="fallo-reportar" type="button" class="fallo-enlace fallo-reportar hidden">¿Es un error? Repórtalo</button>
+            </div>
           </div>
         </section>
+
+        <!-- A dónde lleva de verdad el enlace bajo el ratón (ver burbujaEnlace) -->
+        <div id="enlace-burbuja" class="hidden"></div>
 
         <!-- alert/confirm/prompt de la página y «abrir con otra aplicación»:
              tapa solo la pestaña que pregunta (la rellena pintaDialogo) -->
@@ -395,6 +406,7 @@
       <label class="menu-toggle"><span>Botones laterales del mouse<br /><small>Los de atrás y adelante</small></span><input type="checkbox" id="opt-mousenav" /></label>
       <label class="menu-toggle"><span>Burbuja para traducir<br /><small>Sale al seleccionar texto en una página · el clic derecho sigue teniendo «Traducir»</small></span><input type="checkbox" id="opt-traducir" /></label>
       <label class="menu-toggle"><span>Sonidos<br /><small>Al abrir Naviris, al terminar una descarga y en los recordatorios</small></span><input type="checkbox" id="opt-sonidos" /></label>
+      <label class="menu-toggle"><span>Avisar de webs peligrosas<br /><small>IP loggers, phishing y malware, con listas que se miran en tu equipo</small></span><input type="checkbox" id="opt-peligros" /></label>
       <label class="menu-toggle"><span>Bloquear claves de acceso<br /><small>Evita la ventana de Windows Hello · reinicia pestaña</small></span><input type="checkbox" id="opt-passkeys" /></label>
       <label class="menu-toggle"><span>Actualizaciones automáticas<br /><small>Se bajan solas y se instalan al cerrar · apagado: te avisa y decides tú</small></span><input type="checkbox" id="opt-updauto" /></label>
       <label class="menu-toggle"><span>Aceleración por GPU<br /><small>Requiere reiniciar</small></span><input type="checkbox" id="opt-gpu" /></label>
@@ -522,7 +534,7 @@
   <!-- ===== Panel de contraseñas ===== -->
   <aside id="pw-panel" class="hidden side-panel">
     <div class="mp-head"><span>Contraseñas</span><span class="mp-tools"><button id="pw-import" data-ico="arrow-down-tray" title="Importar desde CSV (Chrome, Brave, Opera…)"></button><button id="pw-addbtn" data-ico="plus" title="Añadir"></button><button id="pw-close" data-ico="x-mark" title="Cerrar"></button></span></div>
-    <div class="pw-tabs lp-tabs"><button id="pw-tab-pw" class="lp-tab active">Contraseñas</button><button id="pw-tab-cards" class="lp-tab">Tarjetas</button></div>
+    <div class="pw-tabs lp-tabs"><button id="pw-tab-pw" class="lp-tab active">Contraseñas</button><button id="pw-tab-cards" class="lp-tab">Tarjetas</button><button id="pw-tab-dirs" class="lp-tab">Direcciones</button></div>
     <div id="pw-sec-pw">
       <div class="pw-hint">Cifradas con tu cuenta de Windows. Ver una contraseña requiere <b>Windows Hello</b> (PIN o biometría).</div>
       <form id="pw-form" class="pw-form hidden">
@@ -534,17 +546,46 @@
       <div id="pw-list"></div>
     </div>
     <div id="pw-sec-cards" class="hidden">
-      <div class="pw-hint">Como en Opera o Brave: el número se guarda cifrado y autorrellenarlo o verlo requiere <b>Windows Hello</b>. El CVC nunca se guarda.</div>
-      <form id="card-form" class="pw-form hidden">
-        <input id="card-number" type="text" inputmode="numeric" placeholder="Número de la tarjeta" spellcheck="false" autocomplete="off" />
-        <input id="card-holder" type="text" placeholder="Titular (como aparece en la tarjeta)" spellcheck="false" />
-        <div class="card-exp-row">
-          <input id="card-month" type="text" inputmode="numeric" placeholder="MM" maxlength="2" autocomplete="off" />
-          <input id="card-year" type="text" inputmode="numeric" placeholder="AAAA" maxlength="4" autocomplete="off" />
+      <!-- Lista (miniatura en su color) y formulario Bento con la tarjeta en vista previa (Dosa, 2026-12-21) -->
+      <div id="card-list" class="tj-lista"></div>
+      <form id="card-form" class="tj-form hidden" autocomplete="off">
+        <div class="tj-vuelta"><button type="button" id="card-cancel" class="tj-atras" data-ico="chevron-left" title="Volver"></button><span id="card-form-tit">Nueva tarjeta</span></div>
+        <div id="card-preview" class="tj-card">
+          <input id="card-apodo" class="tj-apodo" type="text" placeholder="Apodo (ej. Débito BBVA)" maxlength="40" spellcheck="false" />
+          <span id="card-prev-num" class="tj-num">•••• ••••</span>
+          <span id="card-prev-marca" class="tj-marca"></span>
         </div>
-        <div class="pw-form-actions"><button type="button" id="card-cancel">Cancelar</button><button type="submit" class="primary-btn" style="width:auto;padding:8px 16px">Guardar</button></div>
+        <div class="tj-grid">
+          <label class="tj-tile tj-ancha"><span>Número</span><input id="card-number" type="text" inputmode="numeric" placeholder="0000 0000 0000 0000" spellcheck="false" autocomplete="off" /></label>
+          <label class="tj-tile"><span>Caduca</span><input id="card-exp" type="text" inputmode="numeric" placeholder="MM/AA" maxlength="5" autocomplete="off" /></label>
+          <label class="tj-tile tj-fila"><span>Titular</span><input id="card-holder" type="text" placeholder="Como sale en la tarjeta" spellcheck="false" /></label>
+          <div class="tj-tile tj-fila"><span>Color</span><div id="card-colores" class="tj-colores"></div></div>
+        </div>
+        <label class="tj-fact"><span class="tj-fact-ic" data-ico="home"></span><span class="tj-fact-tx"><b id="card-fact-tit">Sin dirección de facturación</b><small id="card-fact-sub">Elige una para rellenarla al pagar</small></span><span class="tj-fact-flecha" data-ico="chevron-down"></span><select id="card-dir" title="Dirección de facturación"></select></label>
+        <button type="submit" class="tj-guardar">Guardar tarjeta</button>
+        <div class="tj-pie">Cifrada en este equipo. Rellenarla o verla pide <b>Windows Hello</b>; el CVC no se guarda nunca.</div>
       </form>
-      <div id="card-list"></div>
+    </div>
+    <div id="pw-sec-dirs" class="hidden">
+      <div id="dir-lista" class="dir-lista"></div>
+      <form id="dir-form" class="tj-form hidden" autocomplete="off">
+        <div class="tj-vuelta"><button type="button" id="dir-cancel" class="tj-atras" data-ico="chevron-left" title="Volver"></button><span id="dir-form-tit">Nueva dirección</span><button type="button" id="dir-borrar" class="tj-borrar hidden">Borrar</button></div>
+        <div class="tj-grid">
+          <label class="tj-tile tj-fila"><span>Nombre de la dirección</span><input id="dir-etiqueta" type="text" placeholder="Casa, Trabajo…" maxlength="30" /></label>
+          <label class="tj-tile"><span>Nombre</span><input id="dir-nombre" type="text" autocomplete="off" /></label>
+          <label class="tj-tile"><span>Apellidos</span><input id="dir-apellidos" type="text" autocomplete="off" /></label>
+          <label class="tj-tile tj-fila"><span>Dirección</span><input id="dir-direccion" type="text" placeholder="Calle y número" autocomplete="off" /></label>
+          <label class="tj-tile"><span>Piso, puerta</span><input id="dir-piso" type="text" placeholder="Opcional" autocomplete="off" /></label>
+          <label class="tj-tile"><span>Código postal</span><input id="dir-cp" type="text" inputmode="numeric" autocomplete="off" /></label>
+          <label class="tj-tile"><span>Ciudad</span><input id="dir-ciudad" type="text" autocomplete="off" /></label>
+          <label class="tj-tile"><span>Provincia</span><input id="dir-provincia" type="text" autocomplete="off" /></label>
+          <label class="tj-tile"><span>País</span><input id="dir-pais" type="text" placeholder="España" autocomplete="off" /></label>
+          <label class="tj-tile"><span>Teléfono</span><input id="dir-tel" type="tel" autocomplete="off" /></label>
+          <label class="tj-tile tj-fila"><span>Email</span><input id="dir-email" type="email" placeholder="Opcional" autocomplete="off" /></label>
+        </div>
+        <button type="button" id="dir-principal" class="tj-secundario hidden">Usar como principal</button>
+        <button type="submit" class="tj-guardar">Guardar dirección</button>
+      </form>
     </div>
   </aside>
 
