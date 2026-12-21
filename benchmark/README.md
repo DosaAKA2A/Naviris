@@ -58,6 +58,7 @@ node benchmark/resumen.mjs  prueba
 | `cargas.mjs` | Carga hasta `load` y LCP de 10 sitios con caché vacía | 40 min |
 | `youtube.mjs` | 60 s de un video: CPU, memoria y frames perdidos | 20 min |
 | `bench.mjs` | Speedometer 3.1, JetStream 2.2 y MotionMark 1.3.1 | 2 h |
+| `interfaz.cjs` | Coste de la propia interfaz con páginas locales: arranque por tramos, 50 pestañas, navegación, reposo y fugas. Compara dos copias del código con pasadas intercaladas (uso en su cabecera) | 10–30 min |
 | `micro-adblock.cjs` | Coste del motor del bloqueador por consulta, en Node, sin navegador | segundos |
 | `resumen.mjs` | Junta todo en `trabajo/resultados-<etiqueta>.json` y saca las tablas de PERFORMANCE.md | — |
 
