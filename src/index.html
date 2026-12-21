@@ -13,6 +13,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' naviris-addon:; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; media-src 'self' data: https: blob:; font-src 'self'; connect-src 'self' https://naviris.site https://naviris-account.studio-iris2026.workers.dev https://naviris-party.studio-iris2026.workers.dev wss://naviris-party.studio-iris2026.workers.dev https://api.open-meteo.com https://ipapi.co https://ipwho.is https://get.geojs.io; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'" />
   <title>Naviris</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="funciones.css" />
 </head>
 <body>
 
@@ -371,6 +372,7 @@
       <button data-action="newtab">Nueva pestaña <span class="kbd">Ctrl+T</span></button>
       <button data-action="newwindow">Nueva ventana <span class="kbd">Ctrl+N</span></button>
       <button data-action="private">Nueva ventana privada <span class="kbd">Ctrl+Shift+N</span></button>
+      <button data-action="paleta">Buscar pestañas y acciones <span class="kbd">Ctrl+K</span></button>
       <button data-action="bookmarks">Ver todos los marcadores</button>
       <button data-action="toggle-bookmarks">Mostrar/ocultar barra de marcadores</button>
       <button data-action="borrar-datos">Borrar datos de navegación…</button>
@@ -598,6 +600,15 @@
 
   <!-- ===== Panel Loot (recompensas de auto-reclamo) ===== -->
 
+  <!-- ===== Paleta de comandos (Ctrl+K, renderer/paleta.js) ===== -->
+  <div id="paleta" class="hidden">
+    <div class="pal-caja" role="dialog" aria-modal="true" aria-label="Buscar pestañas y acciones">
+      <div class="pal-cabeza"><span class="pal-lupa" data-ico="magnifying-glass"></span><input id="paleta-campo" type="text" role="combobox" aria-expanded="true" aria-controls="paleta-lista" aria-autocomplete="list" aria-label="Buscar pestañas y acciones" placeholder="Busca una pestaña, un marcador o una acción" spellcheck="false" autocomplete="off" /></div>
+      <div id="paleta-lista" role="listbox" aria-label="Resultados"></div>
+      <div class="pal-pie" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> moverse</span><span><kbd>Intro</kbd> abrir</span><span><kbd>Mayús+Supr</kbd> cerrar la pestaña</span><span><kbd>Esc</kbd> salir</span></div>
+    </div>
+  </div>
+
   <!-- ===== Modales ===== -->
   <div id="dial-modal" class="modal hidden"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="dial-modal-tit"><h3 id="dial-modal-tit">Añadir acceso al hub</h3>
     <!-- Biblioteca de sitios conocidos: un clic y ya está (la pinta renderLibreria) -->
@@ -688,6 +699,7 @@
   <script src="hub-escala.js"></script>
   <script src="atajos.js"></script>
   <script src="buscadores.js"></script>
+  <script src="paleta.js"></script>
   <script src="migra-claves.js"></script>
   <script src="centro-rendimiento.js"></script>
   <!-- La interfaz: scripts clásicos que comparten el ámbito global (lo que uno declara lo ven
@@ -723,6 +735,7 @@
   <script src="renderer/actualizaciones.js" defer></script>
   <script src="renderer/centro.js" defer></script>
   <script src="renderer/buscar.js" defer></script>
+  <script src="renderer/paleta.js" defer></script>
   <script src="renderer/atajos-teclado.js" defer></script>
   <script src="renderer/arranque.js" defer></script>
   <script src="renderer/scroll.js" defer></script>

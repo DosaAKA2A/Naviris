@@ -50,7 +50,12 @@
     { k: ['F6'], mod: () => true, cmd: 'focus-url', reservado: true },
     { k: ['l'], mod: ctrl, cmd: 'focus-url', reservado: true },
     { k: ['d'], mod: alt, cmd: 'focus-url' },
-    { k: ['k', 'e'], mod: ctrl, cmd: 'focus-search' },
+    { k: ['e'], mod: ctrl, cmd: 'focus-search' },
+    // --- Paleta de comandos ---
+    // Ctrl+K lo ve antes la página, que puede tener el suyo (Docs, Slack,
+    // Discord); con Mayús es siempre de Naviris, también en esas webs.
+    { k: ['k'], mod: ctrl, cmd: 'paleta' },
+    { k: ['k'], mod: ctrlMayus, cmd: 'paleta', reservado: true },
     // --- Buscar en la página ---
     // Sin reservar, como en Chrome: Google Docs, Sheets, Notion o VS Code web
     // abren su propio buscador (Docs pinta el texto en un canvas y el de Naviris

@@ -31,7 +31,7 @@ test('los que faltaban (informe de huecos)', () => {
   assert.equal(comandoDe(ctrl('n')), 'new-window');
   assert.equal(comandoDe(ctrl('N', { shift: true })), 'new-private');
   assert.equal(comandoDe(ctrl('F4')), 'close-tab');
-  assert.equal(comandoDe(ctrl('k')), 'focus-search');
+  assert.equal(comandoDe(ctrl('k')), 'paleta');
   assert.equal(comandoDe(ctrl('e')), 'focus-search');
   assert.equal(comandoDe(ctrl('g')), 'find-next');
   assert.equal(comandoDe(ctrl('G', { shift: true })), 'find-prev');
@@ -65,13 +65,14 @@ test('con el foco en la web, main solo corta los reservados', () => {
   assert.equal(r(ctrl('t')), 'new-tab');
   assert.equal(r(ctrl('w')), 'close-tab');
   assert.equal(r(ctrl('n')), 'new-window');
+  assert.equal(r(ctrl('K', { shift: true })), 'paleta', 'Ctrl+Mayús+K vale también en Docs o Slack');
   assert.equal(r(t('F5')), 'reload');
   // La web los ve primero: Ctrl+K en Docs/Slack, Ctrl+S en un editor, Ctrl+G ir a línea…
   for (const i of [ctrl('f'), ctrl('k'), ctrl('e'), ctrl('s'), ctrl('g'), ctrl('u'), ctrl('p'), ctrl('PageDown'), ctrl('PageDown', { shift: true })]) {
     assert.equal(r(i), null, i.key);
   }
   // …pero si no los usa, el webview los reenvía y el renderer sí los atiende.
-  assert.equal(comandoDe(ctrl('k')), 'focus-search');
+  assert.equal(comandoDe(ctrl('k')), 'paleta');
 });
 
 test('con los atajos apagados solo quedan F11 y F12', () => {

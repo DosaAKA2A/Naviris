@@ -468,6 +468,11 @@ function duplicarTab(tab) {
   tabs.splice(tabs.findIndex((t) => t.id === tab.id) + 1, 0, nueva);
   renderTabs(true); saveSession();
 }
+// Las que repiten la dirección de otra (la primera de cada una se queda).
+function pestanasDuplicadas(lista) {
+  const vistas = new Set();
+  return lista.filter((t) => { const u = t.kind === 'web' ? (t.sleptUrl || t.url) : 'hub'; return vistas.has(u) || !vistas.add(u); });
+}
 function menuDePestana(e, tab) {
   e.preventDefault();
   const web = tab.kind === 'web';
@@ -477,9 +482,7 @@ function menuDePestana(e, tab) {
   const idx = vis.findIndex((t) => t.id === tab.id);
   const otras = vis.filter((t) => t.id !== tab.id && !t.pinned);
   const aLaDerecha = vis.slice(idx + 1).filter((t) => !t.pinned);
-  // Duplicadas: misma URL (la primera de cada URL sobrevive)
-  const vistas = new Set(); const duplicadas = [];
-  for (const t of vis) { const u = t.kind === 'web' ? (t.sleptUrl || t.url) : 'hub'; if (vistas.has(u)) duplicadas.push(t); else vistas.add(u); }
+  const duplicadas = pestanasDuplicadas(vis);
   // Cambiar de espacio puede cambiar de sesión (protegido): ver mudaDeSesion.
   // La mitad derecha de la pantalla dividida se va con ella: se deshace antes.
   const mueveA = (idEsp) => { if (tab.id === divId) salirDivision(); tab.espacio = idEsp; mudaDeSesion(tab); sigueEnEspacio(); renderTabs(true); saveSession(); };

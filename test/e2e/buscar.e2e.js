@@ -68,7 +68,8 @@ test('una página con buscador propio (Google Docs): Ctrl+F es suyo', async () =
 test('otro atajo sin reservar (Ctrl+K) también llega a la interfaz si la página no lo usa', async () => {
   const web = await abre(base + '/normal');
   await ctrl(web, 'k');
-  assert.equal(await ui().evalua('document.activeElement && document.activeElement.id'), 'urlbar');
+  assert.equal(await ui().evalua('document.activeElement && document.activeElement.id'), 'paleta-campo');
+  await ui().evalua('cierraPaleta()');
   web.cierra();
 });
 

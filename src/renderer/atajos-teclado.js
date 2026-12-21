@@ -93,6 +93,8 @@ function ejecutaAtajo(cmd) {
   try { ejecutaComando(cmd); } finally { movTeclado = false; }
 }
 function ejecutaComando(cmd) {
+  if (cmd === 'paleta') { abrePaleta(); return; }
+  cierraPaleta(false);   // con la paleta abierta, cualquier otro atajo la cierra
   if (cmd === 'reload') recargar(false);
   else if (cmd === 'reload-hard') recargar(true);
   else if (cmd === 'back') irAtras();
@@ -105,7 +107,7 @@ function ejecutaComando(cmd) {
   else if (cmd === 'close-tab') { const t = activeTab(); if (window.naviAtajos.cierraConAtajo(t)) closeTab(t.id); }
   else if (cmd === 'reopen-tab') reabrirCerrada();
   else if (cmd === 'focus-url') { els.urlbar.focus(); els.urlbar.select(); }
-  // Ctrl+K / Ctrl+E: la barra vacía, lista para buscar (Esc devuelve la dirección).
+  // Ctrl+E: la barra vacía, lista para buscar (Esc devuelve la dirección).
   else if (cmd === 'focus-search') { els.urlbar.focus(); els.urlbar.value = ''; renderSuggest(); }
   else if (cmd === 'pip') miniReproductor();
   else if (cmd.startsWith('addon-')) lanzaAtajoAddon(cmd.slice(6));

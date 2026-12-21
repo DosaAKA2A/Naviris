@@ -87,6 +87,7 @@ document.addEventListener('click', (e) => {
 els.menuPop.addEventListener('click', (e) => {
   const a = e.target.closest('button')?.dataset.action; if (!a) return; els.menuPop.classList.add('hidden');
   if (a === 'newtab') createTab(); if (a === 'newwindow') window.navirisApp.newWindow(); if (a === 'private') window.navirisApp.newPrivateWindow(); if (a === 'bookmarks') showBookmarkPage();
+  if (a === 'paleta') abrePaleta();
   if (a === 'borrar-datos') abreBorrarDatos();
   if (a === 'predeterminado') hacerPredeterminado();
   if (a === 'toggle-bookmarks') els.bookmarksBar.classList.toggle('hidden'); if (a === 'about') showAbout();
