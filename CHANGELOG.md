@@ -15,6 +15,18 @@ Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las
 - **Conexión segura primero**: las direcciones http se intentan antes por https, y si la web no puede, Naviris te avisa.
 - **Arreglado**: una pestaña que habías mirado mucho rato podía dormirse segundos después de cambiar a otra.
 
+## Android 4.0.0 · 21 de diciembre de 2026
+
+- **Tu ordenador en el móvil**: escanea el código de «Mis aparatos» y el móvil se convierte en su mando. Pausa, adelanta y cambia el volumen de lo que suena allí, y con «Seguir aquí» el video continúa en el móvil donde iba. También ves las pestañas del ordenador en vivo, y le mandas páginas, texto y archivos desde el botón Compartir de cualquier app. Necesita la 3.0.2-dev.6 o posterior en el ordenador.
+- **Pestañas del ordenador en la barra**: al escribir una dirección salen también las que tienes abiertas en él.
+- **La música sigue** con la pantalla apagada, con sus controles en la notificación.
+- **Pestañas privadas**, búsqueda entre pestañas y «cerrar todas» con vuelta atrás. Las pestañas siguen ahí al cerrar la app.
+- **Modo lectura** con lectura en voz alta, y tamaño del texto en todas las webs.
+- **La barra, abajo si quieres**, y deslizándola cambias de pestaña.
+- **Más protección**: aviso de webs peligrosas, enlaces sin rastreo, conexión segura primero y «Olvidar este sitio».
+- **Rat Tool** baja video hasta 1080p.
+- **Arreglado**: los textos rotos de Contraseñas y los botones que se veían dentro del minireproductor.
+
 ## 3.0.2-dev.5 · dev · 21 de diciembre de 2026
 
 - **Los videos de YouTube ya no se cortan** a los pocos segundos de empezar.
