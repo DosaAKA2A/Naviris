@@ -7,6 +7,7 @@ let updChosen = null;     // línea elegida ('stable'|'dev') mientras descarga
 let updReadyLine = null;  // línea ya descargada, lista para instalar
 let updAutoLista = null;  // versión estable bajada sola, esperando al cierre
 let updSoloWeb = null;    // versión sin firma válida: { version, web }, solo se baja a mano desde la web
+let updAlDia = null;      // versión más nueva que se baja justo antes de reiniciar
 let updBusy = false;
 const UPD_LABEL = { stable: 'Naviris', dev: 'NavirisDev' };
 function setUpd(text, cls) { updStatus.textContent = text; updStatus.className = cls || ''; }
@@ -99,12 +100,22 @@ window.navirisApp.onUpdateStatus((s) => {
     window.navirisApp.updateDownload();
   } else if (s.state === 'latest') {
     if (updChosen) { setUpd('Ya estás en la última versión de ' + UPD_LABEL[updChosen] + '.'); updBusy = false; updChosen = null; showChannels(); }
+  } else if (s.state === 'poniendo-al-dia') {
+    // Al pulsar «Reiniciar e instalar» había salido otra más nueva: se baja esa y se reinicia sola
+    updAlDia = s.version;
+    $('#menu-update').textContent = 'Bajando la ' + s.version + '…';
+    toast('Hay una más nueva, la ' + s.version + ': se baja esa y Naviris se reinicia solo');
+  } else if (s.state === 'al-dia-fallo') {
+    if (updAlDia) toast('No se pudo bajar la ' + updAlDia + '. Naviris lo volverá a intentar solo');
+    updAlDia = null; updAutoLista = null; updReadyLine = null;
+    $('#menu-update').classList.add('hidden'); $('#nav-menu').classList.remove('hay-update');
   } else if (s.state === 'downloading') {
+    if (updAlDia) $('#menu-update').textContent = 'Bajando la ' + updAlDia + '… ' + s.percent + '%';
     if (updChosen) { setUpd('Descargando ' + UPD_LABEL[updChosen] + '… ' + s.percent + '%'); updBar.classList.remove('hidden'); updBar.querySelector('i').style.width = s.percent + '%'; }
   } else if (s.state === 'downloaded') {
     if (!updChosen) {
-      if (!s.auto) return;
-      if (updAutoLista === s.version) return; // el reloj vuelve a mirar cada 2 h: avisar UNA vez
+      if (updAlDia || !s.auto) return;
+      if (updAutoLista === s.version) return; // el reloj vuelve a mirar cada media hora: avisar UNA vez
       updAutoLista = s.version; updReadyLine = /-dev/i.test(s.version) ? 'dev' : 'stable';
       marcaListaParaInstalar(s.version);
       toast('Naviris v' + s.version + ' lista: se instala sola al cerrar el navegador');
@@ -116,9 +127,9 @@ window.navirisApp.onUpdateStatus((s) => {
     const { btn } = updLineEls(updReadyLine); btn.textContent = 'Reiniciar e instalar'; btn.disabled = false;
   } else if (s.state === 'sin-firma') {
     const repetido = updSoloWeb && updSoloWeb.version === s.version;
-    updSoloWeb = { version: s.version, web: s.web };
+    updSoloWeb = { version: s.version, web: s.web }; updAlDia = null;
     if (updChosen || updBusy) { updBar.classList.add('hidden'); updBusy = false; updChosen = null; avisoSoloWeb(s.version); return; }
-    if (repetido) return; // el reloj vuelve a mirar cada 2 h: avisar UNA vez
+    if (repetido) return; // el reloj vuelve a mirar cada media hora: avisar UNA vez
     marcaActualizacion(s.version);
     $('#menu-update').textContent = 'Descargar la ' + s.version + ' desde la web';
     toast('Hay una versión nueva que no se pudo verificar: descárgala desde naviris.site');

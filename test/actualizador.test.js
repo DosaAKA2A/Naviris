@@ -19,7 +19,7 @@ const { AppUpdater } = require('electron-updater/out/AppUpdater');
 // El semver que usa electron-updater (no el de la raíz): compara con instanceof
 const semver = require(require.resolve('semver', { paths: [require.resolve('electron-updater')] }));
 const feed = require('../build/feed-actualizador');
-const { canalDeActualizacion } = require('../src/canal-actualizaciones');
+const { canalDeActualizacion, devsPublicadas, esMasNueva } = require('../src/canal-actualizaciones');
 const firmas = require('../src/firmas');
 
 // Clave de usar y tirar para firmar los feeds de prueba, como hace build/publish-release.js con la real
@@ -207,6 +207,15 @@ test('con el electron-updater real: lo que va a bajar pasa la firma; con el feed
     delete r.feeds['dev.yml.sig'];
     assert.match(await firmas.compruebaActualizacion(dev.info, { pide, clave: clavePub }), /no tiene firma/);
   } finally { await gh.cierra(); }
+});
+
+test('siempre la última: las dev salen por versión, no por el orden de la lista de GitHub', () => {
+  const atom = ['v3.0.2-dev.1', 'v3.0.2-dev.2', 'v3.0.2-dev.10', 'v3.0.2-dev.9', 'v3.0.1', 'v3.0.1-dev.2', 'v2.8.1-dev.16', 'moovin-tv-1']
+    .map((t) => `<entry><link rel="alternate" type="text/html" href="https://github.com/DosaAKA2A/Naviris/releases/tag/${t}"/><title>${t}</title></entry>`).join('\n');
+  assert.deepEqual(devsPublicadas(atom), ['v3.0.2-dev.10', 'v3.0.2-dev.9', 'v3.0.2-dev.2', 'v3.0.2-dev.1', 'v3.0.1-dev.2', 'v2.8.1-dev.16']);
+  assert.deepEqual(devsPublicadas('no es un atom'), []);
+  assert.ok(esMasNueva('3.0.2', '3.0.2-dev.10'));
+  assert.ok(!esMasNueva('3.0.2-dev.9', '3.0.2-dev.10'));
 });
 
 test('el publicador usa el feed comprobado, corre las pruebas antes y solo se salta con la variable documentada', () => {

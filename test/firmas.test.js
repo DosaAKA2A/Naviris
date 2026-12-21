@@ -106,10 +106,10 @@ test('el catálogo del repo está firmado con la clave de la app y cada huella e
 
 test('main.js no descarga ni instala sin pasar por la firma', () => {
   const main = fs.readFileSync(path.join(RAIZ, 'src', 'main.js'), 'utf8');
-  // electron-updater solo descarga desde descargaVerificada, después de comprobar el feed firmado
+  // electron-updater solo descarga desde bajaVerificada, después de comprobar el feed firmado
   const descargas = [...main.matchAll(/autoUpdater\.downloadUpdate\(\)/g)].map((m) => m.index);
   assert.equal(descargas.length, 1);
-  const dv = main.indexOf('async function descargaVerificada()');
+  const dv = main.indexOf('async function bajaVerificada()');
   assert.ok(dv > 0 && descargas[0] > dv && descargas[0] > main.indexOf('firmas.compruebaActualizacion(info', dv));
   assert.equal(main.match(/autoUpdater\.autoDownload = (\w+)/)[1], 'false');
   // Los addons: catálogo verificado y huella del código antes de escribirlo

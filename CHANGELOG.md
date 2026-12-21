@@ -2,6 +2,12 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.7 · dev · 21 de diciembre de 2026
+
+- **Directo a la última**: Naviris ya no se actualiza versión a versión. Si sale otra mientras hay una esperando a instalarse, la sustituye, y al pulsar «Reiniciar e instalar» comprueba antes que sea la más nueva. Busca cada media hora.
+- **Accesos iguales**: todos los logos del inicio van en el mismo cuadrado, del mismo tamaño y tono. Reddit, YouTube, Pinterest y MOOVIN tienen dibujo nuevo, y las webs sin logo propio se adaptan al tema.
+- **Primera pestaña recta**: baja alineada con el borde de la ventana, sin el escalón de la esquina.
+
 ## 3.0.2-dev.6 · dev · 21 de diciembre de 2026
 
 - **Mis aparatos**: conecta el móvil escaneando un código, sin escribir nada. Desde el ordenador ves sus pestañas, le mandas páginas, texto y archivos de hasta 100 MB, manejas el video que suena en él y lo sigues aquí en el segundo en que iba. Y al revés desde el móvil. Va cifrado de un aparato a otro: el servidor no puede leer nada. También sirve entre dos ordenadores. Las ventanas privadas y los espacios con contraseña no se comparten.

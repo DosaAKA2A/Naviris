@@ -22,7 +22,7 @@ const { spawn } = require('child_process');
 const braveAdblock = require('./adblock');
 const { conservaCookiesDeSesion, cookiesParticionadas } = require('./sesiones');
 const { migraPerfil, migraCarpetaV1, migraNombre, sesionPendiente, migraSesion, PART_NAVIRIS } = require('./migraciones');
-const { canalDeActualizacion } = require('./canal-actualizaciones');
+const { canalDeActualizacion, esMasNueva, devsPublicadas } = require('./canal-actualizaciones');
 const firmas = require('./firmas'); // feed del actualizador y catálogo de addons firmados (se prueba en test/)
 const emergentes = require('./emergentes'); // ventanas emergentes solo con gesto (se prueba en test/)
 const archivosLocales = require('./archivos-locales'); // lo que puede cargar una página file:// (se prueba en test/)
@@ -3409,9 +3409,9 @@ ipcMain.handle('settings:set', soloUI((_e, patch) => {
     if (icono) for (const w of BrowserWindow.getAllWindows()) w.setIcon(icono);
     iconoAccesos();
   }
-  // Al volver a automático no se espera al reloj de 2 h: se mira ya, y si hay
+  // Al volver a automático no se espera al reloj: se mira ya, y si hay
   // versión nueva se baja sola como en cualquier arranque.
-  if ('updatesAuto' in patch && settings.updatesAuto && app.isPackaged) { chequeoSilencioso = true; cargaActualizador().checkForUpdates().catch(() => {}); }
+  if ('updatesAuto' in patch && settings.updatesAuto && app.isPackaged) { buscaSola(); }
   // El muro de edad de X no necesita nada aquí: el renderer recarga la pestaña de X
   // al mover el ajuste y el preload consulta 'x:age-gate-on' en cada carga.
   return settings;
@@ -4521,6 +4521,44 @@ function applyUpdateChannel() {
   autoUpdater.allowPrerelease = canal.allowPrerelease;
   autoUpdater.allowDowngrade = canal.allowDowngrade; // va DESPUÉS: el setter de channel lo toca
 }
+/* SIEMPRE LA ÚLTIMA, SIN ESCALONES (Dosa, 2026-12-21). Antes de cada búsqueda se
+   apunta el feed a la versión más alta de su línea, no a la primera de la lista
+   de GitHub (ver devsPublicadas). Una recién subida puede tener el tag y no el
+   feed todavía: se pasa a la siguiente. Si algo falla, busca electron-updater
+   por su cuenta, como siempre. La línea que el usuario eligió a mano manda
+   mientras Naviris siga abierto. */
+const RELEASES_WEB = 'https://github.com/DosaAKA2A/Naviris/releases';
+let lineaElegida = null;
+async function apuntaALaUltima() {
+  applyUpdateChannel();
+  if (lineaElegida) {
+    autoUpdater.channel = lineaElegida === 'dev' ? 'dev' : 'latest';
+    autoUpdater.allowPrerelease = lineaElegida === 'dev';
+    autoUpdater.allowDowngrade = true;
+  }
+  let feed = { provider: 'github', owner: 'DosaAKA2A', repo: 'Naviris' };
+  if (autoUpdater.channel === 'dev') {
+    try {
+      const pide = (url) => net.fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+      const r = await pide(RELEASES_WEB + '.atom');
+      for (const tag of (r.ok ? devsPublicadas(await r.text()) : []).slice(0, 3)) {
+        const url = RELEASES_WEB + '/download/' + encodeURIComponent(tag) + '/';
+        if (!(await pide(url + 'dev.yml')).ok) continue;
+        feed = { provider: 'generic', url, channel: 'dev' };
+        break;
+      }
+    } catch { /* sin red: ya fallará la búsqueda */ }
+  }
+  autoUpdater.setFeedURL(feed);
+}
+// La búsqueda del arranque y del reloj. También con una versión ya bajada: si ha
+// salido otra, la sustituye, y al cerrar se instala solo la última.
+async function buscaSola() {
+  cargaActualizador();
+  if (descargaEnCurso || instalando) return;
+  chequeoSilencioso = true;
+  try { await apuntaALaUltima(); if (chequeoSilencioso) await autoUpdater.checkForUpdates(); } catch { /* se reintenta en la siguiente */ }
+}
 // Traduce cualquier error del updater a un mensaje CORTO y genérico. NUNCA expone rutas
 // locales, el nombre de usuario ni stack traces (electron-updater los vuelca crudos, y
 // eso filtraba datos como C:\Users\<usuario>\...). Solo se muestra este texto seguro.
@@ -4562,26 +4600,40 @@ function actualizacionSolaPermitida() {
    descarga ni se instala, y la interfaz manda a bajarla a mano desde la web. */
 const WEB_DESCARGA = 'https://naviris.site/#descargar';
 let ultimaInfo = null;   // lo que electron-updater descargaría ahora mismo
-async function descargaVerificada() {
+let descargaEnCurso = null;
+function descargaVerificada() {
+  if (!descargaEnCurso) descargaEnCurso = bajaVerificada().finally(() => { descargaEnCurso = null; });
+  return descargaEnCurso;
+}
+async function bajaVerificada() {
   const info = ultimaInfo;
   let motivo;
   try { motivo = await firmas.compruebaActualizacion(info, { pide: (url) => net.fetch(url) }); }
   catch (e) { broadcast('update:status', { state: 'error', message: friendlyUpdateError(e), auto: bajandoSolo }); throw e; }
   // Si mientras tanto apareció otra versión, se comprueba esa: se descarga la última que se encontró
-  if (info !== ultimaInfo) return descargaVerificada();
+  if (info !== ultimaInfo) return bajaVerificada();
   if (motivo) {
     console.log('[Naviris] actualización a la ' + (info && info.version) + ' rechazada: ' + motivo);
     broadcast('update:status', { state: 'sin-firma', version: info && info.version, web: WEB_DESCARGA, auto: bajandoSolo });
     throw new Error('sin firma: ' + motivo);
   }
-  return autoUpdater.downloadUpdate();
+  // Bajando una más nueva que la que ya estaba lista: si se cierra a medias no se
+  // instala la vieja; al abrir se baja directamente la última.
+  if (updLista) autoUpdater.autoInstallOnAppQuit = false;
+  try { return await autoUpdater.downloadUpdate(); }
+  catch (e) { updLista = null; throw e; }
+  finally { autoUpdater.autoInstallOnAppQuit = !ES_PORTABLE; }
 }
-// Con una lista para instalar ya no se comprueba más: instalará al cerrar.
-let updYaLista = false;
+let updLista = null;      // versión ya bajada, que se instala al cerrar
+let instalando = false;   // «Reiniciar e instalar» en marcha
 function escuchaActualizador() {
   autoUpdater.on('checking-for-update', () => broadcast('update:status', { state: 'checking' }));
   autoUpdater.on('update-available', (info) => {
     ultimaInfo = info;
+    if (info.version === updLista) { // ya está bajada: no hay nada nuevo que decir
+      if (!chequeoSilencioso) broadcast('update:status', { state: 'downloaded', version: updLista, auto: false });
+      return;
+    }
     const sola = chequeoSilencioso && actualizacionSolaPermitida();
     broadcast('update:status', { state: 'available', version: info.version, auto: sola });
     if (sola && !bajandoSolo) {
@@ -4593,9 +4645,12 @@ function escuchaActualizador() {
     }
   });
   autoUpdater.on('update-not-available', (info) => broadcast('update:status', { state: 'latest', version: info.version }));
-  autoUpdater.on('update-downloaded', () => { updYaLista = true; });
   autoUpdater.on('download-progress', (p) => broadcast('update:status', { state: 'downloading', percent: Math.round(p.percent), auto: bajandoSolo }));
-  autoUpdater.on('update-downloaded', (info) => broadcast('update:status', { state: 'downloaded', version: info.version, auto: bajandoSolo }));
+  autoUpdater.on('update-downloaded', (info) => {
+    updLista = info.version;
+    broadcast('update:status', { state: 'downloaded', version: info.version, auto: bajandoSolo });
+    bajandoSolo = false; // la siguiente que salga también se baja sola
+  });
   autoUpdater.on('error', (err) => broadcast('update:status', { state: 'error', message: friendlyUpdateError(err), auto: bajandoSolo }));
 }
 
@@ -4607,21 +4662,6 @@ function escuchaActualizador() {
    con lo que estás probando. Se quitó. Si hace falta que quien está en dev
    reciba algo, se publica en DEV. */
 
-/* Comparador de versiones propio (2.7.5-dev.3 → [2,7,5,0,3]). El cuarto número
-   pone la estable por delante de sus propias dev: 2.7.5 gana a 2.7.5-dev.9. */
-function trozosVersion(v) {
-  const m = /^(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z]+\.?(\d+))?$/.exec(String(v || ''));
-  if (!m) return null;
-  const pre = m[4] !== undefined;
-  return [+m[1], +m[2], +m[3], pre ? 0 : 1, pre ? +m[4] : 0];
-}
-function esMasNueva(a, b) {
-  const x = trozosVersion(a), y = trozosVersion(b);
-  if (!x) return false;
-  if (!y) return true;
-  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i];
-  return false;
-}
 // Lo último que el selector le enseñó al usuario, con su tag, para instalar
 // EXACTAMENTE eso y no lo que el actualizador decida por su cuenta.
 let lineasVistas = { stable: null, dev: null };
@@ -4673,6 +4713,7 @@ ipcMain.handle('update:choose', soloUI(async (_e, line) => {
   chequeoSilencioso = false;
   cargaActualizador();
   const dev = line === 'dev';
+  lineaElegida = dev ? 'dev' : 'stable';
   autoUpdater.channel = dev ? 'dev' : 'latest';
   autoUpdater.allowPrerelease = dev;
   /* SE INSTALA LO QUE SE ENSEÑÓ, NO LO QUE EL ACTUALIZADOR ENCUENTRE. Con el
@@ -4717,7 +4758,28 @@ ipcMain.handle('update:download', soloUI(async () => { cargaActualizador(); try 
    vez); a partir de ahí todas son silenciosas. Y las instalaciones nuevas ya no
    pueden elegir carpeta: eso es exactamente lo que se cambia por no tener
    ventana. */
-ipcMain.on('update:install', soloUI(() => cargaActualizador().quitAndInstall(true, true)));
+/* Antes de reiniciar se mira si ha salido otra desde que se bajó la que está
+   lista: si la hay, se baja esa y se instala directamente. Sin red, o si GitHub
+   tarda, se instala la que está. */
+ipcMain.on('update:install', soloUI(async () => {
+  cargaActualizador();
+  if (instalando) return;
+  instalando = true;
+  try {
+    if (descargaEnCurso) await descargaEnCurso;
+    else if (updLista) {
+      chequeoSilencioso = true;
+      const busca = apuntaALaUltima().then(() => autoUpdater.checkForUpdates()).catch(() => null);
+      const r = await Promise.race([busca, new Promise((ok) => setTimeout(ok, 12000, null))]);
+      if (r && r.isUpdateAvailable && r.updateInfo.version !== updLista) {
+        broadcast('update:status', { state: 'poniendo-al-dia', version: r.updateInfo.version });
+        await descargaVerificada();
+      }
+    }
+    autoUpdater.quitAndInstall(true, true);
+  } catch (e) { if (!/^sin firma/.test(e && e.message)) broadcast('update:status', { state: 'al-dia-fallo' }); } // sin firma ya se ha avisado
+  finally { instalando = false; }
+}));
 
 /* ---------- Novedades tras actualizar ----------
    La otra mitad de la experiencia tipo Opera GX: si te actualizas sin enterarte,
@@ -4809,14 +4871,13 @@ app.whenReady().then(async () => {
   splashProgreso(48);
   // Comprobación silenciosa al arrancar (solo en versión instalada): cada
   // línea baja la suya y se instala al cerrar. Y MIENTRAS el navegador siga
-  // abierto se vuelve a mirar cada 2 horas: antes solo se miraba al arrancar,
+  // abierto se vuelve a mirar cada media hora: antes solo se miraba al arrancar,
   // y quien no cierra nunca el navegador no se enteraba de nada — publicamos
   // un arreglo y los usuarios con la sesión abierta se quedaron con el fallo
   // (2026-08-18). Al encontrarla, la notificación de "lista" sale en vivo.
   if (app.isPackaged) {
-    const mira = () => { if (updYaLista) return; chequeoSilencioso = true; cargaActualizador().checkForUpdates().catch(() => {}); };
-    setTimeout(mira, 4000);   // con la ventana ya a la vista: cargar el actualizador no compite con el arranque
-    setInterval(mira, 2 * 3600 * 1000);
+    setTimeout(buscaSola, 4000);   // con la ventana ya a la vista: cargar el actualizador no compite con el arranque
+    setInterval(buscaSola, 30 * 60 * 1000);
   }
   // ¿Se actualizó desde la última vez? Entonces la interfaz enseñará qué cambió.
   revisaVersionInstalada();
