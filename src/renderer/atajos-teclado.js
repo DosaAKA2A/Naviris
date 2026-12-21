@@ -30,6 +30,7 @@ window.addEventListener('keydown', (e) => {
     // Y los menús y popovers del riel y de la barra, como en Chrome.
     if ([els.menuPop, els.shieldPop, sitePop, els.ratPop, els.resPop, els.lootPanel, els.espPop, els.bmPop].some((p) => !p.classList.contains('hidden')) || folderPop) { cerrarPopsHerramientas(); return; }
     if (cerrarBuscar()) return;
+    if (cierraLector()) return;
     if (cierraMenusHub()) return;
     if (cierraNovedadesPagina()) return;
     if (cierraCentro()) return;
@@ -95,7 +96,8 @@ function ejecutaAtajo(cmd) {
 function ejecutaComando(cmd) {
   if (cmd === 'paleta') { abrePaleta(); return; }
   cierraPaleta(false);   // con la paleta abierta, cualquier otro atajo la cierra
-  if (cmd === 'reload') recargar(false);
+  if (cmd === 'lector') alternaLector();
+  else if (cmd === 'reload') recargar(false);
   else if (cmd === 'reload-hard') recargar(true);
   else if (cmd === 'back') irAtras();
   else if (cmd === 'forward') irAdelante();

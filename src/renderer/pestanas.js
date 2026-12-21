@@ -320,6 +320,7 @@ function attachWebview(tab, url) {
   });
   wv.addEventListener('did-navigate', onNav);
   wv.addEventListener('did-navigate-in-page', onNav);
+  vigilaLector(tab, wv);   // el botón del modo lectura (lector.js)
   // Buscar en la página: el recuento llega por evento, no en la llamada.
   wv.addEventListener('found-in-page', onEncontrado);
   wv.addEventListener('did-navigate', () => { if (tab.id === activeId) reiniciaBusqueda(); });
@@ -402,6 +403,7 @@ function activateTab(id) {
   renderTabs(); syncNavUI(); applyResponsive(); updateLootUI();
   if (!els.mediaPanel.classList.contains('hidden')) collectMedia();
   pintaFallo();
+  pintaLector();
   pintaDialogo();
   // El muro de YouTube que salió con la pestaña de fondo, si sigue en ese video.
   if (tab.muroPendiente) {

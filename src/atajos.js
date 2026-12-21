@@ -78,6 +78,8 @@
     { k: ['j'], mod: ctrl, cmd: 'downloads', reservado: true },
     { k: ['h'], mod: ctrl, cmd: 'history', reservado: true },
     { k: ['Delete'], mod: ctrlMayus, cmd: 'clear-data' },
+    // Modo lectura: F9, como en Firefox y Edge.
+    { k: ['F9'], mod: sola, cmd: 'lector' },
     // --- Ventana ---
     { k: ['F11'], mod: () => true, cmd: 'fullscreen', reservado: true },
     { k: ['F12'], mod: () => true, cmd: 'devtools', reservado: true },

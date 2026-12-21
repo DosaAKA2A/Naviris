@@ -37,6 +37,7 @@ function accionesPaleta() {
     a(tab && tab.pinned ? 'Soltar esta pestaña' : 'Fijar esta pestaña', 'pin', () => setPinned(tab, !tab.pinned), { si: web, claves: 'anclar pin' }),
     a('Copiar la dirección de esta página', 'link', () => copiarDireccion(tab), { si: web, claves: 'enlace url link' }),
     a('Guardar en marcadores', 'folder-plus', () => els.navStar.click(), { si: web, kbd: 'Ctrl+D', claves: 'favorito estrella' }),
+    a('Modo lectura', 'book-open', alternaLector, { si: web && (!!tab.articulo || !!tab.lector), kbd: 'F9', claves: 'leer artículo voz alta limpio' }),
     a('Buscar en esta página', 'magnifying-glass', abrirBuscar, { si: web, kbd: 'Ctrl+F' }),
     a('Recargar', 'arrow-path', () => recargar(false), { si: web, kbd: 'F5', claves: 'actualizar refrescar' }),
     a('Recargar sin caché', 'arrow-path', () => recargar(true), { si: web, kbd: 'Ctrl+Mayús+R', claves: 'forzar limpiar' }),

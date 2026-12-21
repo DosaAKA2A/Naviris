@@ -36,6 +36,7 @@ const iconoApp = require('./icono-app'); // el icono de la app según el tema (s
 const rat = require('./rat'); // Rat Tool: argumentos de yt-dlp, errores, binarios (se prueba en test/)
 const atajos = require('./atajos');             // tabla única de atajos (también la lee el renderer)
 const { creaHttpsPrimero, creaPregunta } = require('./https-primero'); // http:// se intenta antes por https:// (se prueba en test/)
+const lector = require('./lector-main'); // modo lectura: el artículo y sus imágenes (se prueba en test/)
 const { crearFreno } = require('./freno-recargas');
 const { aplicacionPara } = require('./externos');
 const abrirDesdeFuera = require('./abrir-desde-fuera'); // enlaces y archivos que llegan de Windows (se prueba en test/)
@@ -3456,6 +3457,16 @@ ipcMain.handle('navegador:estado', soloUI(async () => {
 // Windows 10 se queda en la lista general). El nombre es el de RegisteredApplications.
 ipcMain.handle('navegador:hacer-predeterminado', soloUI(() => shell.openExternal('ms-settings:defaultapps?registeredAppUser=Naviris').then(() => true, () => false)));
 ipcMain.handle('gpu:status', soloUI(() => app.getGPUFeatureStatus()));
+
+/* ---------- Modo lectura (ver lector.js) ---------- */
+// La pestaña `id`, solo si es de la ventana que pregunta.
+function pestanaSuya(e, id) {
+  const wc = webContents.fromId(Number(id) || 0);
+  return wc && !wc.isDestroyed() && wc.getType() === 'webview' && wc.hostWebContents?.id === e.sender.id ? wc : null;
+}
+ipcMain.handle('lector:mira', soloUI((e, id) => { const wc = pestanaSuya(e, id); return wc ? lector.mira(wc) : false; }));
+ipcMain.handle('lector:extrae', soloUI((e, id) => { const wc = pestanaSuya(e, id); return wc ? lector.extrae(wc) : null; }));
+ipcMain.handle('lector:imagen', soloUI((e, id, url) => { const wc = pestanaSuya(e, id); return wc ? lector.imagen(wc, String(url || '')) : ''; }));
 
 /* ---------- Webs peligrosas y destino real de los enlaces (ver peligros.js) ---------- */
 // Lo que pinta el aviso de una dirección que se cortó por peligrosa.

@@ -83,6 +83,7 @@
                  placeholder="Busca o escribe una dirección" />
           <!-- Sin foco: el dominio en blanco y la ruta en gris (pintaVistaUrl) -->
           <span id="url-vista" aria-hidden="true"><span class="uv-dom"></span><span class="uv-ruta"></span></span>
+          <button id="url-lector" type="button" class="hidden" title="Modo lectura (F9)" aria-label="Modo lectura" aria-pressed="false" data-ico="book-open"></button>
           <div id="suggest" class="hidden"></div>
         </div>
         <button id="nav-shield" title="Bloqueador de anuncios" data-ico="shield-half"></button>
@@ -159,6 +160,27 @@
               <button id="fallo-reportar" type="button" class="fallo-enlace fallo-reportar hidden">¿Es un error? Repórtalo</button>
             </div>
           </div>
+        </section>
+
+        <!-- Modo lectura: tapa la página de la pestaña activa (renderer/lector.js) -->
+        <section id="lector" class="hidden" aria-label="Modo lectura">
+          <div class="lec-barra">
+            <button id="lec-cerrar" type="button" title="Salir del modo lectura (Esc)" aria-label="Salir del modo lectura" data-ico="arrow-left"></button>
+            <span class="lec-hueco"></span>
+            <div class="lec-voz" role="group" aria-label="Lectura en voz alta">
+              <button id="lec-leer" type="button"><span class="lec-ic" data-ico="speaker-wave"></span><span id="lec-leer-tx">Leer en voz alta</span></button>
+              <button id="lec-parar" type="button" class="hidden" title="Parar" aria-label="Parar la lectura" data-ico="stop"></button>
+            </div>
+            <button id="lec-ajustes" type="button" title="Letra, ancho y color" aria-label="Letra, ancho y color" aria-expanded="false" aria-controls="lec-pop">Aa</button>
+            <div id="lec-pop" class="hidden" role="group" aria-label="Aspecto del modo lectura">
+              <div class="lec-fila"><span>Letra</span><div class="lec-letra"><button id="lec-menos" type="button" aria-label="Letra más pequeña" data-ico="minus"></button><b id="lec-tam"></b><button id="lec-mas" type="button" aria-label="Letra más grande" data-ico="plus"></button></div></div>
+              <div class="lec-fila"><span id="lec-l-ancho">Ancho</span><div class="lec-seg" role="radiogroup" aria-labelledby="lec-l-ancho" data-que="ancho"><button type="button" role="radio" data-v="estrecho">Estrecho</button><button type="button" role="radio" data-v="medio">Medio</button><button type="button" role="radio" data-v="amplio">Amplio</button></div></div>
+              <div class="lec-fila"><span id="lec-l-tema">Color</span><div class="lec-seg" role="radiogroup" aria-labelledby="lec-l-tema" data-que="tema"><button type="button" role="radio" data-v="claro">Claro</button><button type="button" role="radio" data-v="sepia">Sepia</button><button type="button" role="radio" data-v="oscuro">Oscuro</button></div></div>
+              <label class="lec-fila"><span>Voz</span><select id="lec-voces"></select></label>
+              <label class="lec-fila"><span>Velocidad</span><select id="lec-ritmo"><option value="0.8">Lenta</option><option value="1">Normal</option><option value="1.25">Rápida</option><option value="1.5">Muy rápida</option></select></label>
+            </div>
+          </div>
+          <div id="lec-scroll" tabindex="-1"><article id="lec-hoja"><header><p id="lec-sitio"></p><h1 id="lec-tit"></h1><p id="lec-datos"></p></header><div id="lec-cuerpo"></div></article></div>
         </section>
 
         <!-- A dónde lleva de verdad el enlace bajo el ratón (ver burbujaEnlace) -->
@@ -703,6 +725,7 @@
   <script src="buscadores.js"></script>
   <script src="paleta.js"></script>
   <script src="enlaces-limpios.js"></script>
+  <script src="lector.js"></script>
   <script src="migra-claves.js"></script>
   <script src="centro-rendimiento.js"></script>
   <!-- La interfaz: scripts clásicos que comparten el ámbito global (lo que uno declara lo ven
@@ -739,6 +762,7 @@
   <script src="renderer/centro.js" defer></script>
   <script src="renderer/buscar.js" defer></script>
   <script src="renderer/navegacion-segura.js" defer></script>
+  <script src="renderer/lector.js" defer></script>
   <script src="renderer/paleta.js" defer></script>
   <script src="renderer/atajos-teclado.js" defer></script>
   <script src="renderer/arranque.js" defer></script>
