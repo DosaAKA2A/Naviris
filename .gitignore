@@ -18,3 +18,6 @@ diseno/
 .dev.vars
 **/.dev.vars
 !test/ayudas/localstorage-file/*.log
+
+# Temporales de wrangler
+.wrangler/

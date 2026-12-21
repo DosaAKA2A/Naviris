@@ -1,0 +1,22 @@
+name = "naviris-enlace"
+# Cuenta de Studio Iris: sin esto, un token del entorno manda el despliegue a otra cuenta.
+account_id = "3c4b0210e56bcb194140be2d6a491cc9"
+main = "worker.js"
+compatibility_date = "2026-07-01"
+
+# El MISMO almacén que naviris-account: de aquí solo se usan las sesiones (tok:…).
+[[kv_namespaces]]
+binding = "SYNC"
+id = "12a885b27b70493b8b650b48ce83a9e0"
+
+[[durable_objects.bindings]]
+name = "ENLACE"
+class_name = "Enlace"
+
+[[durable_objects.bindings]]
+name = "PAREJA"
+class_name = "Pareja"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Enlace", "Pareja"]
