@@ -86,7 +86,7 @@
   --cal-hoy-bg: #ffffff; --cal-hoy-fg: #111111;
   --tile-letter: #ffffff; --tile-mono: #e6e6e6; --dial-add-line: #2b2b2b;
   --wx-ic: #d0d0d0;
-  --fav-filter: grayscale(1) brightness(1.5);
+  --fav-filter: grayscale(1) brightness(1.5); --fav-cuadro: grayscale(1) brightness(.45); --fav-negro: grayscale(1); --fav-oscuro: grayscale(1) invert(1); --letra-cuadro: #1d1d20;
   /* Controles nativos (desplegables, selector de hora, casillas) en el estilo del tema */
   color-scheme: dark;
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -142,7 +142,7 @@
   --cal-hoy-bg: #26262e; --cal-hoy-fg: #ffffff;
   --tile-letter: #46243a; --tile-mono: #5c2f4a; --dial-add-line: #dfb4ca;
   --wx-ic: #8a4a6b;
-  --fav-filter: grayscale(1) brightness(.45);
+  --fav-filter: grayscale(1) brightness(.45); --fav-cuadro: grayscale(1) brightness(1.5); --fav-negro: grayscale(1) invert(1); --fav-oscuro: grayscale(1); --letra-cuadro: #ffffff;
   --marco: #f1e6f3; --hoja: #fdfafe;
   --campo: rgba(120,40,84,.06); --campo-hover: rgba(120,40,84,.09);
   --roce: rgba(120,40,84,.055); --roce-2: rgba(120,40,84,.09); --hilo: rgba(120,40,84,.10);
@@ -202,7 +202,7 @@
   --cal-hoy-bg: #26262e; --cal-hoy-fg: #ffffff;
   --tile-letter: #2e3038; --tile-mono: #383a42; --dial-add-line: #b9bcc4;
   --wx-ic: #4a4d55;
-  --fav-filter: grayscale(1) brightness(.42);
+  --fav-filter: grayscale(1) brightness(.42); --fav-cuadro: grayscale(1) brightness(1.5); --fav-negro: grayscale(1) invert(1); --fav-oscuro: grayscale(1); --letra-cuadro: #ffffff;
   /* Regla de color del usuario (2026-08-11): en claro el realce es ROJO y
      NARANJA, con el MISMO degradado del logo de Naviris en claro
      (stops i-a/i-b/i-c: #d93a2b -> #ea6a2c -> #f59a35) */
@@ -277,7 +277,7 @@
   --cal-hoy-bg: #ffffff; --cal-hoy-fg: #131313;
   --tile-letter: #ffffff; --tile-mono: #ffffff; --dial-add-line: #3a3a3a;
   --wx-ic: #d0d0d0;
-  --fav-filter: grayscale(1) brightness(1.6);
+  --fav-filter: grayscale(1) brightness(1.6); --fav-cuadro: grayscale(1) brightness(.45); --fav-negro: grayscale(1); --fav-oscuro: grayscale(1) invert(1); --letra-cuadro: #1d1d20;
   --marco: #0b0b0b; --hoja: #161617; --menu-fondo: #1f1f1f;
   color-scheme: dark;
 }
@@ -315,7 +315,7 @@
 #hub-dock .dial { gap: 0; }
 #hub-dock .d-tile { --dk-t: max(32px, min(var(--dk-base), (100cqw - 34px - 2 * var(--dk-pad) - var(--dk-sep) - var(--dk-n, 10) * var(--dk-gap)) / var(--dk-n, 10)));
   width: var(--dk-t); height: var(--dk-t); border-radius: min(var(--dk-r), var(--dk-t) * .28); background: color-mix(in srgb, var(--tile-default) calc(var(--hub-op, 1) * 100%), transparent); border: 1px solid var(--tile-line); }
-#hub-dock .d-tile img { --icon-sz: min(var(--dk-ic), var(--dk-t) * .5); } #hub-dock .d-tile .d-mono, #hub-dock .d-tile .d-mono svg { width: min(var(--dk-ic), var(--dk-t) * .5); height: min(var(--dk-ic), var(--dk-t) * .5); } #hub-dock .d-tile .d-letter { font-size: min(var(--dk-le), var(--dk-t) * .4); }
+#hub-dock .d-tile { --cuadro: min(calc(var(--dk-ic) * 1.2), var(--dk-t) * .56); } #hub-dock .d-tile .d-letter { font-size: min(var(--dk-le), var(--dk-t) * .34); }
 #hub-dock .d-name { display: none; }
 #hub-dock .dial.add .d-tile { background: transparent; border: 1.5px dashed var(--dial-add-line); color: var(--dim); }
 #hub-dock .dial.add .d-tile svg { width: 20px; height: 20px; }
@@ -327,11 +327,11 @@
    Al pasar el ratón el icono sube 2 px en 200 ms (frena) y su nombre aparece
    encima en 160 ms; la magnificación del dock de siempre no se usa aquí. */
 #hub-dock.repisa { --dk-base: 58px; --dk-gap: 4px; --dk-pad: 8px; --dk-r: 15px; --dk-sep: 0px;
-  --repisa: rgba(18,18,20,.46); --repisa-aro: rgba(255,255,255,.09); --repisa-tinta: #f4f4f4; --repisa-hov: rgba(255,255,255,.14);
+  --repisa: rgba(18,18,20,.46); --repisa-aro: rgba(255,255,255,.09); --repisa-tinta: #f4f4f4; --fav-cuadro: grayscale(1) brightness(.45); --fav-negro: grayscale(1); --fav-oscuro: grayscale(1) invert(1); --letra-cuadro: #1d1d20; --repisa-hov: rgba(255,255,255,.14);
   border: none; border-radius: 24px; background: var(--repisa); box-shadow: inset 0 0 0 1px var(--repisa-aro);
   -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%); }
 :root.light #hub-dock.repisa, :root.rosa #hub-dock.repisa, #hub.bg-claro #hub-dock.repisa {
-  --repisa: rgba(255,255,255,.55); --repisa-aro: rgba(18,20,26,.08); --repisa-tinta: #26272c; --repisa-hov: rgba(20,22,28,.08); }
+  --repisa: rgba(255,255,255,.55); --repisa-aro: rgba(18,20,26,.08); --repisa-tinta: #26272c; --fav-cuadro: grayscale(1) brightness(1.5); --fav-negro: grayscale(1) invert(1); --fav-oscuro: grayscale(1); --letra-cuadro: #ffffff; --repisa-hov: rgba(20,22,28,.08); }
 #hub-dock.repisa .dk-sep { display: none; }
 #hub-dock.repisa .dial { transform: none; }
 #hub-dock.repisa .d-tile, #hub-dock.repisa .dial.add .d-tile { background: transparent; border: none; box-shadow: none; transform: none; color: var(--repisa-tinta); --tile-mono: var(--repisa-tinta); --tile-letter: var(--repisa-tinta);
@@ -1392,12 +1392,20 @@ html.vtabs #vtabs-slot .tab-hueco { flex: none; width: 100%; height: 34px; margi
 /* Tiles de los accesos: opacos, en el tono del tema (reforma 2.8.1). */
 .d-tile { width: 92px; height: 92px; border-radius: 30px; transform-origin: 50% 100%; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; background: var(--tile-default); transition: transform var(--dur-3) var(--spring), box-shadow .18s;
   transform: translate3d(0, var(--dk-y, 0px), 0) scale(var(--dk-e, 1)); }
-.d-tile img { width: var(--icon-sz, 40px); height: var(--icon-sz, 40px); object-fit: contain; position: relative; z-index: 1; }
-/* Favicon del acceso: monocromo y con el brillo del tema (claro en tiles oscuros, oscuro en tiles claros) */
-.d-tile img.d-fav { filter: var(--fav-filter); }
-.d-tile .d-letter { font-size: 30px; font-weight: 650; color: var(--tile-letter); position: relative; z-index: 1; }
-.d-tile .d-mono { width: 40px; height: 40px; color: var(--tile-mono); position: relative; z-index: 1; }
-.d-tile .d-mono svg { width: 40px; height: 40px; }
+/* Todos los accesos llevan el mismo cuadrado lleno con el logo recortado
+   (Dosa, 2026-12-21): los de marca lo traen en su SVG (brandCuadro) y los
+   iconos de las webs y la letra provisional se ponen encima de uno igual. */
+.d-tile .d-mono, .d-tile .d-cuadro, .d-tile .d-letter { width: var(--cuadro, 48px); height: var(--cuadro, 48px); position: relative; z-index: 1; flex: none; display: flex; align-items: center; justify-content: center; }
+.d-tile .d-mono { color: var(--tile-mono); }
+.d-tile .d-mono svg { width: 100%; height: 100%; }
+.d-tile .d-cuadro, .d-tile .d-letter { background: var(--tile-mono); border-radius: calc(var(--cuadro, 48px) * .27); overflow: hidden; }
+.d-tile .d-cuadro + .d-letter, .d-tile .d-letter + .d-cuadro { position: absolute; }
+.d-tile .d-letter { font-size: 24px; font-weight: 700; color: var(--letra-cuadro); }
+/* Icono de la web: en gris y con el brillo que contrasta con su cuadrado */
+.d-fav { width: 62.5%; height: 62.5%; object-fit: contain; filter: var(--fav-cuadro); }
+.d-fav.lleno { width: 106%; height: 106%; flex: none; object-fit: cover; filter: grayscale(1); }
+.d-fav.negro, .d-fav.blanco { filter: var(--fav-negro); }
+.d-fav.oscuro { filter: var(--fav-oscuro); }
 /* La opción "Logos a color" se ELIMINÓ (2026-08-11): los accesos van siempre
    monocromos, en el tono del tema. */
 .dial:hover .d-tile { --dk-y: -6px; box-shadow: 0 14px 28px -14px rgba(0,0,0,.55); }
@@ -1872,7 +1880,7 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
   --cal-hoy-bg: #26262e; --cal-hoy-fg: #ffffff;
   --tile-letter: #2e3038; --tile-mono: #383a42; --dial-add-line: #b9bcc4;
   --wx-ic: #4a4d55;
-  --fav-filter: grayscale(1) brightness(.42);
+  --fav-filter: grayscale(1) brightness(.42); --fav-cuadro: grayscale(1) brightness(1.5); --fav-negro: grayscale(1) invert(1); --fav-oscuro: grayscale(1); --letra-cuadro: #ffffff;
 }
 /* Texto sobre foto clara: TODO el texto de las piezas bebe de tokens
    re-declarados UNA vez en este ámbito (nunca pieza a pieza). */

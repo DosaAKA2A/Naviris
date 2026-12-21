@@ -63,10 +63,36 @@ function styleDial(tile, letter, d) {
   // --fav-filter): antes se fijaban aquí en línea y en modo claro quedaban
   // tiles negros con iconos aclarados sobre un hub blanco.
   if (brand && window.brandIcon(brand)) {
-    const m = document.createElement('span'); m.className = 'd-mono'; m.innerHTML = window.brandIcon(brand);
+    const m = document.createElement('span'); m.className = 'd-mono'; m.innerHTML = window.brandCuadro(brand);
     tile.appendChild(m); letter.remove(); return;
   }
-  getTile(d.url).then((t) => { if (t?.icon) { const im = document.createElement('img'); im.className = 'd-fav'; im.src = t.icon; tile.style.setProperty('--icon-sz', '34px'); im.onload = () => letter.remove(); im.onerror = () => im.remove(); tile.appendChild(im); } });
+  getTile(d.url).then((t) => {
+    if (!t?.icon) return;
+    const caja = document.createElement('span'); caja.className = 'd-cuadro';
+    const im = document.createElement('img'); im.className = 'd-fav';
+    im.onload = () => { const como = miraIcono(im); if (como) im.classList.add(...como.split(' ')); letter.remove(); };
+    im.onerror = () => caja.remove();
+    im.src = t.icon; caja.appendChild(im); tile.appendChild(caja);
+  });
+}
+/* Cómo es el icono de una web, para meterlo en el cuadrado de los accesos:
+   'lleno' si trae su propio fondo (entonces lo ocupa entero, sin un cuadro
+   dentro de otro), con 'blanco' o 'oscuro' según ese fondo, para que haga juego
+   con los demás cuadrados; y 'negro' si es un dibujo tan oscuro que hay que
+   invertirlo sobre un cuadrado oscuro. */
+function miraIcono(im) {
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  let px; try { ctx.drawImage(im, 0, 0, 16, 16); px = ctx.getImageData(0, 0, 16, 16).data; } catch { return ''; }
+  const gris = (i) => .3 * px[i] + .59 * px[i + 1] + .11 * px[i + 2];
+  const borde = [[2, 2], [13, 2], [2, 13], [13, 13], [8, 1], [8, 14], [1, 8], [14, 8]].map(([x, y]) => (y * 16 + x) * 4);
+  if (borde.every((i) => px[i + 3] > 200)) {
+    const fondo = borde.slice(0, 4).reduce((s, i) => s + gris(i), 0) / 4;
+    return fondo > 170 ? 'lleno blanco' : fondo < 85 ? 'lleno oscuro' : 'lleno';
+  }
+  let luz = 0, peso = 0;
+  for (let i = 0; i < px.length; i += 4) { luz += px[i + 3] * gris(i); peso += px[i + 3]; }
+  return peso && luz / peso < 110 ? 'negro' : '';
 }
 let dialDrag = null;
 /* ===== DOCK de los accesos (2026-08-21) =====
