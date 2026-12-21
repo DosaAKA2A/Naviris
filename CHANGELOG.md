@@ -2,6 +2,19 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.6 · dev · 21 de diciembre de 2026
+
+- **Mis aparatos**: conecta el móvil escaneando un código, sin escribir nada. Desde el ordenador ves sus pestañas, le mandas páginas, texto y archivos de hasta 100 MB, manejas el video que suena en él y lo sigues aquí en el segundo en que iba. Y al revés desde el móvil. Va cifrado de un aparato a otro: el servidor no puede leer nada. También sirve entre dos ordenadores. Las ventanas privadas y los espacios con contraseña no se comparten.
+- **Abre antes**: la ventana aparece en un tercio menos de tiempo, y cambiar, abrir y cerrar pestañas cuesta menos en equipos lentos.
+- **Límite de memoria**: dile a Naviris cuánta puede usar y, al pasarse, duerme las pestañas que hace más que no tocas. Está en Ajustes avanzados.
+- **Pestañas por consumo**: el Centro de rendimiento las ordena por lo que gastan, con botones para dormirlas o cerrarlas.
+- **Todo con Ctrl+K**: busca a la vez en tus pestañas, marcadores, historial, acciones y ajustes. Enfocar la búsqueda sigue en Ctrl+E.
+- **Modo lectura**: en los artículos sale un libro en la barra. Deja solo el texto, con la letra, el ancho y el color que quieras, y puede leértelo en voz alta. También con F9.
+- **Olvidar este sitio**: en el escudo, borra las cookies y todo lo que ha guardado una web, una vez o siempre al cerrar Naviris.
+- **Enlaces limpios**: al abrir y al copiar un enlace se le quitan los códigos que solo sirven para seguirte.
+- **Conexión segura primero**: las direcciones http se intentan antes por https, y si la web no puede, Naviris te avisa.
+- **Arreglado**: una pestaña que habías mirado mucho rato podía dormirse segundos después de cambiar a otra.
+
 ## 3.0.2-dev.5 · dev · 21 de diciembre de 2026
 
 - **Los videos de YouTube ya no se cortan** a los pocos segundos de empezar.

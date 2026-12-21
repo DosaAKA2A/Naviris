@@ -53,7 +53,10 @@ test('MOOVIN por https recibe la prueba de identidad', async () => {
 
 test('iris.it.com (caducado) y moovin.live por http no la reciben', async () => {
   assert.equal(await identidadEn('https://iris.it.com/moovin/'), null);
+  // Sin «Conexión segura primero», que la abriría por https: es lo que pasa si el https se cae
+  await app.ui.evalua('window.navirisApp.setSettings({ httpsPrimero: false }).then(() => 1)');
   assert.equal(await identidadEn('http://moovin.live/'), null);
+  await app.ui.evalua('window.navirisApp.setSettings({ httpsPrimero: true }).then(() => 1)');
 });
 
 test('un webview que manda mensajes de la interfaz no consigue nada', async () => {

@@ -124,6 +124,7 @@ const RELEASE = 'https://github.com/DosaAKA2A/Naviris/releases/download/v3.0.1/l
 
 test('actualizador: sin firma no se descarga y el menú lleva a la web', async () => {
   await sirve({ [RELEASE]: FEED });
+  await ui('window.navirisApp.updateDownload()');   // el actualizador se carga (y escucha) al usarlo
   await enMain(`require('electron-updater').autoUpdater.emit('update-available', ${JSON.stringify(INFO)}); return 1;`);
   await ui('window.navirisApp.updateDownload()');
   await hasta(() => ui(`!!updSoloWeb`));

@@ -4699,7 +4699,7 @@ ipcMain.handle('update:choose', soloUI(async (_e, line) => {
    medias — el sintoma que reporto el amigo de Dosa: "descargando 12%" y de ahi
    no pasa. Bajar los 86 MB enteros tarda un poco mas y termina siempre.
    Se pone en cargaActualizador (disableDifferentialDownload). */
-ipcMain.handle('update:download', soloUI(async () => { try { await descargaVerificada(); return { ok: true }; } catch (e) { return { ok: false, message: friendlyUpdateError(e) }; } }));
+ipcMain.handle('update:download', soloUI(async () => { cargaActualizador(); try { await descargaVerificada(); return { ok: true }; } catch (e) { return { ok: false, message: friendlyUpdateError(e) }; } }));
 /* INSTALACIÓN SIN INSTALADOR (petición de Dosa, 2026-08-17: "que se instale
    automáticamente al abrir pero sin abrir un instalador; eso provoca que mis
    usuarios pierdan interés en las actualizaciones").
