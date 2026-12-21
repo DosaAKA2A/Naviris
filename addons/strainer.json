@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "actualizado": "2026-08-16",
+  "actualizado": "2026-12-21",
   "nota": "Reglas del addon Strainer. Este archivo se sirve desde naviris.site y el addon lo relee cada vez que arranca: aqui se anaden o corrigen sitios SIN publicar una version nueva del addon ni del navegador. Modos: 'parametro' (el destino viaja en la URL, no hace falta ni cargar la pagina), 'dom' (el destino esta en un enlace de la pagina ya cargada) y 'boton' (hay que pulsar algo antes, con 'clic' como selector). 'ruta' es opcional y limita la regla a esa parte del camino. 'params' es opcional: si falta se prueban los nombres habituales.",
   "reglas": [
     {
@@ -15,8 +15,8 @@
     {
       "host": "box.sphinxanime.net",
       "modo": "dom",
-      "selector": "a[href^=\"http\"]",
-      "nota": "VERIFICADO 2026-08-16: pagina estatica de ~4 KB, el enlace final esta en un <a href> directo. OJO: mega.nz y 1fichier.com aparecen ahi dentro de un array app_domains de un script y NO son espejos; por eso la regla mira enlaces, no el texto de los scripts."
+      "selector": ".tab_content a[href^=\"http\"]",
+      "nota": "VERIFICADO 2026-08-16: pagina estatica de ~4 KB, el enlace final esta en un <a href> directo. OJO: mega.nz y 1fichier.com aparecen ahi dentro de un array app_domains de un script y NO son espejos; por eso la regla mira enlaces, no el texto de los scripts. 2026-12-21: el selector se ciñe a las pestañas de servidores; con a[href^=\"http\"] salía antes el enlace de donaciones de la cabecera. Cada pestaña es un espejo (Drive, Fireload, Mega) y «Colar esta página» los lista todos."
     },
     {
       "host": "linkvertise.com",
@@ -189,6 +189,18 @@
     {
       "host": "oke.io",
       "modo": "dom"
+    },
+    {
+      "host": "uii.io",
+      "modo": "dom",
+      "selector": "a.get-link",
+      "nota": "VERIFICADO 2026-12-21: AdLinkFly con captcha Turnstile, 6 s de cuenta y detección del bloqueador. uii.io redirige a uiil.ink. NUNCA poner clic: #downloadButton («DESCARGA DIRECTA») y el botón del captcha abren anuncios con window.open. El modo asistido envía #form-continue y #link-view con requestSubmit."
+    },
+    {
+      "host": "uiil.ink",
+      "modo": "dom",
+      "selector": "a.get-link",
+      "nota": "VERIFICADO 2026-12-21: AdLinkFly con captcha Turnstile, 6 s de cuenta y detección del bloqueador. uii.io redirige a uiil.ink. NUNCA poner clic: #downloadButton («DESCARGA DIRECTA») y el botón del captcha abren anuncios con window.open. El modo asistido envía #form-continue y #link-view con requestSubmit."
     }
   ]
 }

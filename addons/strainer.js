@@ -1,4 +1,4 @@
-/* Naviris addon: Strainer v1.2.1 (kind: tool)
+/* Naviris addon: Strainer v1.3.0 (kind: tool)
 
    Un colador de enlaces. Las pasarelas de los acortadores (cuenta atras,
    "continuar" y anuncios entre el enlace de descarga y el archivo) llevan el
@@ -39,6 +39,15 @@
    saltos en 30 s, no toca paginas de cuentas ajenas (Google, PayPal...) y el
    destino tiene que ser http/https y distinto de donde estamos.
 
+   COLAR ESTA PAGINA (v1.3.0): en una web de descargas con muchos enlaces,
+   recorre todos los que van a una pasarela, un acortador o un alojamiento y
+   los lista con su destino final, cada uno con su nombre (Drive, Fireload…).
+   Los que pasan por una pasarela con captcha (uii.io y parecidas) no se pueden
+   resolver por detras, y Strainer no se salta captchas: se listan como tales y
+   «Abrir para resolver» abre la pasarela en modo asistido. Ahi Strainer pulsa
+   solo los «continuar», la persona marca el captcha y, en cuanto la pagina da
+   el enlace final, la pestana salta sola a el.
+
    Requiere Naviris 2.7.6-dev.4 (naviris.leePagina, abrePestana y onAtajo). En
    versiones anteriores el panel resuelve solo lo que se ve en la URL.
 */
@@ -55,7 +64,11 @@
   // entra si esa no se puede pedir. Se deja corta a proposito: lo verificado.
   var REGLAS_BASE = [
     { host: 'sphinxanime.com', ruta: '^/short/', modo: 'parametro', params: ['anonym'] },
-    { host: 'box.sphinxanime.net', modo: 'dom', selector: 'a[href^="http"]' }
+    { host: 'box.sphinxanime.net', modo: 'dom', selector: '.tab_content a[href^="http"]' },
+    // Sin 'clic': su boton grande («DESCARGA DIRECTA», #downloadButton) es un
+    // anuncio. El «continuar» de verdad es el formulario #form-continue.
+    { host: 'uii.io', modo: 'dom', selector: 'a.get-link' },
+    { host: 'uiil.ink', modo: 'dom', selector: 'a.get-link' }
   ];
 
   // Nombres de parametro que suelen llevar el destino. Al navegar solo se
@@ -71,9 +84,16 @@
   // Alojamientos finales y ruido. Van como texto porque el extractor se manda a
   // la pagina con toString() y no puede ver nada de aqui fuera; asi la lista es
   // una sola y no se desincroniza.
-  var HOSTS_FIN = 'drive\\.google\\.com|docs\\.google\\.com|mega\\.nz|mega\\.co\\.nz|mediafire\\.com|1fichier\\.com|pixeldrain\\.com|gofile\\.io|krakenfiles\\.com|workupload\\.com|buzzheavier\\.com|send\\.cm|sendcm\\.com|terabox\\.com|1024terabox\\.com|dropbox\\.com|uploadhaven\\.com|qiwi\\.gg|acefile\\.co|frdl\\.io|desiupload\\.co|hexload\\.com|dailyuploads\\.net|racaty\\.net|zippyshare\\.com|anonfiles\\.com|bowfile\\.com|fastupload\\.io|filerio\\.in|uptobox\\.com|nitroflare\\.com|rapidgator\\.net';
+  var HOSTS_FIN = 'fireload\\.com|akirabox\\.to|akirabox\\.com|drive\\.google\\.com|docs\\.google\\.com|mega\\.nz|mega\\.co\\.nz|mediafire\\.com|1fichier\\.com|pixeldrain\\.com|gofile\\.io|krakenfiles\\.com|workupload\\.com|buzzheavier\\.com|send\\.cm|sendcm\\.com|terabox\\.com|1024terabox\\.com|dropbox\\.com|uploadhaven\\.com|qiwi\\.gg|acefile\\.co|frdl\\.io|desiupload\\.co|hexload\\.com|dailyuploads\\.net|racaty\\.net|zippyshare\\.com|anonfiles\\.com|bowfile\\.com|fastupload\\.io|filerio\\.in|uptobox\\.com|nitroflare\\.com|rapidgator\\.net';
   var HOSTS_RUIDO = 'facebook\\.com|x\\.com|twitter\\.com|t\\.me|telegram\\.me|telegram\\.org|wa\\.me|whatsapp\\.com|instagram\\.com|discord\\.gg|discord\\.com|youtube\\.com|youtu\\.be|reddit\\.com|patreon\\.com|paypal\\.com|ko-fi\\.com|buymeacoffee\\.com|tiktok\\.com|pinterest\\.com|linkedin\\.com|google\\.com|gstatic\\.com|googleapis\\.com|doubleclick\\.net|w3\\.org|schema\\.org|jquery\\.com|bootstrapcdn\\.com|cloudflare\\.com|fontawesome\\.com';
   var RE_FIN = new RegExp('(^|\\.)(' + HOSTS_FIN + ')$', 'i');
+  // Pasarelas que piden captcha antes de soltar el enlace (uii.io: medido el
+  // 2026-12-21, Cloudflare Turnstile, 6 s de cuenta y sin bloqueador). No se
+  // pueden colar por detras y Strainer no resuelve captchas: se abren a mano.
+  var RE_CAPTCHA = /(^|\.)(uii\.io|uiil\.ink|ouo\.io|ouo\.press|shrinkme\.io|shrinke\.me|exe\.io|exey\.io|cuty\.io|cutyion\.com|fc\.lc|fc-lc\.xyz|gplinks\.co|droplink\.co)$/i;
+  // Acortadores de redireccion simple: los sigue el navegador sin abrir nada
+  // (navirisApp.enlaceDestino, desde 3.0.2-dev.5).
+  var RE_ACORTADOR = /(^|\.)(bit\.ly|bitly\.com|t\.co|tinyurl\.com|cutt\.ly|is\.gd|v\.gd|rb\.gy|rebrand\.ly|shorturl\.at|tiny\.cc|ow\.ly|buff\.ly|goo\.su|s\.id|t\.ly|shorturl\.gg)$/i;
 
   var activo = localStorage.__navStrainer !== '0';   // por defecto encendido
   var contador = parseInt(localStorage.__navStrainerCount || '0', 10) || 0;
@@ -447,6 +467,205 @@
     return paso(entrada, 0);
   }
 
+  /* ---------- colar la pagina entera (v1.3.0) ---------- */
+
+  // Corre DENTRO de la pagina: todos sus enlaces con un nombre legible. Los de
+  // descarga suelen decir «Clic aquí»; el nombre bueno esta delante («Versión
+  // Google Drive:») o en el favicon que le ponen al lado.
+  function enlacesEnPagina() {
+    var GENERICO = /^(clic|click|haz clic|pulsa|aqu[ií]|here|descarga|descargar|download|link|enlace|ver|go|ir)\b/i;
+    var vistos = {}, sale = [];
+    var as = document.querySelectorAll('a[href]');
+    for (var i = 0; i < as.length && sale.length < 200; i++) {
+      var a = as[i], u;
+      try { u = new URL(a.getAttribute('href'), location.href); } catch (e) { continue; }
+      if (!/^https?:$/.test(u.protocol) || vistos[u.href]) continue;
+      vistos[u.href] = 1;
+      var t = (a.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!t || t.length < 3 || GENERICO.test(t)) {
+        var antes = '', n = a.previousSibling, pasos = 0;
+        while (n && pasos < 4 && antes.length < 60) {
+          if (n.nodeType === 1 && n.tagName === 'IMG') {
+            var m = /[?&]domain=([^&/]+)/.exec(n.getAttribute('src') || '');
+            if (m && !antes) antes = m[1];
+          } else antes = (n.textContent || '') + antes;
+          n = n.previousSibling; pasos++;
+        }
+        antes = antes.replace(/\s+/g, ' ').replace(/[:\-–|]+\s*$/, '').trim().replace(/^versi[oó]n\s+/i, '');
+        if (antes && antes.length <= 40) t = antes;
+      }
+      sale.push({ u: u.href, t: t.slice(0, 40) });
+    }
+    return sale;
+  }
+
+  function hostDe(url) { var u = parse(url); return u ? u.hostname.replace(/^www\./, '') : ''; }
+  function esCaptcha(url) { var u = parse(url); return !!u && RE_CAPTCHA.test(u.hostname); }
+  function esAcortador(url) { var u = parse(url); return !!u && RE_ACORTADOR.test(u.hostname); }
+  // Lo que vale la pena colar de una pagina: nada de menus, redes ni paginas
+  // normales del propio sitio. Solo lo que sabemos que lleva a una descarga.
+  function esCandidato(url) {
+    var u = parse(url);
+    if (!u || !/^https?:$/.test(u.protocol) || NUNCA.test(u.hostname)) return false;
+    return esFinal(url) || !!reglaDe(url) || esCaptcha(url) || esAcortador(url);
+  }
+  function nombreMejor(a, b) {
+    var gen = /^(clic|click|aqu[ií]|descarga|download|link|enlace|versi[oó]n \d)/i;
+    if (!b) return a; if (!a) return b;
+    return gen.test(b) && !gen.test(a) ? a : b;
+  }
+
+  // Lee una pagina por detras y devuelve sus enlaces candidatos.
+  function enlacesPorDetras(url) {
+    if (!naviris.leePagina) return Promise.resolve([]);
+    var codigo = '(' + enlacesEnPagina.toString() + ')()';
+    return naviris.leePagina(url, codigo, 14000)
+      .then(function (l) { return Array.isArray(l) ? l : []; })
+      .catch(function () { return []; });
+  }
+
+  // Sigue un enlace hasta donde se pueda. Puede ramificarse: una pagina de
+  // espejos lleva a varios alojamientos. Devuelve filas:
+  //   { nombre, inicio, destino, estado: 'final'|'captcha'|'peligro'|'sin', via: [hosts] }
+  function resuelve(url, nombre, via, vistos, n) {
+    via = via.concat(hostDe(url));
+    var fila = function (estado, destino) { return [{ nombre: nombre || hostDe(destino || url), destino: destino || url, estado: estado, via: via }]; };
+    if (vistos[url] || n > 6) return Promise.resolve(fila('sin'));
+    vistos[url] = 1;
+    if (esFinal(url)) return Promise.resolve(fila('final'));
+    var r = reglaDe(url);
+    var d = destinoDeUrl(url, r);
+    if (d && (r || esCandidato(d))) return resuelve(d, nombre, via, vistos, n + 1);
+    if (esCaptcha(url)) return Promise.resolve(fila('captcha'));
+    if (esAcortador(url)) {
+      if (!window.navirisApp || !window.navirisApp.enlaceDestino) return Promise.resolve(fila('sin'));
+      return window.navirisApp.enlaceDestino(url).then(function (x) {
+        if (!x || !x.destino || x.destino === url) return fila('sin');
+        if (x.peligro) return [{ nombre: nombre || x.host, destino: x.destino, estado: 'peligro', peligro: x.peligro, via: via.concat(x.host) }];
+        return resuelve(x.destino, nombre, via, vistos, n + 1);
+      }, function () { return fila('sin'); });
+    }
+    if (r && r.modo !== 'parametro') {
+      // Pagina de espejos: cada enlace suyo es una rama con su propio nombre.
+      return enlacesPorDetras(url).then(function (lista) {
+        // Los enlaces al propio sitio de espejos (Inicio, Login…) no son espejos.
+        var hijos = lista.filter(function (x) { return x.u !== url && hostDe(x.u) !== hostDe(url) && esCandidato(x.u); });
+        if (!hijos.length) {
+          return porDetras(url).then(function (d2) { return d2 ? resuelve(d2, nombre, via, vistos, n + 1) : fila('sin'); });
+        }
+        return Promise.all(hijos.map(function (x) { return resuelve(x.u, nombreMejor(nombre, x.t), via, vistos, n + 1); }))
+          .then(function (ramas) { return [].concat.apply([], ramas); });
+      });
+    }
+    return Promise.resolve(fila('sin'));
+  }
+
+  // Con varios enlaces a la vez se abren como mucho 3 paginas por detras.
+  function enTandas(tareas, cuantas, alAcabarUna) {
+    var i = 0, vivas = 0, sale = new Array(tareas.length);
+    return new Promise(function (ok) {
+      if (!tareas.length) { ok(sale); return; }
+      var hechas = 0;
+      function siguiente() {
+        while (vivas < cuantas && i < tareas.length) {
+          (function (k) {
+            vivas++;
+            tareas[k]().then(function (v) { sale[k] = v; }, function () { sale[k] = []; }).then(function () {
+              vivas--; hechas++; if (alAcabarUna) alAcabarUna(k, sale[k]);
+              if (hechas === tareas.length) ok(sale); else siguiente();
+            });
+          })(i++);
+        }
+      }
+      siguiente();
+    });
+  }
+
+  /* ---------- pasarela con captcha: modo asistido ---------- */
+
+  // Corre DENTRO de la pasarela cada segundo. Pulsa los «continuar» que NO son
+  // el captcha; el captcha lo marca la persona y, cuando ya tiene respuesta,
+  // se envia su formulario. Devuelve el enlace final cuando la pagina lo da.
+  function agenteAsistido(finTxt) {
+    var FIN = new RegExp('(^|\\.)(' + finTxt + ')$', 'i');
+    var aqui = location.hostname;
+    function vale(href, cualquiera) {
+      var u; try { u = new URL(href, location.href); } catch (e) { return null; }
+      if (!/^https?:$/.test(u.protocol) || u.hostname === aqui) return null;
+      return cualquiera || FIN.test(u.hostname) ? u.href : null;
+    }
+    var g = document.querySelector('a.get-link');
+    if (g && !/disabled/.test(g.className)) { var f = vale(g.getAttribute('href'), true); if (f) return f; }
+    var as = document.querySelectorAll('a[href]');
+    for (var i = 0; i < as.length; i++) { var u2 = vale(as[i].getAttribute('href'), false); if (u2) return u2; }
+    // Nunca se pulsa un boton: en estas pasarelas los botones llevan un
+    // window.open a un anuncio pegado (medido en uii.io: el de la pagina 1 y el
+    // del captcha). Se envia el formulario con requestSubmit, que pasa por sus
+    // validaciones igual que el clic pero sin el onclick del anuncio.
+    if (window.__strEnviado && Date.now() - window.__strEnviado < 5000) return '';
+    var respuesta = document.querySelector('[name="cf-turnstile-response"],[name="g-recaptcha-response"],[name="h-captcha-response"]');
+    var hayCaptcha = !!respuesta || !!document.querySelector('.cf-turnstile,.g-recaptcha,.h-captcha,iframe[src*="challenges.cloudflare.com"],iframe[src*="recaptcha"],iframe[src*="hcaptcha"]');
+    var form = null;
+    if (hayCaptcha) {
+      // El captcha lo marca la persona; hasta que no tiene respuesta, se espera.
+      if (respuesta && respuesta.value) form = respuesta.closest('form') || document.getElementById('link-view');
+    } else form = document.getElementById('form-continue');
+    if (form) {
+      window.__strEnviado = Date.now();
+      try { if (form.requestSubmit) form.requestSubmit(); else form.submit(); } catch (e) { try { form.submit(); } catch (e2) { /* nada */ } }
+    }
+    return '';
+  }
+
+  var asistidos = [];   // [{ wv, hasta, permitidos: [hosts] }]
+  function asiste(url) {
+    if (!naviris.abrePestana) { naviris.toast('Actualiza Naviris para usar el modo asistido'); return; }
+    naviris.abrePestana(url, true);
+    setTimeout(function () {
+      var wv = naviris.activeWebview();
+      if (!wv) return;
+      var a = { wv: wv, hasta: Date.now() + 5 * 60000, permitidos: [] };
+      asistidos.push(a);
+      // Estas pasarelas no siguen si detectan el bloqueador. Se le permiten los
+      // anuncios SOLO a la pasarela y solo mientras dure; luego se quita.
+      var hosts = [hostDe(url)];
+      if (/uii\.io$/.test(hosts[0])) hosts.push('uiil.ink');
+      if (window.navirisApp && window.navirisApp.adblockGet) {
+        window.navirisApp.adblockGet().then(function (info) {
+          hosts.forEach(function (h) {
+            if ((info.whitelist || []).indexOf(h) !== -1) return;
+            a.permitidos.push(h);
+            window.navirisApp.adblockWhitelist('add', h);
+          });
+          try { wv.reload(); } catch (e) { /* nada */ }
+        }).catch(function () { /* sin permiso: se sigue igual */ });
+      }
+      naviris.toast('Strainer pulsa los «continuar»; tú marca el captcha');
+    }, 60);
+  }
+  function sueltaAsistido(a) {
+    asistidos = asistidos.filter(function (x) { return x !== a; });
+    a.permitidos.forEach(function (h) { try { window.navirisApp.adblockWhitelist('remove', h); } catch (e) { /* nada */ } });
+    a.permitidos = [];
+  }
+  function vigilaAsistidos() {
+    asistidos.slice().forEach(function (a) {
+      if (!a.wv.isConnected || Date.now() > a.hasta) { sueltaAsistido(a); return; }
+      var url = ''; try { url = a.wv.getURL(); } catch (e) { return; }
+      if (!/^https?:/i.test(url)) return;
+      if (esFinal(url)) { sueltaAsistido(a); naviris.toast('Enlace final: ' + hostDe(url)); return; }
+      var codigo = '(' + agenteAsistido.toString() + ')(' + JSON.stringify(HOSTS_FIN) + ')';
+      a.wv.executeJavaScript(codigo).then(function (fin) {
+        if (!fin || asistidos.indexOf(a) === -1) return;
+        sueltaAsistido(a);
+        try { a.wv.loadURL(fin); } catch (e) { return; }
+        suma();
+        naviris.toast('Enlace final: ' + hostDe(fin));
+      }).catch(function () { /* la pagina esta cambiando */ });
+    });
+  }
+  var relojAsistido = setInterval(vigilaAsistidos, 1000);
+
   /* ---------- Alt+S: colar la pagina que se esta viendo ---------- */
 
   function saltoAMano() {
@@ -484,7 +703,7 @@
   var css = document.createElement('style');
   css.id = 'str-style';
   css.textContent = [
-    '#str-panel{width:340px;max-height:640px}',
+    '#str-panel{width:360px;max-height:min(760px, calc(100vh - 24px));overflow:auto}',
     '#str-panel .lp-body{padding:12px 16px 18px}',
     '.str-lbl{margin:14px 2px 7px;font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--dim,#5c5e64)}',
     '.str-lbl:first-child{margin-top:2px}',
@@ -523,7 +742,24 @@
     '.str-led i{position:absolute;top:2.5px;left:2.5px;width:14px;height:14px;border-radius:50%;background:var(--track-knob, #fff);transition:left .15s}',
     '.str-sw.on .str-led{background:' + COLOR + '}',
     '.str-sw.on .str-led i{left:17.5px;background:var(--track-knob-on, #fff)}',
-    '.str-pie{font-size:11.5px;color:var(--dim,#5c5e64);margin-top:14px;line-height:1.55}'
+    '.str-pie{font-size:11.5px;color:var(--dim,#5c5e64);margin-top:14px;line-height:1.55}',
+    '.str-lista{margin-top:10px;display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}',
+    '.str-lista::-webkit-scrollbar{width:8px}.str-lista::-webkit-scrollbar-thumb{background:rgba(128,128,132,.42);border-radius:999px}',
+    '.str-it{border:1px solid var(--line,#232327);border-radius:11px;padding:9px 11px}',
+    '.str-it .cab{display:flex;align-items:center;gap:8px}',
+    '.str-it .nom{font-size:12.5px;font-weight:700;color:var(--text,#ececef);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.str-it .chip{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 8px;flex:none}',
+    '.str-it .chip.final{color:' + COLOR + ';background:color-mix(in srgb, var(--realce, #f5a524) 14%, transparent)}',
+    '.str-it .chip.captcha{color:#e7b35a;background:rgba(231,179,90,.13)}',
+    '.str-it .chip.peligro{color:#ff6b6b;background:rgba(255,107,107,.13)}',
+    '.str-it .chip.sin{color:var(--muted,#8b8d94);background:var(--hover, rgba(255,255,255,.05))}',
+    '.str-it .u{font-family:var(--mono,ui-monospace,monospace);font-size:11px;color:var(--muted,#8b8d94);margin-top:4px;word-break:break-all;line-height:1.45}',
+    '.str-it .nota{font-size:11.5px;color:var(--muted,#8b8d94);margin-top:4px;line-height:1.45}',
+    '.str-it .via{font-size:10.5px;color:var(--dim,#5c5e64);margin-top:3px}',
+    '.str-it .acc{display:flex;gap:6px;margin-top:7px}',
+    '.str-it .acc button{border:none;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer;background:var(--btn, rgba(255,255,255,.08));color:var(--text,#ececef)}',
+    '.str-it .acc button:hover{background:var(--btn-hover, rgba(255,255,255,.15))}',
+    '.str-it .acc button.pri{background:' + COLOR + ';color:var(--accent-fg,#1b1200)}'
   ].join('\n');
   document.head.appendChild(css);
 
@@ -541,6 +777,10 @@
     '<div class="lp-head"><span class="lp-title"><span id="str-ico"></span> Strainer</span>' +
     '<button id="str-close" class="lp-x" title="Cerrar"></button></div>' +
     '<div class="lp-body">' +
+    '<div class="str-lbl">Esta página</div>' +
+    '<button id="str-pag" class="str-btn pri" style="width:100%">Colar esta página</button>' +
+    '<div id="str-pag-est" class="str-est"></div>' +
+    '<div id="str-lista" class="str-lista"></div>' +
     '<div class="str-lbl">Enlace que quieres colar</div>' +
     '<textarea id="str-in" class="str-in" spellcheck="false" placeholder="Pega aquí el enlace del acortador"></textarea>' +
     '<div class="str-row"><button id="str-go" class="str-btn pri">Colar</button>' +
@@ -564,6 +804,9 @@
   var elEst = panel.querySelector('#str-est');
   var elRes = panel.querySelector('#str-res');
   var elSw = panel.querySelector('#str-sw');
+  var elPag = panel.querySelector('#str-pag');
+  var elPagEst = panel.querySelector('#str-pag-est');
+  var elLista = panel.querySelector('#str-lista');
 
   var escapadas = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return escapadas[c]; }); }
@@ -614,6 +857,67 @@
     });
     estado(cadena.length - 1 === 1 ? 'Un salto.' : (cadena.length - 1) + ' saltos.');
   }
+
+  var CHIP = { final: 'Enlace final', captcha: 'Pasarela', peligro: 'Peligroso', sin: 'Sin resolver' };
+  var PELIGRO = { 'ip-logger': 'IP logger', phishing: 'phishing', malware: 'malware' };
+  function pintaFila(f) {
+    var d = document.createElement('div'); d.className = 'str-it';
+    var via = f.via.filter(function (h, i, a) { return h && a.indexOf(h) === i; });
+    d.innerHTML = '<div class="cab"><span class="nom"></span><span class="chip ' + f.estado + '"></span></div>' +
+      '<div class="u"></div>' + (via.length > 1 ? '<div class="via"></div>' : '') + '<div class="acc"></div>';
+    d.querySelector('.nom').textContent = f.nombre || hostDe(f.destino);
+    d.querySelector('.chip').textContent = f.estado === 'peligro' ? 'Peligroso: ' + (PELIGRO[f.peligro] || f.peligro) : CHIP[f.estado];
+    var u = d.querySelector('.u');
+    if (f.estado === 'final') u.textContent = f.destino;
+    else { u.className = 'nota'; u.textContent = f.estado === 'captcha' ? hostDe(f.destino) + ' no se deja colar por detrás. Ábrela: Strainer la pasa solo y, si sale un captcha, lo marcas tú.' : hostDe(f.destino); }
+    if (via.length > 1) d.querySelector('.via').textContent = 'Saltos: ' + via.join(' → ');
+    var acc = d.querySelector('.acc');
+    var boton = function (txt, pri, fn) { var b = document.createElement('button'); b.textContent = txt; if (pri) b.className = 'pri'; b.addEventListener('click', fn); acc.appendChild(b); };
+    if (f.estado === 'final') {
+      boton('Abrir', true, function () { naviris.abrePestana && naviris.abrePestana(f.destino, true); });
+      boton('Copiar', false, function () { copia(f.destino); });
+    } else if (f.estado === 'captcha') {
+      boton('Abrir y pasarla', true, function () { asiste(f.destino); });
+    } else if (f.estado === 'sin') {
+      boton('Abrir', false, function () { naviris.abrePestana && naviris.abrePestana(f.destino, true); });
+    } else acc.remove();
+    return d;
+  }
+
+  var colandoPag = false;
+  function colarPagina() {
+    if (colandoPag) return;
+    var wv = null; try { wv = naviris.activeWebview(); } catch (e) { /* nada */ }
+    if (!wv) { elPagEst.textContent = 'No hay ninguna página abierta.'; elPagEst.className = 'str-est mal'; return; }
+    colandoPag = true; elPag.disabled = true; elLista.innerHTML = '';
+    elPagEst.className = 'str-est'; elPagEst.textContent = 'Buscando enlaces en la página…';
+    var acaba = function (txt, mal) { colandoPag = false; elPag.disabled = false; elPagEst.textContent = txt; elPagEst.className = 'str-est' + (mal ? ' mal' : ''); };
+    wv.executeJavaScript('(' + enlacesEnPagina.toString() + ')()').then(function (lista) {
+      var aqui = ''; try { aqui = wv.getURL(); } catch (e) { /* nada */ }
+      var cand = (lista || []).filter(function (x) { return x.u !== aqui && esCandidato(x.u); }).slice(0, 24);
+      if (!cand.length) { acaba('No hay enlaces de descarga, pasarelas ni acortadores en esta página.', true); return; }
+      var vistos = {}, filas = 0, hechas = 0;
+      elPagEst.textContent = 'Colando ' + cand.length + (cand.length === 1 ? ' enlace…' : ' enlaces…');
+      enTandas(cand.map(function (x) { return function () { return resuelve(x.u, x.t, [], vistos, 0); }; }), 3, function (k, res) {
+        hechas++;
+        (res || []).forEach(function (f) {
+          // El mismo destino por dos caminos se enseña una vez.
+          if (elLista.querySelector('[data-d="' + CSS.escape(f.destino) + '"]')) return;
+          // Los finales arriba, luego las pasarelas y al final lo que no salió.
+          var el = pintaFila(f); el.dataset.d = f.destino; el.dataset.o = { final: 1, peligro: 2, captcha: 3, sin: 4 }[f.estado];
+          var antesDe = [].find.call(elLista.children, function (x) { return +x.dataset.o > +el.dataset.o; });
+          elLista.insertBefore(el, antesDe || null); filas++;
+        });
+        if (hechas < cand.length) elPagEst.textContent = 'Colando… ' + hechas + ' de ' + cand.length;
+      }).then(function () {
+        if (filas) suma();
+        var fin = elLista.querySelectorAll('.chip.final').length, cap = elLista.querySelectorAll('.chip.captcha').length;
+        acaba(fin + (fin === 1 ? ' enlace final' : ' enlaces finales') + (cap ? ' y ' + cap + (cap === 1 ? ' pasarela que hay que abrir' : ' pasarelas que hay que abrir') : '') + '.');
+        anclaPanel();
+      });
+    }, function () { acaba('Esta página no deja leer sus enlaces.', true); });
+  }
+  elPag.addEventListener('click', colarPagina);
 
   var colando = false;
   function colar() {
@@ -693,7 +997,8 @@
     icon: 'layers',
     onClick: function (btn) { abrePanel(); pinta(btn); },
     onUnload: function () {
-      try { clearInterval(timer); } catch (e) { /* nada */ }
+      try { clearInterval(timer); clearInterval(relojAsistido); } catch (e) { /* nada */ }
+      asistidos.slice().forEach(sueltaAsistido);
       try { if (naviris.offAtajo) naviris.offAtajo('s'); } catch (e) { /* nada */ }
       try { if (atajoPropio) window.removeEventListener('keydown', atajoPropio, true); } catch (e) { /* nada */ }
       try { panel.remove(); css.remove(); } catch (e) { /* nada */ }
@@ -717,13 +1022,16 @@
     // manda a la pagina como texto y no ve nada de aqui fuera).
     hosts: { fin: HOSTS_FIN, ruido: HOSTS_RUIDO },
     cuela: cuela,
+    resuelve: function (u) { return resuelve(u, '', [], {}, 0); },
+    enlacesEnPagina: enlacesEnPagina,
+    agenteAsistido: agenteAsistido,
     reglas: function () { return reglas; }
   };
 
   // Vigia: engancha las pestanas nuevas y se auto-limpia si quitan el addon
   // (su boton ya no esta en el DOM).
   var timer = setInterval(function () {
-    if (!document.getElementById('adt-' + ID)) { clearInterval(timer); desarmar(); try { panel.remove(); css.remove(); } catch (e) { /* nada */ } return; }
+    if (!document.getElementById('adt-' + ID)) { clearInterval(timer); clearInterval(relojAsistido); asistidos.slice().forEach(sueltaAsistido); desarmar(); try { panel.remove(); css.remove(); } catch (e) { /* nada */ } return; }
     barre();
   }, 1500);
   barre();
