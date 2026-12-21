@@ -61,10 +61,11 @@ internal object Privadas {
     private fun vacia(origenes: List<String>) {
         if (origenes.isEmpty()) return
         val w = WebView(ctx); w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true
+        val reloj = android.os.Handler(android.os.Looper.getMainLooper()) // el de la vista no corre: no está en pantalla
         fun va(i: Int) {
             if (i >= origenes.size) { w.destroy(); return }
             w.loadDataWithBaseURL(origenes[i] + "/", "<title>.</title>", "text/html", "utf-8", null)
-            w.postDelayed({ w.evaluateJavascript(OlvidarSitio.VACIAR) { w.postDelayed({ va(i + 1) }, 150) } }, 250)
+            reloj.postDelayed({ w.evaluateJavascript(OlvidarSitio.VACIAR) { reloj.postDelayed({ va(i + 1) }, 150) } }, 250)
         }
         va(0)
     }
