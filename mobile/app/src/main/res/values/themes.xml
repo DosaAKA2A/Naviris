@@ -7,6 +7,24 @@
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <!-- Los avisos y cuadros del sistema, con los tonos de Naviris en vez de los morados de fábrica -->
+        <item name="colorOnPrimary">@color/bg</item>
+        <item name="colorSurface">@color/bg2</item>
+        <item name="colorSurfaceContainerHigh">@color/bg2</item>
+        <item name="colorOnSurface">@color/text</item>
+        <item name="colorOnSurfaceVariant">@color/muted</item>
+        <item name="colorSurfaceInverse">@color/accent</item>
+        <item name="colorOnSurfaceInverse">@color/bg</item>
+        <item name="colorPrimaryInverse">@color/bg</item>
+        <item name="snackbarStyle">@style/Aviso</item>
+    </style>
+    <style name="Aviso" parent="Widget.Material3.Snackbar">
+        <item name="shapeAppearanceOverlay">@style/AvisoForma</item>
+        <item name="shapeAppearance">@style/AvisoForma</item>
+    </style>
+    <style name="AvisoForma" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
     </style>
     <!-- «Enviar a mi ordenador»: solo la hoja, encima de la app desde la que compartes -->
     <style name="Theme.Naviris.Hoja" parent="Theme.Naviris">

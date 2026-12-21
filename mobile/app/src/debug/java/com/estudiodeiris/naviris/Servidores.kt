@@ -23,5 +23,7 @@ class PruebasReceiver : BroadcastReceiver() {
         val e = c.getSharedPreferences("servidores", Context.MODE_PRIVATE).edit()
         for (k in listOf("cuenta", "enlace")) i.getStringExtra(k)?.let { e.putString(k, it) }
         e.commit()
+        // --es copia "texto": al portapapeles, que por adb no se puede
+        i.getStringExtra("copia")?.let { (c.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("prueba", it)) }
     }
 }

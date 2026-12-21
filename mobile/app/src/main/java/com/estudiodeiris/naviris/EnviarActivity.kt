@@ -113,7 +113,7 @@ class EnviarActivity : AppCompatActivity(), Enlace.Oyente {
         val t = tr.firstOrNull()
         addView(Piezas.texto(this@EnviarActivity, enviando ?: "", 17f, negrita = true).apply { gravity = Gravity.CENTER; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }, lp(arriba = dp(8)))
         if (t != null) {
-            addView(android.widget.ProgressBar(this@EnviarActivity, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = t.tanto; progressTintList = android.content.res.ColorStateList.valueOf(color(R.color.accent)) }, lp(arriba = dp(16), al = dp(6)))
+            addView(Piezas.progreso(this@EnviarActivity, t.tanto), lp(arriba = dp(16), al = dp(6)))
             addView(Piezas.texto(this@EnviarActivity, "${Protocolo.tamano(t.hecho)} de ${Protocolo.tamano(t.tam)}. Puedes cerrar esto: sigue solo.", 13f, R.color.muted).apply { gravity = Gravity.CENTER }, lp(arriba = dp(8)))
             addView(Piezas.boton(this@EnviarActivity, "Cancelar", null, false) { tr.forEach { Archivos.cancela(it.aid) } }, lp(arriba = dp(14)))
         } else addView(View(this@EnviarActivity), lp(al = dp(20)))

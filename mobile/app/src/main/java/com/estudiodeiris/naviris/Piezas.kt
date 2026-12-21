@@ -125,6 +125,12 @@ object Piezas {
         thumbOffset = 0; background = null; setPadding(c.dp(9), c.dp(12), c.dp(9), c.dp(12))
     }
 
+    /** Barra que se llena (archivos en camino), de 0 a 100. */
+    fun progreso(c: Context, v: Int) = android.widget.ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal).apply {
+        progressDrawable = LayerDrawable(arrayOf(fondo(c, c.color(R.color.line3), 3), ClipDrawable(fondo(c, c.color(R.color.accent), 3), Gravity.START, ClipDrawable.HORIZONTAL))).apply { setId(0, android.R.id.background); setId(1, android.R.id.progress) }
+        max = 100; progress = v
+    }
+
     fun hace(ms: Long): String {
         val s = (System.currentTimeMillis() - ms) / 1000
         return when { ms <= 0 -> "hace tiempo"; s < 90 -> "hace un momento"; s < 3600 -> "hace ${s / 60} min"; s < 86400 -> "hace ${s / 3600} h"; else -> "hace ${s / 86400} d" }

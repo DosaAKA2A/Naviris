@@ -10,7 +10,6 @@ import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -103,6 +102,9 @@ class AparatosActivity : AppCompatActivity(), Enlace.Oyente, Avisos.Pantalla {
         }
         if (!Enlace.vinculado) { trozo("vacio", "" + Cuenta.sesion) { vacio() } }
         else {
+            // Lo que está pasando ahora, lo primero
+            val tr = Archivos.todos()
+            if (tr.isNotEmpty()) trozo("arch", tr.joinToString { it.aid + it.tanto }) { traslados(tr) }
             val l = Enlace.todos()
             if (l.isEmpty()) trozo("solo", Enlace.estado.name) { solo() }
             for (a in l) {
@@ -118,8 +120,6 @@ class AparatosActivity : AppCompatActivity(), Enlace.Oyente, Avisos.Pantalla {
                 if (a.pestanas.isNotEmpty())
                     trozo("pes-${a.d}", a.online.toString() + (a.d in desplegados) + a.pestanas.joinToString { it.id + it.titulo + it.url + it.activa }) { pestanas(a) }
             }
-            val tr = Archivos.todos()
-            if (tr.isNotEmpty()) trozo("arch", tr.joinToString { it.aid + it.tanto }) { traslados(tr) }
             if (Enlace.recibidos.isNotEmpty()) trozo("rec", Enlace.recibidos.joinToString { it.texto.hashCode().toString() + it.cuando }) { recibidos() }
             trozo("pie", Enlace.control.toString()) { pie() }
         }
@@ -265,9 +265,7 @@ class AparatosActivity : AppCompatActivity(), Enlace.Oyente, Avisos.Pantalla {
                 }, lp(0, JUSTO, 1f))
                 addView(Piezas.redondo(this@AparatosActivity, R.drawable.ic_cerrar, "Cancelar ${t.nombre}", tinta = R.color.muted, ico2 = 20) { Archivos.cancela(t.aid) }, lp(dp(48), dp(48)))
             })
-            addView(ProgressBar(this@AparatosActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
-                max = 100; progress = t.tanto; progressTintList = android.content.res.ColorStateList.valueOf(color(R.color.accent)); progressBackgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.line3))
-            }, lp(LLENO, dp(6), fin = dp(8)))
+            addView(Piezas.progreso(this@AparatosActivity, t.tanto), lp(LLENO, dp(6), arriba = dp(4), fin = dp(8)))
         })
     }
 

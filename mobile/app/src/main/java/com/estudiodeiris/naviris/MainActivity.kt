@@ -429,7 +429,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
             urlBar.requestFocus()
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                 .showSoftInput(urlBar, InputMethodManager.SHOW_IMPLICIT)
-        }
+        } else { hideKeyboard(); urlBar.clearFocus(); t.vista?.requestFocus() }
     }
 
     internal fun nuevaPrivada() = newTab(PRIVADA)
@@ -1403,7 +1403,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        barra.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
+        for (v in listOf(barra, barraAbajo, rayaAbajo)) v.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
         if (isInPictureInPictureMode) {
             estuvoEnPip = true
             findBar.visibility = View.GONE
@@ -1480,18 +1480,20 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
             Accion(R.drawable.ic_cuenta, if (Cuenta.sesion) "Tu cuenta" else "Iniciar sesión") { mostrarCuenta() },
             Accion(R.drawable.ic_ajustes, "Ajustes") { showAjustes() }
         )
-        // Lo del ordenador, lo primero: es a lo que se viene con un video a medias
+        // Lo del ordenador, lo primero: es lo que no tiene ningún otro navegador
+        val lado = Hojas.dp(this, 16f)
+        col.addView(Piezas.linea(this, Piezas.icono(this, R.drawable.ic_aparatos).apply { setPadding(lado / 2, lado / 2, lado / 2, lado / 2) }, "Mi ordenador", when {
+            !Enlace.vinculado -> "Únelo con este móvil: video, pestañas y archivos"
+            pc == null -> "No está conectado"
+            pc.medio?.pausa == false -> "${pc.nombre} · suena ${pc.medio!!.titulo}"
+            else -> "${pc.nombre} · conectado"
+        }, null, { d.dismiss(); abrirAparatos() }).apply { background = Piezas.tocable(this@MainActivity, Piezas.fondo(this@MainActivity, getColor(R.color.bg3), 20), 20); Piezas.hunde(this, .98f) },
+            Piezas.lp(ini = lado, fin = lado, abajo = Hojas.dp(this, 10f)))
         val m = Medios.de(tab.vista)
         if (Enlace.vinculado && m != null && !tab.privada && Enlace.ordenadores().isNotEmpty())
-            col.addView(Piezas.boton(this, "Seguir en el PC", R.drawable.ic_ordenador) { d.dismiss(); conOrdenador("Seguir en") { puente.seguirEn(it) } }, Piezas.lp(ini = Hojas.dp(this, 18f), fin = Hojas.dp(this, 18f), abajo = Hojas.dp(this, 10f)))
+            col.addView(Piezas.boton(this, "Seguir en el PC", R.drawable.ic_ordenador) { d.dismiss(); conOrdenador("Seguir en") { puente.seguirEn(it) } }, Piezas.lp(ini = lado, fin = lado, abajo = Hojas.dp(this, 10f)))
         col.addView(Hojas.rejilla(this, acciones) { d.dismiss() })
         col.addView(Hojas.separador(this))
-        col.addView(Hojas.fila(this, Fila(R.drawable.ic_aparatos, "Mi ordenador", when {
-            !Enlace.vinculado -> "Únelo con este móvil: video, pestañas y archivos"
-            pc == null -> "Sin ordenador conectado"
-            pc.medio != null && !pc.medio!!.pausa -> "${pc.nombre} · sonando ${pc.medio!!.titulo}"
-            else -> "${pc.nombre} · conectado"
-        }) { abrirAparatos() }) { d.dismiss() })
         if (pc != null && u != null && !tab.privada) col.addView(Hojas.fila(this, Fila(R.drawable.ic_enviar, "Enviar esta página al ordenador") { conOrdenador("Enviar a") { enviarPagina(it) } }) { d.dismiss() })
         col.addView(Hojas.fila(this, Fila(R.drawable.ic_info, "Acerca de Naviris", "Versión ${appVersion()} · buscar actualización") { showAbout() }) { d.dismiss() })
         d.show()
