@@ -1,0 +1,27 @@
+package com.estudiodeiris.naviris
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+
+/**
+ * SOLO en la compilación de pruebas: los servidores se pueden cambiar por unos del PC.
+ *   adb shell am broadcast -n com.estudiodeiris.cobalt.debug/com.estudiodeiris.naviris.PruebasReceiver \
+ *     --es enlace http://10.0.2.2:8799 --es cuenta http://10.0.2.2:8798
+ */
+object Servidores {
+    var cuenta = "http://10.0.2.2:8798"; private set
+    var enlace = "http://10.0.2.2:8799"; private set
+    fun iniciar(ctx: Context) {
+        val p = ctx.getSharedPreferences("servidores", Context.MODE_PRIVATE)
+        cuenta = p.getString("cuenta", cuenta)!!; enlace = p.getString("enlace", enlace)!!
+    }
+}
+
+class PruebasReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        val e = c.getSharedPreferences("servidores", Context.MODE_PRIVATE).edit()
+        for (k in listOf("cuenta", "enlace")) i.getStringExtra(k)?.let { e.putString(k, it) }
+        e.commit()
+    }
+}

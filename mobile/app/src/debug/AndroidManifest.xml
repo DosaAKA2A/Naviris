@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo en la compilación de pruebas -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver android:name="com.estudiodeiris.naviris.PruebasReceiver" android:exported="true" />
+    </application>
+</manifest>

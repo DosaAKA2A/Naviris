@@ -23,7 +23,7 @@ import java.util.concurrent.Executors
  * todo lo demás (widgets, notas, ajustes del escritorio…).
  */
 object Cuenta {
-    private const val API = "https://naviris-account.studio-iris2026.workers.dev"
+    private val API get() = Servidores.cuenta
 
     /** Los mismos accesos de fábrica que el escritorio (accesos.js). */
     private val ACCESOS_FABRICA = listOf(
@@ -42,11 +42,29 @@ object Cuenta {
     fun iniciar(ctx: Context) {
         prefs = ctx.getSharedPreferences("cobalt", Context.MODE_PRIVATE)
         migrarMarcadores()
+        // Hasta la 3.1.2 la sesión se guardaba sin cifrar: pasa al llavero
+        if (prefs.contains("cuentaToken")) red.execute { prefs.getString("cuentaToken", null)?.let { guardaToken(it) } }
     }
 
     val email: String? get() = prefs.getString("cuentaEmail", null)
-    private val token: String? get() = prefs.getString("cuentaToken", null)
-    val sesion: Boolean get() = token != null
+    @Volatile private var tokenEnMemoria: String? = null
+    /** La sesión, del llavero. Fuera del hilo principal la primera vez. */
+    val token: String? get() = tokenEnMemoria ?: (prefs.getString("cuentaToken", null) ?: if (sesion) Llavero.lee("cuentaToken") else null)?.also { tokenEnMemoria = it }
+    val sesion: Boolean get() = prefs.getBoolean("cuentaHay", false) || prefs.contains("cuentaToken")
+
+    private fun guardaToken(t: String) {
+        tokenEnMemoria = t
+        // Si el llavero falla (pasa en algún móvil), se queda como antes: mejor eso que perder la sesión
+        val e = prefs.edit().putBoolean("cuentaHay", true)
+        if (Llavero.pon("cuentaToken", t)) e.remove("cuentaToken") else e.putString("cuentaToken", t)
+        e.apply()
+    }
+
+    private fun quitaToken() {
+        tokenEnMemoria = null
+        prefs.edit().remove("cuentaToken").remove("cuentaHay").apply()
+        red.execute { if (!sesion) Llavero.pon("cuentaToken", null) }
+    }
     val foto: String? get() = prefs.getString("cuentaFoto", null)
     val ultimaSync: Long get() = prefs.getLong("syncStamp", 0L)
 
@@ -178,7 +196,7 @@ object Cuenta {
 
     private fun caducada(r: JSONObject): Boolean {
         if (r.optString("error").contains("Sesión caducada")) {
-            prefs.edit().remove("cuentaToken").apply(); main.post { alCambiar?.invoke() }; return true
+            quitaToken(); main.post { alCambiar?.invoke() }; return true
         }
         return false
     }
@@ -189,29 +207,62 @@ object Cuenta {
             val r = peticion(if (crear) "/register" else "/login", "POST",
                 JSONObject().put("email", correo.trim()).put("password", clave).toString())
             if (!r.optBoolean("ok")) { main.post { fin(r.optString("error").ifBlank { "No se pudo entrar" }) }; return@execute }
-            prefs.edit().putString("cuentaEmail", r.optString("email")).putString("cuentaToken", r.optString("token")).putLong("syncStamp", 0L).apply()
-            // Al entrar: si la cuenta ya tiene datos se juntan con los de aquí; si está vacía, se sube lo de aquí
-            val s = peticion("/sync")
-            if (s.optBoolean("ok") && s.opt("data") is JSONObject) {
-                aplicar(s.getJSONObject("data"), juntar = true)
-                prefs.edit().putLong("syncStamp", s.optLong("updatedAt")).apply()
-            }
-            subirAhora()
-            bajarFoto()
+            entra(r.optString("email"), r.optString("token"))
             main.post { alCambiar?.invoke(); fin(null) }
         }
     }
 
+    /** En el hilo de red, con la sesión ya buena. */
+    private fun entra(correo: String, t: String) {
+        // Si es OTRA cuenta, la foto y el nombre de la de antes no valen
+        if (!correo.equals(email, true)) prefs.edit().remove("cuentaFoto").remove("cuentaNombre").apply()
+        prefs.edit().putString("cuentaEmail", correo).putLong("syncStamp", 0L).apply()
+        guardaToken(t)
+        // Al entrar: si la cuenta ya tiene datos se juntan con los de aquí; si está vacía, se sube lo de aquí
+        val s = peticion("/sync")
+        if (s.optBoolean("ok") && s.opt("data") is JSONObject) {
+            aplicar(s.getJSONObject("data"), juntar = true)
+            prefs.edit().putLong("syncStamp", s.optLong("updatedAt")).apply()
+        }
+        subirAhora()
+        bajarFoto()
+    }
+
+    /** Entra con la sesión que dio el QR del ordenador (ver Enlace). No es del hilo principal. */
+    fun entrarConSesion(correo: String, t: String) {
+        val vieja = token
+        // La sesión queda puesta ya, para que Enlace conecte; los marcadores y demás van por su lado
+        prefs.edit().putBoolean("cuentaHay", true).apply()
+        tokenEnMemoria = t
+        red.execute {
+            entra(correo, t)
+            if (vieja != null && vieja != t) cierraEnServidor(vieja)
+            main.post { alCambiar?.invoke() }
+        }
+    }
+
     fun salir() {
-        val t = token
-        prefs.edit().remove("cuentaToken").remove("cuentaFoto").remove("cuentaNombre").putLong("syncStamp", 0L).apply()
-        if (t != null) red.execute {
+        val t = tokenEnMemoria
+        Enlace.alSalir()
+        red.execute { (t ?: token)?.let { cierraEnServidor(it) }; main.post { salirAqui() } }
+        prefs.edit().remove("cuentaFoto").remove("cuentaNombre").putLong("syncStamp", 0L).apply()
+    }
+
+    /** Olvida la sesión en este móvil (la quitaron desde otro aparato). */
+    fun salirAqui() {
+        quitaToken()
+        prefs.edit().remove("cuentaFoto").remove("cuentaNombre").putLong("syncStamp", 0L).apply()
+        alCambiar?.invoke()
+    }
+
+    fun cierraEnServidor(t: String) {
+        red.execute {
             try {
                 val c = URL("$API/logout").openConnection() as HttpURLConnection
+                c.connectTimeout = 8000; c.readTimeout = 8000
                 c.requestMethod = "POST"; c.setRequestProperty("Authorization", "Bearer $t"); c.responseCode; c.disconnect()
             } catch (e: Exception) {}
         }
-        alCambiar?.invoke()
     }
 
     /** Baja lo de la cuenta si es más nuevo que lo que hay aquí (al abrir y al volver a la app). */
