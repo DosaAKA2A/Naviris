@@ -530,10 +530,23 @@ function pintaIconoPestana(fav, tab) {
   else if (tab.favicon) { const im = document.createElement('img'); im.src = tab.favicon; im.onerror = () => { fav.innerHTML = '<span class="t-dot"></span>'; }; fav.appendChild(im); }
   else fav.innerHTML = '<span class="t-dot"></span>';
 }
+const claseTab = (tab) => 'tab' + (tab.id === activeId ? ' active' : '') + (tab.asleep ? ' asleep' : '') + (tab.autoLoot ? ' farming' : '') + (tab.pinned ? ' pinned' : '');
+/* Las PIEZAS que lleva la pestaña en la barra (marca del contenedor, punto del
+   agente, altavoz, X). Mientras no cambien, renderTabs aprovecha su elemento y
+   solo le pone la clase, el título y el icono: si se añade otra pieza a
+   makeTabEl, tiene que contar también aquí. Pasar a ser la activa (o dejar de
+   serlo) sí la hace de nuevo: con el mismo elemento, el fondo tendría su
+   transición de 120 ms, que no se veía y además repinta la barra entera. */
+function piezasTab(tab) {
+  const c = tab.contenedor;
+  return [tab.id === activeId, !!tab.pinned, !!tab.agentControlled, tab.kind === 'web' && (tab.audible || tab.muted) ? (tab.muted ? 'mudo' : 'suena') : '',
+    c ? c.id + c.nombre + c.color : ''].join('\u0001');
+}
 function makeTabEl(tab, mini) {
   const el = document.createElement('div');
   el.dataset.tabId = tab.id;   // para seguirla mientras se arrastra
-  el.className = 'tab' + (tab.id === activeId ? ' active' : '') + (tab.asleep ? ' asleep' : '') + (tab.autoLoot ? ' farming' : '') + (tab.pinned ? ' pinned' : '') + (mini ? ' mini loot-member' : '');
+  el.deTab = tab; el.piezas = piezasTab(tab);
+  el.className = claseTab(tab) + (mini ? ' mini loot-member' : '');
   el.title = textoEmergente(tab);
   const zona = document.createElement('i'); zona.className = 't-zona'; el.appendChild(zona);   // zona de clic hasta el borde de la ventana
   if (tab.contenedor) {

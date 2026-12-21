@@ -91,9 +91,12 @@ function normaliza(host) {
    un dominio por línea, hosts («0.0.0.0 dominio») y reglas de red de
    AdBlock («||dominio^$opciones»). Las reglas con ruta o comodín se ignoran:
    aquí se juzga el dominio entero. */
+const DOMINIO_LIMPIO = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 function leeLista(texto) {
   const set = new Set();
   for (let linea of String(texto || '').split(/\r?\n/)) {
+    // Casi todas las líneas son ya un dominio en limpio: sin más cuentas (son decenas de miles).
+    if (linea.length < 254 && DOMINIO_LIMPIO.test(linea)) { set.add(linea); continue; }
     linea = linea.trim();
     if (!linea || /^[!#[]/.test(linea)) continue;
     let h = linea;
