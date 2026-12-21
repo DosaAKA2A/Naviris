@@ -39,10 +39,10 @@ class TrasladoService : Service() {
         private fun notificacion(c: Context): Notification? {
             val l = Archivos.todos(); val t = l.firstOrNull() ?: return null
             Avisos.canales()
-            val ver = PendingIntent.getActivity(c, 0, Intent(c, AparatosActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val ver = PendingIntent.getActivity(c, 0, Intent(c, if (t.local) MainActivity::class.java else AparatosActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             val no = PendingIntent.getService(c, t.aid.hashCode(), Intent(c, TrasladoService::class.java).putExtra("cancela", t.aid), PendingIntent.FLAG_IMMUTABLE)
             return NotificationCompat.Builder(c, Avisos.CANAL_ARCHIVOS).setSmallIcon(R.drawable.ic_archivo)
-                .setContentTitle(if (t.entra) "Recibiendo ${t.nombre}" else "Enviando ${t.nombre}")
+                .setContentTitle(if (t.local) "Descargando ${t.nombre}" else if (t.entra) "Recibiendo ${t.nombre}" else "Enviando ${t.nombre}")
                 .setContentText("${t.tanto} % · ${t.conNombre}" + if (l.size > 1) " · ${l.size - 1} más" else "")
                 .setProgress(100, t.tanto, false).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(ver).addAction(0, "Cancelar", no).build()
         }

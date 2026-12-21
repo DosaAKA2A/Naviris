@@ -96,7 +96,7 @@ object Avisos {
     fun llegoArchivo(t: Traslado, uri: Uri) {
         val p = pantalla
         if (Enlace.alFrente && p != null) p.aviso("${t.nombre} está en Descargas", "Abrir") { abreArchivo(app, uri, t.nombre) }
-        else notifica("Archivo de ${t.conNombre}", "${t.nombre} · ${Protocolo.tamano(t.tam)}", PendingIntent.getActivity(app, siguiente, verArchivo(uri, t.nombre), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        else notifica(if (t.local) "Video descargado" else "Archivo de ${t.conNombre}", "${t.nombre} · ${Protocolo.tamano(t.tam)}", PendingIntent.getActivity(app, siguiente, verArchivo(uri, t.nombre), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
     }
 
     fun falloArchivo(t: Traslado, motivo: String) {

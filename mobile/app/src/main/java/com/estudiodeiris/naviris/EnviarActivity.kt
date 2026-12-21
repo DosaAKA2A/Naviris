@@ -90,6 +90,7 @@ class EnviarActivity : AppCompatActivity(), Enlace.Oyente {
             return
         }
         if (enviando != null) { lista.addView(progreso(tr)); return }
+        if (!hay) return
         if (pcs.isEmpty()) { lista.addView(Piezas.texto(this, if (Enlace.estado == Enlace.Estado.CONECTADO) "No hay ningún ordenador en tu cuenta" else if (Enlace.estado == Enlace.Estado.CONECTANDO) "Conectando…" else "Sin conexión", 15f, R.color.muted), lp(abajo = dp(8))); return }
         for (a in pcs) {
             val sirve = hay && Enlace.estado == Enlace.Estado.CONECTADO && (a.online || archivos.isEmpty())

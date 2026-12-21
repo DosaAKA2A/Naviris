@@ -2047,10 +2047,10 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
 
     // ---------- Descargas: solo lo descargado desde Naviris, por tipo y fecha ----------
 
-    private fun recordDownload(name: String, id: Long) {
+    private fun recordDownload(name: String, id: Long, uri: Uri? = null) {
         try {
             val arr = JSONArray(prefs.getString("downloads", "[]"))
-            val out = JSONArray().put(JSONObject().put("n", name).put("t", System.currentTimeMillis()).put("id", id))
+            val out = JSONArray().put(JSONObject().put("n", name).put("t", System.currentTimeMillis()).put("id", id).put("u", uri?.toString()))
             for (i in 0 until minOf(arr.length(), 499)) out.put(arr.getJSONObject(i))
             prefs.edit().putString("downloads", out.toString()).apply()
         } catch (e: Exception) { /* nada */ }
@@ -2104,7 +2104,10 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
         }
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("Descargas de Naviris")
-            .setItems(labels.toTypedArray()) { _, i -> openDownloadedFile(ids[i]) }
+            .setItems(labels.toTypedArray()) { _, i ->
+                val u = arr.getJSONObject(i).optString("u")
+                if (u.isEmpty()) openDownloadedFile(ids[i]) else Avisos.abreArchivo(this, Uri.parse(u), arr.getJSONObject(i).optString("n"))
+            }
             .setNeutralButton("Carpeta del sistema") { _, _ -> openDownloads() }
             .setNegativeButton("Cerrar", null)
             .show()
@@ -2184,7 +2187,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
                     val host = Uri.parse(pageUrl).host?.removePrefix("www.") ?: "video"
                     com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                         .setTitle("Rat Tool")
-                        .setMessage("Vídeo detectado en $host. ¿Descargar MP4?")
+                        .setMessage("Video detectado en $host. ¿Descargar MP4?")
                         .setPositiveButton("Descargar") { _, _ ->
                             ratDownload(src, "$host ${System.currentTimeMillis() / 1000}", "mp4", pageUrl)
                         }
@@ -2199,15 +2202,17 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
     }
 
     private fun showRatOptions(info: RatTool.Info, pageUrl: String) {
-        val labels = info.options.map { it.label }.toTypedArray()
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(info.title)
-            .setItems(labels) { _, i ->
-                val o = info.options[i]
-                ratDownload(o.url, info.title, o.fileExt, pageUrl)
+        if (isDestroyed) return
+        Hojas.lista(this, info.title, info.options.map { o ->
+            Fila(if (o.res > 0) R.drawable.ic_descargas else R.drawable.ic_sonido, o.label) {
+                if (o.sonido == null) ratDownload(o.url, info.title, o.fileExt, pageUrl)
+                else {
+                    val nombre = Protocolo.nombreLimpio(info.title.take(80) + ".mp4")
+                    toast("Descargando $nombre")
+                    BajadaVideo.baja(this, o.url, o.sonido, nombre) { u -> if (u != null) recordDownload(nombre, -1, u) }
+                }
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        })
     }
 
     private fun ratDownload(mediaUrl: String, title: String, ext: String, referer: String?) {

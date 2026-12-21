@@ -20,7 +20,7 @@ import java.io.OutputStream
 import java.security.MessageDigest
 
 /** Un archivo que va o viene de otro aparato. */
-class Traslado(val aid: String, val nombre: String, val tam: Long, val entra: Boolean, val con: String, val conNombre: String) {
+class Traslado(val aid: String, val nombre: String, val tam: Long, val entra: Boolean, val con: String, val conNombre: String, /** Una descarga de este móvil (Rat Tool), no de otro aparato. */ val local: Boolean = false) {
     @Volatile var hecho = 0L
     @Volatile var acabado = false
     @Volatile var motivo: String? = null
@@ -171,7 +171,7 @@ object Archivos {
         val tam = o.optLong("tam", -1); val n = o.optInt("n", -1)
         if (tam < 1 || n < 1 || n > 100_000) return
         if (tam > Protocolo.MAX_ARCHIVO) { no(de, aid, "El archivo pasa de 100 MB"); return }
-        if (synchronized(lista) { lista.values.count { it.entra } } >= 3) { no(de, aid, "Ya hay otros archivos llegando"); return }
+        if (synchronized(lista) { lista.values.count { it.entra && !it.local } } >= 3) { no(de, aid, "Ya hay otros archivos llegando"); return }
         val t = Traslado(aid, Protocolo.nombreLimpio(o.optString("nombre")), tam, true, de, Enlace.nombres[de] ?: "Tu ordenador")
         t.n = n
         try { abreDestino(t) } catch (e: Exception) { suelta(t); no(de, aid, "No se pudo guardar en el móvil"); return }
@@ -208,19 +208,20 @@ object Archivos {
     private fun anula(t: Traslado, motivo: String, avisa: Boolean) {
         if (t.acabado) return
         t.motivo = motivo; t.acabado = true
-        if (avisa) no(t.con, t.aid, motivo)
+        if (avisa && !t.local) no(t.con, t.aid, motivo)
         synchronized(lista) { lista.remove(t.aid) }
         synchronized(t.turno) { t.turno.notifyAll() }
-        if (t.entra) { suelta(t); main.post { Avisos.falloArchivo(t, motivo) } }
+        if (t.local) main.post { if (motivo != "Cancelado") Avisos.falloArchivo(t, motivo) }
+        else if (t.entra) { suelta(t); main.post { Avisos.falloArchivo(t, motivo) } }
         cambia()
     }
 
     /** Se cortó la conexión (con todos o solo con [con]). */
-    fun corte(con: String? = null) = todos().filter { con == null || it.con == con }.forEach { anula(it, "Se cortó la conexión", false) }
+    fun corte(con: String? = null) = todos().filter { !it.local && (con == null || it.con == con) }.forEach { anula(it, "Se cortó la conexión", false) }
 
     private val vigia: Runnable = object : Runnable {
         override fun run() {
-            val l = todos().filter { it.entra }
+            val l = todos().filter { it.entra && !it.local }
             l.filter { SystemClock.elapsedRealtime() - it.visto > PARADO_MS }.forEach { anula(it, "${it.conNombre} dejó de responder", true) }
             if (l.isNotEmpty()) main.postDelayed(this, 15_000)
         }
@@ -229,6 +230,21 @@ object Archivos {
     // El progreso se enseña unas veces por segundo, no con cada trozo
     @Volatile private var pendiente = false
     private fun cambiaLuego() { if (pendiente) return; pendiente = true; main.postDelayed({ pendiente = false; Enlace.cambia(); TrasladoService.alDia(app) }, 300) }
+
+    // ---------- Lo que se baja Rat Tool (mismo progreso y misma notificación) ----------
+
+    fun empiezaLocal(nombre: String, tam: Long): Traslado = Traslado(CifradoEnlace.nuevoId(), nombre, tam, true, "", "Rat Tool", true).also { t -> synchronized(lista) { lista[t.aid] = t }; cambia() }
+    fun avanzaLocal() = cambiaLuego()
+    fun fallaLocal(t: Traslado, motivo: String) = anula(t, motivo, false)
+    /** Pasa [f] a Descargas. null si se canceló o no hay sitio. */
+    fun acabaLocal(t: Traslado, f: File): Uri? {
+        if (t.acabado) return null
+        val uri = try { abreDestino(t); f.inputStream().use { it.copyTo(t.salida!!, 1 shl 16) }; cierraDestino(t) } catch (e: Exception) { suelta(t); null }
+        if (uri == null) { anula(t, "No hay sitio en el móvil", false); return null }
+        t.acabado = true; synchronized(lista) { lista.remove(t.aid) }
+        main.post { Avisos.llegoArchivo(t, uri) }; cambia()
+        return uri
+    }
 
     // ---------- Descargas ----------
 

@@ -103,7 +103,7 @@ class AparatosActivity : AppCompatActivity(), Enlace.Oyente, Avisos.Pantalla {
         if (!Enlace.vinculado) { trozo("vacio", "" + Cuenta.sesion) { vacio() } }
         else {
             // Lo que está pasando ahora, lo primero
-            val tr = Archivos.todos()
+            val tr = Archivos.todos().filter { !it.local }
             if (tr.isNotEmpty()) trozo("arch", tr.joinToString { it.aid + it.tanto }) { traslados(tr) }
             val l = Enlace.todos()
             if (l.isEmpty()) trozo("solo", Enlace.estado.name) { solo() }
