@@ -246,12 +246,23 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
         puente.empieza()
 
         val guardadas = savedInstanceState?.let { BundleCompat.getParcelableArrayList(it, "pestanas", Bundle::class.java) }
+        val lasPrivadas = herencia; herencia = null
+        val enPrivada = savedInstanceState?.getInt("privada", -1) ?: -1
         if (!guardadas.isNullOrEmpty()) {
             restaurarPestanas(guardadas, savedInstanceState!!.getInt("actual", 0))
-        } else {
+        } else if (lasPrivadas == null) {
             val data = direccionDe(intent)
+            if (savedInstanceState == null) recuperarSesion()
             if (data != null) abrirRecibida(intent, data) else newTab(HOME, enfocar = !prefs.getBoolean("sinTeclado", false))
         }
+
+        if (lasPrivadas != null) {
+            val normales = tabs.size
+            restaurarPestanas(lasPrivadas, 0, privadas = true)
+            if (enPrivada >= 0 || normales == 0) switchTab((normales + enPrivada.coerceAtLeast(0)).coerceAtMost(tabs.size - 1))
+        }
+        // Al rehacer la pantalla el cursor no se queda en la barra
+        if (savedInstanceState != null) urlBar.post { if (tabs.isNotEmpty()) web.requestFocus() }
 
         ContextCompat.registerReceiver(
             this, descargaTerminada, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED
@@ -285,6 +296,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
         Avisos.pantalla = this
         handler.removeCallbacks(vigilante)
         handler.postDelayed(vigilante, 1500)
+        handler.postDelayed({ Privadas.limpiaViejos() }, 6000)
         val pendiente = apkPendiente
         if (pendiente != null && (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) {
             apkPendiente = null; instalar(pendiente)
@@ -298,6 +310,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
         enPrimerPlano = false
         if (Avisos.pantalla === this) Avisos.pantalla = null
         guardarContadores()
+        guardarSesion()
     }
 
     override fun onStop() {
@@ -316,9 +329,11 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
         if (Cuenta.alCambiar != null) Cuenta.alCambiar = null
         puente.acaba()
         val habiaPrivadas = tabs.any { it.privada }
+        val privadas = if (habiaPrivadas && isChangingConfigurations) tabs.filter { it.privada }.map { guardada(it, true) } else emptyList()
         tabs.forEach { t -> t.vista?.let { soltarWeb(it) } }
         cerradas.forEach { t -> t.vista?.let { soltarWeb(it) } }
-        if (habiaPrivadas) Privadas.acabo()
+        // Al cambiar de claro a oscuro la pantalla se rehace: las privadas pasan a la nueva sin tocar el disco
+        if (habiaPrivadas) { if (isChangingConfigurations) herencia = privadas else Privadas.acabo() }
         super.onDestroy()
     }
 
@@ -328,33 +343,45 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
         val lista = ArrayList<Bundle>()
         // Las privadas no se guardan nunca
         val guardables = tabs.filter { !it.privada }
-        guardables.forEachIndexed { i, t ->
-            val b = Bundle()
-            b.putString("titulo", t.title)
-            b.putBoolean("escritorio", t.desktopMode)
-            if (t.dormida) {
-                b.putString("url", t.urlDormida)
-                if (i < 12) t.estado?.let { b.putBundle("estado", it) }
-            } else {
-                b.putString("url", t.web.url)
-                if (i < 12) { val st = Bundle(); t.web.saveState(st); b.putBundle("estado", st) }
-            }
-            lista.add(b)
-        }
+        guardables.forEachIndexed { i, t -> lista.add(guardada(t, i < 12)) }
         outState.putParcelableArrayList("pestanas", lista)
+        outState.putInt("privada", tabs.filter { it.privada }.indexOf(tab))
         outState.putInt("actual", guardables.indexOf(tab).coerceAtLeast(0))
     }
 
-    private fun restaurarPestanas(lista: List<Bundle>, actual: Int) {
+    private fun guardada(t: Tab, entera: Boolean) = Bundle().apply {
+        putString("titulo", t.title); putBoolean("escritorio", t.desktopMode); putString("url", t.url)
+        if (entera) { if (t.dormida) t.estado?.let { putBundle("estado", it) } else t.vista?.let { v -> putBundle("estado", Bundle().also { v.saveState(it) }) } }
+    }
+
+    // Lo que había abierto la última vez: vuelve dormido, así que no cuesta nada al abrir
+
+    private fun guardarSesion() {
+        val a = JSONArray()
+        tabs.filter { !it.privada && it.url?.startsWith("http") == true }.takeLast(60).forEach { a.put(JSONObject().put("u", it.url).put("t", it.title).put("e", it.desktopMode)) }
+        prefs.edit().putString("sesionPestanas", a.toString()).apply()
+    }
+
+    private fun recuperarSesion() {
+        if (!prefs.getBoolean("conservarPestanas", true)) return
+        val a = try { JSONArray(prefs.getString("sesionPestanas", "[]")) } catch (e: Exception) { return }
+        for (i in 0 until a.length()) {
+            val o = a.optJSONObject(i) ?: continue
+            val u = o.optString("u"); if (!Protocolo.esWeb(u)) continue
+            crearPestana().apply { title = o.optString("t"); desktopMode = o.optBoolean("e"); dormida = true; urlDormida = u }
+        }
+    }
+
+    private fun restaurarPestanas(lista: List<Bundle>, actual: Int, privadas: Boolean = false) {
         for (b in lista) {
-            val t = crearPestana()
+            val t = crearPestana(privadas)
             t.title = b.getString("titulo") ?: "Nueva pestaña"
             t.desktopMode = b.getBoolean("escritorio")
             t.dormida = true
             t.estado = b.getBundle("estado")
-            t.urlDormida = b.getString("url") ?: HOME
+            t.urlDormida = b.getString("url") ?: if (privadas) PRIVADA else HOME
         }
-        switchTab(actual.coerceIn(0, tabs.size - 1))
+        if (!privadas) switchTab(actual.coerceIn(0, tabs.size - 1))
     }
 
     private fun repintarInicio() { tabs.forEach { t -> t.vista?.let { if (it.url == HOME) pintarHub(it) } } }
@@ -536,11 +563,12 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
     internal fun closeTab(index: Int) {
         if (index !in tabs.indices) return
         val t = tabs.removeAt(index)
-        t.vista?.let { soltarWeb(it) }; t.vista = null
         t.miniatura = null
+        // Primero la que se queda y luego soltar la cerrada: al soltarla el foco salta a la barra, que mira la actual
+        if (tabs.isEmpty()) newTab(HOME, enfocar = false)
+        else switchTab(if (index < current) current - 1 else current.coerceAtMost(tabs.size - 1))
+        t.vista?.let { soltarWeb(it) }; t.vista = null
         if (t.privada && tabs.none { it.privada }) Privadas.acabo()
-        if (tabs.isEmpty()) { newTab(HOME, enfocar = false); return }
-        switchTab(if (index < current) current - 1 else current.coerceAtMost(tabs.size - 1))
     }
 
     /** Las de «Cerrar todas»: esperan unos segundos por si se deshace. */
@@ -581,7 +609,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
     private fun pintarPrivada() {
         val p = tab.privada
         // Fuera de Recientes y de las capturas: lo privado no se queda en una miniatura
-        if (p) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        if (p && !Servidores.verPrivadas) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         if (raiz.tag == p) return
         raiz.tag = p
         val fondo = getColor(if (p) R.color.privada else R.color.bg2); val tinta = getColor(if (p) R.color.privada_texto else R.color.text); val floja = getColor(if (p) R.color.privada_floja else R.color.muted)
@@ -756,6 +784,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
                 if (scheme != "http" && scheme != "https") return null
                 val tt = porWeb[view] ?: return null
                 val url = u.toString()
+                if (tt.privada && !Privadas.conPerfil) origenDe(u)?.let { Privadas.entraEn(it, request.isForMainFrame) }
                 // La página en sí nunca se bloquea aquí (eso lo decide shouldOverrideUrlLoading)
                 if (request.isForMainFrame) {
                     // Última comprobación: por aquí pasan también las que no avisan antes (formularios, saltos de la web)
@@ -833,7 +862,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
                 tt.sinTirar = false
                 Medios.olvida(tt.web)
                 if (tt.enPruebaHttps == null && url != null && url.startsWith("http://") && view == tabs.getOrNull(current)?.web) pintarIconoSitio(urlBar.hasFocus())
-                if (tt.privada && url != null) origenDe(Uri.parse(url))?.let { Privadas.entraEn(it) }
+                if (tt.privada && url != null) origenDe(Uri.parse(url))?.let { Privadas.entraEn(it, true) }
                 // Si la web llegó sin pasar por las comprobaciones de antes (la sirvió su service worker),
                 // su CSS y sus scriptlets entran ahora, algo tarde pero entran
                 if (url != null && url.startsWith("http")) prepararSitio(tt, url, esperar = false)?.let { view.evaluateJavascript(it, null) }
@@ -863,6 +892,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
                 val tt = view?.let { porWeb[it] }
                 if (tt?.privada != true) Historial.apunta(url, view?.title)
                 if (url == HOME) view?.let { pintarHub(it) }
+                if (url == PRIVADA && !Privadas.conPerfil) view?.evaluateJavascript("document.body.classList.add('vieja')", null)
                 if (tt != null) puente.cambia()
                 // ¿La web se desplaza ella sola (por dentro)? Entonces tirar hacia abajo no recarga
                 if (tt != null && url != null && url.startsWith("http")) view.evaluateJavascript(
@@ -1874,7 +1904,8 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
             Fila(R.drawable.ic_pestana, "Dormir pestañas sin usar", if (dormirMin <= 0) "Nunca" else "Tras $dormirMin min") {
                 elegir("Dormir pestañas sin usar", listOf("15" to "Tras 15 min", "30" to "Tras 30 min", "60" to "Tras 1 hora", "0" to "Nunca"),
                     dormirMin.toString()) { v -> prefs.edit().putInt("dormirMin", v.toInt()).apply(); showAjustes() }
-            })
+            },
+            siNo(R.drawable.ic_sincronizar, "Conservar las pestañas al cerrar", "La próxima vez siguen ahí", "conservarPestanas"))
         grupo("Video y sonido",
             siNo(R.drawable.ic_sonido, "Seguir sonando al salir", "Con la pantalla apagada o en otra app", "sonidoFondo") { if (!it) SonidoService.pon(this, null) },
             siNo(R.drawable.ic_pip, "Minireproductor al salir con un vídeo", null, "pipAuto") { actualizarPipAuto() })
@@ -2452,6 +2483,7 @@ class MainActivity : AppCompatActivity(), Avisos.Pantalla {
     companion object {
         /** Abrir una dirección desde dentro de Naviris (extras: u, y pos si es un video que venía de otro aparato). */
         const val ABRIR = "com.estudiodeiris.naviris.ABRIR"
+        private var herencia: List<Bundle>? = null
         internal const val HOME = "file:///android_asset/hub.html"
         internal const val PRIVADA = "file:///android_asset/privada.html"
         internal fun esInicio(u: String) = u == HOME || u == PRIVADA

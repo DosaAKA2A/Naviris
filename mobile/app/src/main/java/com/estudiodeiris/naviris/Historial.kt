@@ -52,6 +52,8 @@ internal object Historial {
     }
 
     fun todo(fin: (List<Visita>) -> Unit) = hilo.execute { val l = lee().toList(); android.os.Handler(android.os.Looper.getMainLooper()).post { fin(l) } }
+    /** Las webs en las que ya se ha estado (visitas y marcadores), sin salir de memoria. */
+    fun conocido(host: String?) = host != null && sugeridas.any { esDe(Uri.parse(it.substringAfterLast('\n')).host, Protocolo.sitio("https://$host")) }
     fun borra() = hilo.execute { lee().clear(); prefs.edit().remove(CLAVE).apply(); junta() }
     fun borraSitio(host: String) = hilo.execute { if (lee().removeAll { esDe(Uri.parse(it.url).host, host) }) { guarda(); junta() } }
 

@@ -79,7 +79,7 @@ internal class VistaPestanas(private val a: MainActivity) {
                 BottomSheetBehavior.from(s).apply { skipCollapsed = true; state = BottomSheetBehavior.STATE_EXPANDED }
             }
         }
-        if (a.tab.privada) d.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        if (a.tab.privada && !Servidores.verPrivadas) d.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         d.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
         rv.scrollToPosition(lista.indexOf(a.tab).coerceAtLeast(0))
         d.show()
@@ -118,6 +118,7 @@ internal class VistaPestanas(private val a: MainActivity) {
             v.findViewById<TextView>(R.id.tSitio).text = (if (inicio) "Inicio" else Protocolo.sitio(u!!)) + when {
                 t.vista?.let { Medios.suena(it) } == true -> " · sonando"; t.privada -> " · privada"; t.dormida -> " · dormida"; else -> "" }
             v.findViewById<ImageView>(R.id.tFoto).apply { if (t.miniatura != null) setImageBitmap(t.miniatura) else setImageDrawable(null) }
+            v.findViewById<TextView>(R.id.tInicial).text = if (t.miniatura != null) "" else if (inicio) "N" else Protocolo.sitio(u!!).take(1).uppercase()
             v.setOnClickListener { d.dismiss(); a.switchTab(a.tabs.indexOf(t)) }
             v.findViewById<View>(R.id.tCerrar).setOnClickListener { cierra(t, this) }
         }

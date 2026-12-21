@@ -61,7 +61,7 @@ class LecturaActivity : AppCompatActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         art = articulo ?: run { finish(); return }
-        if (art.privada) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        if (art.privada && !Servidores.verPrivadas) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         ritmo = prefs.getFloat("lecturaRitmo", 1f)
         raiz = Piezas.columna(this).apply { fitsSystemWindows = true }
         barraTitulo = Piezas.texto(this, Protocolo.sitio(art.url), 14f, lineas = 1)

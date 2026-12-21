@@ -9,6 +9,11 @@ import androidx.webkit.WebViewFeature
 
 /** «Olvidar este sitio»: fuera sus sesiones, lo que guardó, sus permisos y sus visitas. */
 internal object OlvidarSitio {
+    const val VACIAR = """(function(){try{localStorage.clear();sessionStorage.clear()}catch(e){}
+try{indexedDB.databases&&indexedDB.databases().then(function(l){l.forEach(function(d){indexedDB.deleteDatabase(d.name)})})}catch(e){}
+try{caches.keys().then(function(l){l.forEach(function(k){caches.delete(k)})})}catch(e){}
+try{navigator.serviceWorker.getRegistrations().then(function(l){l.forEach(function(r){r.unregister()})})}catch(e){}})()"""
+
     /** [w] es una pestaña con esa web abierta. [fin] se llama cuando ya no queda nada. */
     fun hazlo(w: WebView, url: String, prefs: SharedPreferences, fin: () -> Unit) {
         val sitio = Protocolo.sitio(url)
@@ -20,10 +25,7 @@ internal object OlvidarSitio {
         GeolocationPermissions.getInstance().clear(origen)
         Historial.borraSitio(sitio)
         // Lo que guarda la propia página se borra desde ella: vale para cualquier WebView
-        w.evaluateJavascript("""(function(){try{localStorage.clear();sessionStorage.clear()}catch(e){}
-try{indexedDB.databases&&indexedDB.databases().then(function(l){l.forEach(function(d){indexedDB.deleteDatabase(d.name)})})}catch(e){}
-try{caches.keys().then(function(l){l.forEach(function(k){caches.delete(k)})})}catch(e){}
-try{navigator.serviceWorker.getRegistrations().then(function(l){l.forEach(function(r){r.unregister()})})}catch(e){}})()""") {
+        w.evaluateJavascript(VACIAR) {
             Privadas.borraGalletas(origen)
             val almacen = WebStorage.getInstance()
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) try { WebStorageCompat.deleteBrowsingDataForSite(almacen, sitio) { fin() }; return@evaluateJavascript } catch (e: Exception) { /* por las buenas */ }

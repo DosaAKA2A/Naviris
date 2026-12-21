@@ -34,10 +34,18 @@
             android:contentDescription="Cerrar pestaña" />
     </LinearLayout>
 
-    <ImageView android:id="@+id/tFoto"
+    <FrameLayout
         android:layout_width="match_parent" android:layout_height="190dp"
         android:layout_marginTop="4dp"
-        android:background="@color/bg"
-        android:scaleType="centerCrop"
-        android:importantForAccessibility="no" />
+        android:background="@color/bg">
+        <!-- Sin foto (aún no se ha abierto desde que arrancó): la inicial de la web -->
+        <TextView android:id="@+id/tInicial"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:gravity="center" android:textSize="44sp" android:textStyle="bold"
+            android:textColor="@color/line" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/tFoto"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
 </LinearLayout>

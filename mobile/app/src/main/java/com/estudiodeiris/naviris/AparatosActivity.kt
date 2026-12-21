@@ -110,7 +110,7 @@ class AparatosActivity : AppCompatActivity(), Enlace.Oyente, Avisos.Pantalla {
             for (a in l) {
                 val sinRed = Enlace.estado != Enlace.Estado.CONECTADO
                 trozo("cab-${a.d}", "${a.nombre}|${a.online}|$sinRed|${if (a.online) "" else Piezas.hace(a.visto)}|${Enlace.estado}") { cabecera(a) }
-                if (a.medio != null) {
+                if (a.medio != null && a.online && !sinRed) {
                     orden.add("mando-${a.d}")
                     val m = mandos.getOrPut(a.d) { MandoView(this, ::seguirAqui).apply { layoutParams = lp(abajo = dp(12)) } }
                     trozos["mando-${a.d}"] = "" to m

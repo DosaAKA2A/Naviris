@@ -8,6 +8,7 @@ class NavirisApp : Application() {
         super.onCreate()
         Servidores.iniciar(this)
         Llavero.iniciar(this)
+        Privadas.iniciar(this)
         Archivos.iniciar(this)
         Avisos.iniciar(this)
         Enlace.iniciar(this)

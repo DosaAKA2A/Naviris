@@ -17,6 +17,8 @@ internal object Privadas {
     val conPerfil by lazy { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }
     private const val NOMBRE = "privada-"
     private var perfil: Profile? = null
+    private lateinit var ctx: android.content.Context
+    fun iniciar(c: android.content.Context) { ctx = c.applicationContext }
 
     /** Antes de usar el WebView para nada. */
     fun prepara(w: WebView) {
@@ -30,9 +32,16 @@ internal object Privadas {
     fun trabajadores() = perfil?.serviceWorkerController
 
     // Sin perfiles: origen → nombres de las galletas que ya estaban
-    private val habia = HashMap<String, Set<String>>()
+    private val habia = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
+    private val nuevas = java.util.Collections.synchronizedSet(LinkedHashSet<String>()) // webs en las que no habías estado nunca: se pueden vaciar enteras
     private fun nombres(u: String) = CookieManager.getInstance().getCookie(u)?.split(';')?.map { it.substringBefore('=').trim() }?.toSet() ?: emptySet()
-    fun entraEn(origen: String) { if (!conPerfil && origen !in habia) habia[origen] = nombres(origen) }
+
+    /** Antes de pedirle nada a una web desde una privada (hilo de red): apunta lo que ya tenía. */
+    fun entraEn(origen: String, pagina: Boolean) {
+        if (conPerfil) return
+        val antes = habia[origen] ?: nombres(origen).also { habia[origen] = it }
+        if (pagina && antes.isEmpty() && nuevas.size < 40 && !Historial.conocido(android.net.Uri.parse(origen).host)) nuevas.add(origen)
+    }
 
     /** Se cerró la última: no queda nada. */
     fun acabo() {
@@ -40,12 +49,24 @@ internal object Privadas {
             try { p.cookieManager.removeAllCookies(null); p.webStorage.deleteAllData(); p.geolocationPermissions.clearAll() } catch (e: Exception) {}
             perfil = null
         }
-        for ((o, antes) in habia) {
+        for ((o, antes) in habia.toMap()) {
             borraGalletas(o, nombres(o) - antes)
-            // Si la web no tenía nada tuyo antes, fuera también lo que haya guardado por dentro
-            if (antes.isEmpty()) WebStorage.getInstance().deleteOrigin(o)
+            if (o in nuevas) WebStorage.getInstance().deleteOrigin(o)
         }
         habia.clear()
+        vacia(nuevas.toList()); nuevas.clear()
+    }
+
+    /** Lo que una web guarda por dentro solo se borra desde ella: una página vacía con su dirección y a la siguiente. */
+    private fun vacia(origenes: List<String>) {
+        if (origenes.isEmpty()) return
+        val w = WebView(ctx); w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true
+        fun va(i: Int) {
+            if (i >= origenes.size) { w.destroy(); return }
+            w.loadDataWithBaseURL(origenes[i] + "/", "<title>.</title>", "text/html", "utf-8", null)
+            w.postDelayed({ w.evaluateJavascript(OlvidarSitio.VACIAR) { w.postDelayed({ va(i + 1) }, 150) } }, 250)
+        }
+        va(0)
     }
 
     fun borraGalletas(origen: String, cuales: Set<String>? = null, cm: CookieManager = CookieManager.getInstance()) {
