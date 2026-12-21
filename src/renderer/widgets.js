@@ -281,6 +281,9 @@ function renderXTrends(body) {
       login, en los 20 min siguientes ni se intenta (no hay sesion que leer).
    3. trends24.in: las mundiales publicas, el ultimo recurso honesto. */
 let xtLectura = null, xtSinSesionHasta = 0;
+/* La web oculta de X espera a que Naviris esté abierto y quieto (2026-12-21):
+   montarla en mitad del arranque retrasaba la ventana unos 50 ms (medido). */
+const trasArranque = new Promise((r) => setTimeout(r, 2500));
 function tendenciasDeTuPestana() {
   const t = tabs.find((x) => x.kind === 'web' && !x.asleep && x.webview &&
     /(^|\.)(x|twitter)\.com$/.test(hostOf(x.url) || ''));
@@ -294,7 +297,7 @@ function leeTendencias() {
   return tendenciasDeTuPestana().then((mias) => {
     if (mias && mias.length >= 3) { xtCache = { t: Date.now(), items: mias, src: 'ti' }; return null; }
     if (Date.now() < xtSinSesionHasta) return mundiales();
-    return scrapeOculto('https://x.com/explore', XT_LEE_X, 24000).then((tuyas) => {
+    return trasArranque.then(() => scrapeOculto('https://x.com/explore', XT_LEE_X, 24000)).then((tuyas) => {
       if (tuyas && tuyas.length >= 3) { xtCache = { t: Date.now(), items: tuyas, src: 'ti' }; return null; }
       if (tuyas && tuyas.login) xtSinSesionHasta = Date.now() + 20 * 60 * 1000;
       return mundiales();

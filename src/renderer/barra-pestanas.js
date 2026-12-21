@@ -232,17 +232,49 @@ function actualizaEnSitio() {
   const vis = tabsVisibles();
   const nodos = vis.map((t) => els.tabstrip.querySelector('.tab[data-tab-id="' + t.id + '"]:not(.ida)'));
   if (nodos.some((n) => !n)) return false;
-  vis.forEach((tab, i) => {
-    const el = nodos[i];
-    const emergente = textoEmergente(tab);
-    if (el.title !== emergente) el.title = emergente;
-    const tit = el.querySelector('.t-title');
-    if (tit && tit.textContent !== tab.title) tit.textContent = tab.title;
-    const fav = el.querySelector('.t-fav');
-    const icono = tab.kind !== 'web' ? 'hub' : (tab.favicon || '');
-    if (fav && fav.dataset.icono !== icono) pintaIconoPestana(fav, tab);
-  });
+  vis.forEach((tab, i) => refrescaTabEl(nodos[i], tab));
   return true;
+}
+function refrescaTabEl(el, tab) {
+  const emergente = textoEmergente(tab);
+  if (el.title !== emergente) el.title = emergente;
+  const tit = el.querySelector('.t-title');
+  if (tit && tit.textContent !== tab.title) tit.textContent = tab.title;
+  const fav = el.querySelector('.t-fav');
+  const icono = tab.kind !== 'web' ? 'hub' : (tab.favicon || '');
+  if (fav && fav.dataset.icono !== icono) pintaIconoPestana(fav, tab);
+}
+/* Pone la barra al día aprovechando el elemento de cada pestaña que ya estaba
+   (2026-12-21). Antes se vaciaba y se creaban todas en cada cambio de pestaña:
+   con 50 abiertas, en un equipo lento eran unos 20 ms de JavaScript por clic
+   (medido con benchmark/interfaz.cjs). Lo que ya no toca (cerradas, fantasmas,
+   lengüeta, hueco) se quita, como hacía el vaciado. */
+let animsBarra = [];   // animaciones de sitio de la última tanda, por si hay que cortarlas
+function ponPestanas(vis) {
+  const strip = els.tabstrip, enMano = !!(arrastre && arrastre.movido);
+  const habia = new Map();
+  for (const n of [...strip.children]) {
+    if (n.deTab && !n.classList.contains('ida')) habia.set(n.deTab, n); else n.remove();
+  }
+  /* Su animación a medias se corta: la foto (fotoPestanas) ya guardó dónde se
+     veía cada una, y la nueva sale de ahí. */
+  for (const a of animsBarra) a.cancel();
+  animsBarra = [];
+  const nodos = vis.map((tab) => {
+    const n = habia.get(tab);
+    if (!n || n.piezas !== piezasTab(tab)) return makeTabEl(tab);
+    habia.delete(tab);
+    const clase = claseTab(tab);
+    if (n.className !== clase) n.className = clase;
+    if (!enMano && n.style.length) n.style.cssText = '';   // lo que dejó un arrastre; con una en la mano lo recoloca colocaArrastre
+    refrescaTabEl(n, tab);
+    return n;
+  });
+  for (const n of habia.values()) n.remove();
+  // De atrás adelante, solo se mueve la que no está en su sitio.
+  for (let i = nodos.length - 1, sig = null; i >= 0; sig = nodos[i--]) {
+    if (nodos[i].parentNode !== strip || nodos[i].nextSibling !== sig) strip.insertBefore(nodos[i], sig);
+  }
 }
 let ultimaFirmaTabs = null, ultimaFormaTabs = null;
 function renderTabs(forzar) {
@@ -258,9 +290,8 @@ function renderTabs(forzar) {
   const antes = arrastre && arrastre.movido ? null : fotoPestanas();
   // AutoClaim v2: un solo canal, sin grupo de pestañas acopladas; la pestaña
   // que farmea se queda en su sitio con su indicador (.farming)
-  els.tabstrip.innerHTML = '';
   els.tabstrip.classList.remove('deslizando');
-  for (const tab of tabsVisibles()) els.tabstrip.appendChild(makeTabEl(tab));
+  ponPestanas(tabsVisibles());
   ajustaPestanas();
   if (antes) animaPestanas(antes);
   pestanaPintadaActiva = activeId;
@@ -295,8 +326,8 @@ function animaPestanas(antes) {
   const idas = [...antes.cajas.keys()].filter((id) => !ahora.has(id));
   if (nuevas.length > 2 || idas.length > 3) return;   // restaurar sesión, cerrar otras…
   for (const id of nuevas) {
-    ahora.get(id).animate(reducido ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }],
-      { duration: 240, easing: 'cubic-bezier(.16,1,.3,1)' });
+    animsBarra.push(ahora.get(id).animate(reducido ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }],
+      { duration: 240, easing: 'cubic-bezier(.16,1,.3,1)' }));
   }
   // La que se cierra: un fantasma en su sitio que se apaga.
   for (const id of idas) {
@@ -312,7 +343,7 @@ function animaPestanas(antes) {
   for (const [id, n] of ahora) {
     const a = antes.cajas.get(id); if (!a) continue;
     const dx = a.r.left - n.getBoundingClientRect().left;
-    if (Math.abs(dx) > .5) n.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.16,1,.3,1)' });
+    if (Math.abs(dx) > .5) animsBarra.push(n.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.16,1,.3,1)' }));
   }
   deslizaLengueta(antes, ahora);
 }

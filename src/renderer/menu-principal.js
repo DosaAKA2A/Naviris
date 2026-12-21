@@ -172,7 +172,7 @@ async function hacerPredeterminado() {
   if (predet.predeterminado) { toast('Naviris ya es tu navegador predeterminado'); return; }
   toast(await window.navirisApp.hacerPredeterminado() ? 'Elige Naviris en Configuración de Windows' : 'No se pudo abrir Configuración de Windows');
 }
-pintaPredeterminado();
+setTimeout(pintaPredeterminado, 3000);   // preguntar a Windows son unos 13 ms del proceso principal: nunca durante el arranque
 // En captura: corre antes que el clic que lo despliega, con el menú aún cerrado.
 for (const b of [els.navMenu, els.sbSettings]) b.addEventListener('click', () => { if (els.menuPop.classList.contains('hidden')) pintaPredeterminado(); }, true);
 

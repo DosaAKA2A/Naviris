@@ -381,6 +381,9 @@ function activateTab(id) {
   cierraRelleno(); ocultaBurbuja();
   if (pwBarHost && id !== activeId) hidePwBar();   // ofrecía rellenar la pestaña que se deja
   if (emergAviso && id !== emergAviso.tab) ocultaEmergentes();   // era de la pestaña que se deja
+  // La que se deja cuenta como usada hasta ahora mismo: con la hora de cuando se
+  // abrió, una vista una hora entera se dormía a los segundos de cambiar a otra.
+  const dejada = activeTab(); if (dejada) dejada.lastActive = Date.now();
   activeId = id; const tab = activeTab(); if (!tab) return; tab.lastActive = Date.now();
   if (tab.asleep) despiertaPestana(tab);
   // La de novedades tambien: si no, se quedaba encima al cambiar de pestaña y
@@ -536,10 +539,23 @@ function pintaIconoPestana(fav, tab) {
   else if (tab.favicon) { const im = document.createElement('img'); im.src = tab.favicon; im.onerror = () => { fav.innerHTML = '<span class="t-dot"></span>'; }; fav.appendChild(im); }
   else fav.innerHTML = '<span class="t-dot"></span>';
 }
+const claseTab = (tab) => 'tab' + (tab.id === activeId ? ' active' : '') + (tab.asleep ? ' asleep' : '') + (tab.autoLoot ? ' farming' : '') + (tab.pinned ? ' pinned' : '');
+/* Las PIEZAS que lleva la pestaña en la barra (marca del contenedor, punto del
+   agente, altavoz, X). Mientras no cambien, renderTabs aprovecha su elemento y
+   solo le pone la clase, el título y el icono: si se añade otra pieza a
+   makeTabEl, tiene que contar también aquí. Pasar a ser la activa (o dejar de
+   serlo) sí la hace de nuevo: con el mismo elemento, el fondo tendría su
+   transición de 120 ms, que no se veía y además repinta la barra entera. */
+function piezasTab(tab) {
+  const c = tab.contenedor;
+  return [tab.id === activeId, !!tab.pinned, !!tab.agentControlled, tab.kind === 'web' && (tab.audible || tab.muted) ? (tab.muted ? 'mudo' : 'suena') : '',
+    c ? c.id + c.nombre + c.color : ''].join('\u0001');
+}
 function makeTabEl(tab, mini) {
   const el = document.createElement('div');
   el.dataset.tabId = tab.id;   // para seguirla mientras se arrastra
-  el.className = 'tab' + (tab.id === activeId ? ' active' : '') + (tab.asleep ? ' asleep' : '') + (tab.autoLoot ? ' farming' : '') + (tab.pinned ? ' pinned' : '') + (mini ? ' mini loot-member' : '');
+  el.deTab = tab; el.piezas = piezasTab(tab);
+  el.className = claseTab(tab) + (mini ? ' mini loot-member' : '');
   el.title = textoEmergente(tab);
   const zona = document.createElement('i'); zona.className = 't-zona'; el.appendChild(zona);   // zona de clic hasta el borde de la ventana
   if (tab.contenedor) {
@@ -601,12 +617,18 @@ function pestanaDeWebContents(id) {
 /* Cuándo duerme el ahorro de energía (Dosa, 2026-11-17): el tiempo se elige en
    Ajustes (dormirTras, 30 min de fábrica) y hay pestañas que no se duermen
    nunca, porque dormirlas rompería lo que estás haciendo en ellas. */
-function noSeDuerme(tab) {
+function noSeDuerme(tab, aMano) {
   return tab.autoLoot            // los drops solo cuentan si la pestaña sigue «viendo» el stream
-    || tab.audible               // suena algo
+    || (!aMano && tab.audible)   // suena algo
     || tab.usaMedia              // tiene la cámara o el micrófono (una llamada con silencios no suena)
     || tab.escribiendo           // un formulario a medias se perdería al recargar
-    || (settings.noDormir || []).includes(hostOf(tab.url));   // el usuario dijo «no dormir nunca este sitio»
+    || (!aMano && (settings.noDormir || []).includes(hostOf(tab.url)));   // el usuario dijo «no dormir nunca este sitio»
+}
+/* Si se puede dormir ahora. `aMano` (los botones de Dormir): lo pide la
+   persona, así que una que suena o un sitio de «no dormir nunca» sí se dejan. */
+function sePuedeDormir(tab, aMano) {
+  if (tab.kind !== 'web' || tab.asleep || !tab.webview || tab.id === activeId || tab.id === divId) return false;
+  return !noSeDuerme(tab, aMano);
 }
 const dormirTrasMs = () => (Number(settings.dormirTras) > 0 ? Number(settings.dormirTras) : SLEEP_AFTER_MS / 60000) * 60000;
 setInterval(() => {
@@ -614,7 +636,7 @@ setInterval(() => {
   if (!settings.powerSaver) return; const now = Date.now(); let changed = false;
   const tras = dormirTrasMs();
   for (const tab of tabs) {
-    if (tab.kind !== 'web' || tab.id === activeId || tab.id === divId || tab.asleep || !tab.webview || noSeDuerme(tab)) continue;
+    if (!sePuedeDormir(tab)) continue;
     if (now - tab.lastActive > tras) { duermePestana(tab); changed = true; }
   }
   if (changed) renderTabs();

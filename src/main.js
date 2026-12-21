@@ -19,7 +19,6 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
-const { autoUpdater } = require('electron-updater');
 const braveAdblock = require('./adblock');
 const { conservaCookiesDeSesion, cookiesParticionadas } = require('./sesiones');
 const { migraPerfil, migraCarpetaV1, migraNombre, sesionPendiente, migraSesion, PART_NAVIRIS } = require('./migraciones');
@@ -374,6 +373,7 @@ const DEFAULT_SETTINGS = {
   traducirBurbuja: true,    // burbuja «Traducir» al seleccionar texto en una página
   traducirA: 'es',          // idioma al que traduce (burbuja y clic derecho)
   dormirTras: 30,           // minutos sin usar tras los que el ahorro de energía duerme una pestaña
+  limiteMemoria: 0,         // MB a partir de los que se duermen las menos usadas; 0 = sin límite (limite-memoria.js)
   noDormir: [],             // sitios (host) que el ahorro de energía nunca duerme
   blockPasskeys: true,      // las webs no ven passkey de plataforma (preload); si una insiste, Windows Hello real
   restoreSession: true,     // reabre las pestañas de la sesión anterior al iniciar
@@ -1750,6 +1750,7 @@ async function cerrarSplash(win) {
   const espera = splashDesde ? Math.max(0, SPLASH_MINIMO - (Date.now() - splashDesde)) : 0;
   setTimeout(() => {
     if (win && !win.isDestroyed() && !win.isVisible()) { win.show(); win.focus(); if (!hitosArranque.visible) hitosArranque.visible = Date.now(); }
+    setTimeout(preparaBloqueo, 200);   // con el primer fotograma ya fuera
     if (sonidoArranquePendiente && win && !win.isDestroyed()) {
       sonidoArranquePendiente = false;
       if (settings.sonidos !== false) try { win.webContents.send('app:suena-arranque'); } catch { /* nada */ }
@@ -1856,6 +1857,7 @@ function createWindow(isPrivate = false, conSplash = false, sacada = false) {
     // Un <webview> sin partición de Naviris caería en la sesión por defecto (la de
     // la interfaz), sin bloqueador ni control de permisos: no se monta.
     if (!esParticionDeNaviris(params.partition)) { e.preventDefault(); return; }
+    preparaBloqueo();   // antes de su primera petición, por si la web llega antes que el arranque
     // Las webs nunca se cargan sin la política del mismo origen, diga lo que diga el elemento.
     webPreferences.webSecurity = true;
     webPreferences.allowRunningInsecureContent = false;
@@ -3168,6 +3170,14 @@ ipcMain.handle('pip:accion', soloUI(async (e, id, que, valor) => {
   if (!wc || wc.isDestroyed() || wc.getType() !== 'webview' || wc.hostWebContents?.id !== e.sender.id) return que === 'alternar' ? 'sin-video' : null;
   return miniRep.accion(wc, String(que), valor);
 }));
+/* La CPU que da getAppMetrics es la gastada DESDE la llamada anterior, sea de
+   quien sea: dos lecturas seguidas (el Centro y su lista de pestañas) dejaban
+   la segunda casi a cero. Las que caen juntas comparten la misma foto. */
+let fotoMets = null, fotoMetsT = 0;
+function metricas() {
+  if (!fotoMets || Date.now() - fotoMetsT > 700) { fotoMets = app.getAppMetrics(); fotoMetsT = Date.now(); }
+  return fotoMets;
+}
 // Métricas para el widget Monitor: memoria del sistema + CPU/RAM de Naviris
 // (app.getAppMetrics agrega todos los procesos del navegador).
 /* Tendencias mundiales del widget de X: solo el HTML de trends24.in, que la
@@ -3182,7 +3192,7 @@ ipcMain.handle('tendencias:mundiales', soloUI(async () => {
 ipcMain.handle('sys:stats', soloUI(async () => {
   try {
     const mem = process.getSystemMemoryInfo();               // KB
-    const mets = app.getAppMetrics();
+    const mets = metricas();
     let cpu = 0, rssKb = 0;
     for (const p of mets) { cpu += (p.cpu && p.cpu.percentCPUUsage) || 0; rssKb += memKb(p); }
     cpu = Math.round(cpu * 10) / 10; // un decimal: redondear a entero daba siempre 0
@@ -3201,7 +3211,7 @@ ipcMain.handle('sys:stats', soloUI(async () => {
    sumar la misma memoria dos veces y quedar como un contador que miente. */
 ipcMain.handle('perf:tabs', soloUI(async (_e, lista) => {
   try {
-    const mets = app.getAppMetrics();
+    const mets = metricas();
     const porPid = new Map(mets.map((p) => [p.pid, p]));
     const cuantasPorPid = new Map();
     const filas = (lista || []).map((t) => {
@@ -3252,7 +3262,7 @@ const inicioProceso = (mets = app.getAppMetrics()) => centroRend.inicioDelProces
 // Lo que se ve en vivo (cada 2 s mientras el Centro está abierto).
 ipcMain.handle('centro:vivo', soloUI(() => {
   try {
-    const mets = app.getAppMetrics();
+    const mets = metricas();
     return { ...centroRend.sumaMetricas(mets, NUCLEOS), inicio: inicioProceso(mets), ahora: Date.now(), muestras: muestrasMemoria };
   } catch { return null; }
 }));
@@ -3401,7 +3411,7 @@ ipcMain.handle('settings:set', soloUI((_e, patch) => {
   }
   // Al volver a automático no se espera al reloj de 2 h: se mira ya, y si hay
   // versión nueva se baja sola como en cualquier arranque.
-  if ('updatesAuto' in patch && settings.updatesAuto && app.isPackaged) { chequeoSilencioso = true; autoUpdater.checkForUpdates().catch(() => {}); }
+  if ('updatesAuto' in patch && settings.updatesAuto && app.isPackaged) { chequeoSilencioso = true; cargaActualizador().checkForUpdates().catch(() => {}); }
   // El muro de edad de X no necesita nada aquí: el renderer recarga la pestaña de X
   // al mover el ajuste y el preload consulta 'x:age-gate-on' en cada carga.
   return settings;
@@ -4489,8 +4499,21 @@ ipcMain.handle('traducir', soloUI(async (_e, texto, destino) => {
    portable no se baja ni se instala nada por su cuenta: sale el aviso y, si el
    usuario quiere, desde el menu pasa a la version instalada. */
 const ES_PORTABLE = !!process.env.PORTABLE_EXECUTABLE_DIR;
-autoUpdater.autoDownload = false;
-autoUpdater.autoInstallOnAppQuit = !ES_PORTABLE;
+/* electron-updater se carga la PRIMERA vez que hace falta (2026-12-21), no al
+   arrancar: solo leer sus archivos eran unos 35 ms del arranque antes de poder
+   crear la ventana (medido con el perfil de CPU). Quien lo vaya a usar llama
+   antes a cargaActualizador(). */
+let autoUpdater = null;
+function cargaActualizador() {
+  if (autoUpdater) return autoUpdater;
+  ({ autoUpdater } = require('electron-updater'));
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = !ES_PORTABLE;
+  autoUpdater.disableDifferentialDownload = true;   // ver «DESCARGA COMPLETA», más abajo
+  applyUpdateChannel();
+  escuchaActualizador();
+  return autoUpdater;
+}
 // Canal DEV o estable: lo decide canal-actualizaciones.js (ver allí).
 function applyUpdateChannel() {
   const canal = canalDeActualizacion(app.getVersion(), settings.devUpdates);
@@ -4498,7 +4521,6 @@ function applyUpdateChannel() {
   autoUpdater.allowPrerelease = canal.allowPrerelease;
   autoUpdater.allowDowngrade = canal.allowDowngrade; // va DESPUÉS: el setter de channel lo toca
 }
-applyUpdateChannel();
 // Traduce cualquier error del updater a un mensaje CORTO y genérico. NUNCA expone rutas
 // locales, el nombre de usuario ni stack traces (electron-updater los vuelca crudos, y
 // eso filtraba datos como C:\Users\<usuario>\...). Solo se muestra este texto seguro.
@@ -4554,26 +4576,28 @@ async function descargaVerificada() {
   }
   return autoUpdater.downloadUpdate();
 }
-autoUpdater.on('checking-for-update', () => broadcast('update:status', { state: 'checking' }));
-autoUpdater.on('update-available', (info) => {
-  ultimaInfo = info;
-  const sola = chequeoSilencioso && actualizacionSolaPermitida();
-  broadcast('update:status', { state: 'available', version: info.version, auto: sola });
-  if (sola && !bajandoSolo) {
-    bajandoSolo = true;
-    // Si falla (sin red, release a medio publicar) no se avisa de nada: se
-    // reintenta en el siguiente arranque. Un error de algo que el usuario no
-    // ha pedido no debe interrumpirle. Sin firma sí se avisa (ver descargaVerificada).
-    descargaVerificada().catch(() => { bajandoSolo = false; });
-  }
-});
-autoUpdater.on('update-not-available', (info) => broadcast('update:status', { state: 'latest', version: info.version }));
 // Con una lista para instalar ya no se comprueba más: instalará al cerrar.
 let updYaLista = false;
-autoUpdater.on('update-downloaded', () => { updYaLista = true; });
-autoUpdater.on('download-progress', (p) => broadcast('update:status', { state: 'downloading', percent: Math.round(p.percent), auto: bajandoSolo }));
-autoUpdater.on('update-downloaded', (info) => broadcast('update:status', { state: 'downloaded', version: info.version, auto: bajandoSolo }));
-autoUpdater.on('error', (err) => broadcast('update:status', { state: 'error', message: friendlyUpdateError(err), auto: bajandoSolo }));
+function escuchaActualizador() {
+  autoUpdater.on('checking-for-update', () => broadcast('update:status', { state: 'checking' }));
+  autoUpdater.on('update-available', (info) => {
+    ultimaInfo = info;
+    const sola = chequeoSilencioso && actualizacionSolaPermitida();
+    broadcast('update:status', { state: 'available', version: info.version, auto: sola });
+    if (sola && !bajandoSolo) {
+      bajandoSolo = true;
+      // Si falla (sin red, release a medio publicar) no se avisa de nada: se
+      // reintenta en el siguiente arranque. Un error de algo que el usuario no
+      // ha pedido no debe interrumpirle. Sin firma sí se avisa (ver descargaVerificada).
+      descargaVerificada().catch(() => { bajandoSolo = false; });
+    }
+  });
+  autoUpdater.on('update-not-available', (info) => broadcast('update:status', { state: 'latest', version: info.version }));
+  autoUpdater.on('update-downloaded', () => { updYaLista = true; });
+  autoUpdater.on('download-progress', (p) => broadcast('update:status', { state: 'downloading', percent: Math.round(p.percent), auto: bajandoSolo }));
+  autoUpdater.on('update-downloaded', (info) => broadcast('update:status', { state: 'downloaded', version: info.version, auto: bajandoSolo }));
+  autoUpdater.on('error', (err) => broadcast('update:status', { state: 'error', message: friendlyUpdateError(err), auto: bajandoSolo }));
+}
 
 /* LAS DOS LÍNEAS NO SE CRUZAN (regla de Dosa).
    Quien usa dev recibe dev; quien usa estable recibe estable. Hubo un intento
@@ -4647,6 +4671,7 @@ ipcMain.handle('update:channels', soloUI(async () => {
 ipcMain.handle('update:choose', soloUI(async (_e, line) => {
   if (!app.isPackaged) return { state: 'dev' };
   chequeoSilencioso = false;
+  cargaActualizador();
   const dev = line === 'dev';
   autoUpdater.channel = dev ? 'dev' : 'latest';
   autoUpdater.allowPrerelease = dev;
@@ -4672,8 +4697,8 @@ ipcMain.handle('update:choose', soloUI(async (_e, line) => {
    los trozos que cambian comparando blockmaps; entre líneas distintas (de la
    estable a NavirisDev) esa comparación no tiene sentido y se queda colgada a
    medias — el sintoma que reporto el amigo de Dosa: "descargando 12%" y de ahi
-   no pasa. Bajar los 86 MB enteros tarda un poco mas y termina siempre. */
-autoUpdater.disableDifferentialDownload = true;
+   no pasa. Bajar los 86 MB enteros tarda un poco mas y termina siempre.
+   Se pone en cargaActualizador (disableDifferentialDownload). */
 ipcMain.handle('update:download', soloUI(async () => { try { await descargaVerificada(); return { ok: true }; } catch (e) { return { ok: false, message: friendlyUpdateError(e) }; } }));
 /* INSTALACIÓN SIN INSTALADOR (petición de Dosa, 2026-08-17: "que se instale
    automáticamente al abrir pero sin abrir un instalador; eso provoca que mis
@@ -4692,7 +4717,7 @@ ipcMain.handle('update:download', soloUI(async () => { try { await descargaVerif
    vez); a partir de ahí todas son silenciosas. Y las instalaciones nuevas ya no
    pueden elegir carpeta: eso es exactamente lo que se cambia por no tener
    ventana. */
-ipcMain.on('update:install', soloUI(() => autoUpdater.quitAndInstall(true, true)));
+ipcMain.on('update:install', soloUI(() => cargaActualizador().quitAndInstall(true, true)));
 
 /* ---------- Novedades tras actualizar ----------
    La otra mitad de la experiencia tipo Opera GX: si te actualizas sin enterarte,
@@ -4730,6 +4755,25 @@ ipcMain.handle('update:novedades', soloUI(async () => {
 // páginas que respetan prefers-color-scheme (YouTube, Outlook…) también
 // renderizan en claro. nativeTheme afecta a TODOS los webContents, webviews incluidos.
 nativeTheme.themeSource = settings.lightMode ? 'light' : 'dark';
+
+/* El motor del bloqueador y las listas de webs peligrosas se cargan con la
+   ventana ya enseñada (2026-12-21). Son unos 60 ms seguidos del hilo principal
+   (medido con el perfil de CPU: motor.bin, sus recursos y decenas de miles de
+   dominios) y al arrancar retrasaban la interfaz, que mientras tanto le pide a
+   este proceso sus archivos y sus ajustes. No cambia qué se bloquea: si una web
+   llega antes, will-attach-webview lo carga primero, así que ninguna pide nada
+   sin él. */
+let bloqueoListo = false;
+function preparaBloqueo() {
+  if (bloqueoListo) return;
+  bloqueoListo = true;
+  braveAdblock.init();
+  peligros.init(app.getPath('userData'), async (url) => {
+    const r = await net.fetch(url, { signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.text();
+  });
+}
 
 app.whenReady().then(async () => {
   hitosArranque.listo = Date.now();
@@ -4770,8 +4814,8 @@ app.whenReady().then(async () => {
   // un arreglo y los usuarios con la sesión abierta se quedaron con el fallo
   // (2026-08-18). Al encontrarla, la notificación de "lista" sale en vivo.
   if (app.isPackaged) {
-    const mira = () => { if (updYaLista) return; chequeoSilencioso = true; autoUpdater.checkForUpdates().catch(() => {}); };
-    mira();
+    const mira = () => { if (updYaLista) return; chequeoSilencioso = true; cargaActualizador().checkForUpdates().catch(() => {}); };
+    setTimeout(mira, 4000);   // con la ventana ya a la vista: cargar el actualizador no compite con el arranque
     setInterval(mira, 2 * 3600 * 1000);
   }
   // ¿Se actualizó desde la última vez? Entonces la interfaz enseñará qué cambió.
@@ -4811,19 +4855,6 @@ app.whenReady().then(async () => {
      dependen del menú. */
   Menu.setApplicationMenu(null);
   const principal = createWindow(false, true); // la primera ventana es la que releva al splash
-  /* El motor del bloqueador se carga DESPUÉS de pedir la ventana (comparativa,
-     11/11/2026): leer los recursos y deserializar motor.bin son unos 50 ms del
-     hilo principal (medido con el perfil de CPU del arranque) y antes iban
-     delante de createWindow, retrasando lo mismo la interfaz. Así se solapan con
-     el arranque del proceso de la interfaz. No cambia qué se bloquea: ninguna web
-     carga antes de que la interfaz avise con 'ui:listo', y esto termina antes de
-     que el hilo principal atienda nada más. */
-  braveAdblock.init();
-  peligros.init(app.getPath('userData'), async (url) => {
-    const r = await net.fetch(url, { signal: AbortSignal.timeout(30000) });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.text();
-  });
   // Lo que traía el arranque (o llegó mientras): pestañas nuevas detrás de la sesión restaurada.
   if (paraLaPrimera.length) urlPendiente.set(principal.id, paraLaPrimera.map((url) => ({ url, contenedor: null })));
   paraLaPrimera = null;

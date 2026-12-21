@@ -77,6 +77,7 @@ async function pintaVivo() {
   crEls.activo.textContent = cr.formatoDuracion(crVivo.activoMs);
   crEls.activoS.textContent = 'Desde las ' + new Date(v.inicio).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
   pintaTendencia(v.muestras, { t: v.ahora, kb: v.memoriaKb });
+  pintaCalientes(crInfo?.equipo?.nucleos || navigator.hardwareConcurrency);   // limite-memoria.js
   // Abierto nada más arrancar: el hito de la ventana visible llega un poco después.
   if (crInfo && crInfo.arranque && crInfo.arranque.visible == null) cargaInfo();
 }

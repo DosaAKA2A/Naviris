@@ -95,7 +95,8 @@ async function arranca(nombre, ajustes) {
   const exe = path.join(REPO, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
   fs.mkdirSync(path.join(DIR, 'registros'), { recursive: true });
   const log = fs.openSync(path.join(DIR, 'registros', nombre + '.log'), 'w');
-  const proc = spawn(exe, ['.', '--user-data-dir=' + perfil, '--remote-debugging-port=' + PUERTO, '--mute-audio'], { cwd: REPO, stdio: ['ignore', log, log], windowsHide: false });
+  const proc = spawn(exe, ['.', '--user-data-dir=' + perfil, '--remote-debugging-port=' + PUERTO, '--mute-audio'], { cwd: REPO, stdio: ['ignore', log, log], windowsHide: false,
+    env: { ...process.env, NAVIRIS_SEGUNDO_PLANO: process.env.NAVIRIS_E2E_VISIBLE === '1' ? '' : '1' } });   // sin ventanas a la vista, como naviris.js
   const app = { proc, perfil, nombre, log: path.join(DIR, 'registros', nombre + '.log') };
   // Visto una vez con otra instancia a la vez: /json/version sin esa dirección y la prueba reventaba con «Invalid URL».
   const version = await hasta(async () => { const v = await (await fetch(`http://127.0.0.1:${PUERTO}/json/version`)).json(); return v.webSocketDebuggerUrl ? v : null; }, { tope: 30000, que: 'el puerto CDP de Naviris' });

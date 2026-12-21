@@ -72,6 +72,20 @@
     return { listo: desde(h.listo), interfaz: desde(h.interfaz), visible: desde(h.visible) };
   }
 
+  /* ---------- Límite de memoria ----------
+     Los GB que se ofrecen: hasta tres cuartos de la memoria del equipo (el resto
+     es para Windows y lo demás) y sin los que serían ridículos en él. */
+  function valoresLimite(ramKb) {
+    const total = (Number(ramKb) || 0) / 1048576 || 8;
+    return [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48].filter((g) => g >= Math.round(total) / 16 && g <= total * 0.76);
+  }
+  /* La siguiente que duerme el límite, de las que se pueden dormir: la que hace
+     más que no se usa, y las fijadas al final. Devuelve su id o null. */
+  function siguienteADormir(tabs) {
+    const orden = [...(tabs || [])].sort((a, b) => (!!a.pinned - !!b.pinned) || ((a.lastActive || 0) - (b.lastActive || 0)));
+    return orden.length ? orden[0].id : null;
+  }
+
   // ---------- Formato ----------
   function formatoMemoria(kb) {
     const mb = (Number(kb) || 0) / 1024;
@@ -305,7 +319,7 @@ window.__mide=function(ms){return new Promise(function(fin){var v=[],antes=0,des
   const api = {
     memoriaKb, porcentajeCpu, sumaMetricas, agrupaProcesos, inicioDelProceso, tramosArranque,
     formatoMemoria, formatoMs, formatoDuracion, mediana, tendencia, resumenFotogramas, resumenCarga,
-    nombreWindows, textoResultados, PAGINAS_CARGA, paginaDePrueba
+    valoresLimite, siguienteADormir, nombreWindows, textoResultados, PAGINAS_CARGA, paginaDePrueba
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.centroRendimiento = api;
