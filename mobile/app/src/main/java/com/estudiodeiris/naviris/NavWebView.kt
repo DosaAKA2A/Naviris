@@ -22,6 +22,17 @@ class NavWebView(ctx: Context) : WebView(ctx) {
     /** Se llama con el texto seleccionado cuando se toca «Traducir». */
     var alTraducir: ((String) -> Unit)? = null
 
+    /** ¿Suena algo en esta página? Entonces no se le dice que dejó de verse: muchas webs se paran al saberlo. */
+    var sigueSonando: () -> Boolean = { false }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        if (visibility == View.VISIBLE || !sigueSonando()) super.onWindowVisibilityChanged(visibility)
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        if (visibility == View.VISIBLE || !sigueSonando()) super.onVisibilityChanged(changedView, visibility)
+    }
+
     override fun startActionMode(callback: ActionMode.Callback?, type: Int): ActionMode? =
         super.startActionMode(envolver(callback), type)
 

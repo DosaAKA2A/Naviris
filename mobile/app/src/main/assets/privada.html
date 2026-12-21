@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pestaña privada</title>
+<style>
+  * { margin:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { height:100%; } body { min-height:100%; }
+  body { background:#17151f; color:#efedf5; font-family:Roboto, system-ui, sans-serif; display:flex; flex-direction:column; justify-content:center; padding:24px 24px 12vh; -webkit-user-select:none; user-select:none; }
+  body > * { flex-shrink:0; }
+  @media (max-height:520px) { body { justify-content:flex-start !important; padding-top:20px; } svg.p, .aviso { display:none !important; } }
+  svg.p { width:52px; height:52px; margin-bottom:22px; color:#efedf5; }
+  h1 { font-size:30px; font-weight:600; letter-spacing:-.4px; line-height:1.1; }
+  p { margin-top:12px; font-size:15.5px; line-height:1.5; color:#a7a3b5; max-width:34rem; }
+  .aviso { display:none; font-size:13.5px; color:#efedf5; background:#2a2736; border-radius:16px; padding:14px 16px; margin-top:18px; }
+  .vieja .aviso { display:block; }
+  form { margin-top:28px; height:56px; border-radius:18px; background:#2a2736; display:flex; align-items:center; padding:0 18px; gap:12px; max-width:34rem; }
+  form svg { width:20px; height:20px; color:#a7a3b5; flex-shrink:0; }
+  input { flex:1; min-width:0; height:100%; border:0; outline:0; background:transparent; color:#efedf5; font-size:16.5px; }
+  input::placeholder { color:#a7a3b5; }
+</style></head>
+<body>
+  <svg class="p" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 5.1A9.7 9.7 0 0 1 12 4.9c5 0 8.600 3.700 9.800 7.100a12 12 0 0 1-2.500 3.900M6.300 6.700A12.500 12.500 0 0 0 2.200 12c1.200 3.400 4.800 7.100 9.800 7.100 2 0 3.700-.6 5.200-1.500M9.900 9.900a3 3 0 0 0 4.200 4.200M3.500 3.500l17 17"/></svg>
+  <h1>Pestaña privada</h1>
+  <p>No guarda historial y al cerrarla no queda nada de las webs que visites. Tus otros aparatos no la ven. Tu proveedor de internet y las propias webs sí saben que has entrado.</p>
+  <p class="aviso">Tu «Android System WebView» es antiguo y no sabe separar del todo: las webs donde ya entraste te reconocerán. Actualízalo en Play Store.</p>
+  <form action="naviris://buscar" method="GET">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.500 16.500 4.500 4.500"/></svg>
+    <input name="q" type="text" placeholder="Buscar en privado" autocomplete="off" autocapitalize="off" enterkeyhint="search">
+  </form>
+</body></html>

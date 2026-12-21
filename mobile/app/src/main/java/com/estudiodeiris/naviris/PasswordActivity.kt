@@ -1,16 +1,16 @@
 package com.estudiodeiris.naviris
 
 import android.os.Bundle
-import android.view.Gravity
-import android.view.View
 import android.widget.*
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.estudiodeiris.naviris.Piezas.color
+import com.estudiodeiris.naviris.Piezas.dp
+import com.estudiodeiris.naviris.Piezas.lp
 import org.json.JSONObject
 
 class PasswordActivity : AppCompatActivity() {
@@ -27,17 +27,27 @@ class PasswordActivity : AppCompatActivity() {
         )
     }
 
-    private lateinit var list: LinearLayout
+    private lateinit var lista: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_password)
-        list = findViewById(R.id.pwList)
-        findViewById<Button>(R.id.pwAdd).setOnClickListener { addDialog() }
+        // Ni en capturas ni en Recientes
+        if (!Servidores.verPrivadas) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        val raiz = Piezas.columna(this).apply { fitsSystemWindows = true; setBackgroundColor(color(R.color.bg)) }
+        raiz.addView(Piezas.filaDe(this).apply {
+            setPadding(dp(6), dp(6), dp(8), dp(6))
+            addView(Piezas.redondo(this@PasswordActivity, R.drawable.ic_atras, "Volver") { finish() }, lp(dp(48), dp(48)))
+            addView(Piezas.texto(this@PasswordActivity, "Contraseñas", 18f, negrita = true), lp(0, Piezas.JUSTO, 1f, ini = dp(6)))
+            addView(Piezas.redondo(this@PasswordActivity, R.drawable.ic_mas, "Añadir") { addDialog() }, lp(dp(48), dp(48)))
+        })
+        lista = Piezas.columna(this).apply { setPadding(dp(16), dp(4), dp(16), dp(32)) }
+        raiz.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(lista) }, lp(Piezas.LLENO, 0, 1f))
+        setContentView(raiz)
+        window.statusBarColor = color(R.color.bg)
         render()
     }
 
-    // clave = siteusername  |  valor = contraseña (cifrada por EncryptedSharedPreferences)
+    // La clave guarda el sitio y el usuario; el valor es la contraseña. Las dos van cifradas
     private fun entries(): List<Triple<String, String, String>> =
         store.all.keys.sorted().map { k ->
             val obj = JSONObject(k)
@@ -45,38 +55,23 @@ class PasswordActivity : AppCompatActivity() {
         }
 
     private fun render() {
-        list.removeAllViews()
+        lista.removeAllViews()
         val es = entries()
+        lista.addView(Piezas.texto(this, "Van cifradas en este móvil. Para ver una hace falta tu huella o tu PIN.", 13.5f, R.color.muted), lp(ini = dp(6), fin = dp(6), arriba = dp(4), abajo = dp(16)))
         if (es.isEmpty()) {
-            val tv = TextView(this).apply {
-                text = "Aún no has guardado contraseñas.\nPulsa «Añadir» para empezar."
-                setTextColor(0xFF8B8D94.toInt()); textSize = 13f; gravity = Gravity.CENTER
-                setPadding(0, 60, 0, 0)
-            }
-            list.addView(tv); return
+            lista.addView(Piezas.texto(this, "Todavía no has guardado ninguna", 17f, negrita = true), lp(ini = dp(6), arriba = dp(24), abajo = dp(18)))
+            lista.addView(Piezas.boton(this, "Añadir contraseña", R.drawable.ic_mas) { addDialog() })
+            return
         }
-        for ((key, site, user) in es) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(28, 26, 28, 26)
-                setBackgroundColor(0xFF16161A.toInt())
-            }
-            val info = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            }
-            info.addView(TextView(this).apply { text = site; setTextColor(0xFFECECEF.toInt()); textSize = 14f })
-            info.addView(TextView(this).apply { text = if (user.isNotEmpty()) user else "••••••••"; setTextColor(0xFF8B8D94.toInt()); textSize = 12f })
-            val reveal = Button(this).apply { text = "Ver"; textSize = 12f; setOnClickListener { authAndReveal(key, site) } }
-            val del = Button(this).apply {
-                text = "✕"; textSize = 12f; setTextColor(0xFFE5484D.toInt())
-                setOnClickListener { store.edit().remove(key).apply(); render() }
-            }
-            row.addView(info); row.addView(reveal); row.addView(del)
-            list.addView(row)
-            list.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 2); setBackgroundColor(0xFF232327.toInt()) })
-        }
+        val caja = Piezas.columna(this).apply { background = Piezas.fondo(this@PasswordActivity, color(R.color.bg2), 22, color(R.color.line)); setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        for ((key, site, user) in es) caja.addView(Piezas.linea(this, Piezas.inicial(this, site), site, user.ifEmpty { "Sin usuario" },
+            Piezas.redondo(this, R.drawable.ic_papelera, "Borrar $site", tinta = R.color.muted, ico2 = 20) { borra(key, site) }, { authAndReveal(key, site) }))
+        lista.addView(caja)
+    }
+
+    private fun borra(key: String, site: String) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("¿Borrar la contraseña de $site?").setMessage("No se puede deshacer.")
+            .setPositiveButton("Borrar") { _, _ -> store.edit().remove(key).apply(); render() }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun addDialog() {
@@ -86,7 +81,7 @@ class PasswordActivity : AppCompatActivity() {
         val user = EditText(this).apply { hint = "Usuario o correo"; setSingleLine() }
         val pass = EditText(this).apply { hint = "Contraseña"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
         box.addView(site); box.addView(user); box.addView(pass)
-        AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("Nueva contraseña")
             .setView(box)
             .setPositiveButton("Guardar") { _, _ ->
@@ -132,12 +127,13 @@ class PasswordActivity : AppCompatActivity() {
     private fun showPassword(key: String) {
         val pw = store.getString(key, null) ?: return
         val tv = TextView(this).apply { text = pw; setTextIsSelectable(true); textSize = 16f; setPadding(50, 40, 50, 10) }
-        AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("Contraseña")
             .setView(tv)
             .setPositiveButton("Copiar") { _, _ ->
                 val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("Naviris", pw))
+                // Que Android no la enseñe en el recuadro de lo copiado
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Naviris", pw).apply { description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) } })
                 toast("Copiada")
             }
             .setNegativeButton("Cerrar", null)

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo cifrado con el chip de este móvil no sirve en otro: fuera de las copias (hasta Android 11) -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="llavero.xml" />
+    <exclude domain="sharedpref" path="cobalt_passwords.xml" />
+</full-backup-content>

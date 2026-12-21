@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo mismo, desde Android 12 -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="llavero.xml" />
+        <exclude domain="sharedpref" path="cobalt_passwords.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="llavero.xml" />
+        <exclude domain="sharedpref" path="cobalt_passwords.xml" />
+    </device-transfer>
+</data-extraction-rules>

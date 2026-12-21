@@ -14,4 +14,9 @@
     <color name="ok">#FF7FD39B</color>
     <!-- Color de marca (el lila del logo): escudo activo, enlaces -->
     <color name="marca">#FFB9AAE6</color>
+    <!-- Pestañas privadas: iguales en claro y oscuro, para reconocerlas siempre -->
+    <color name="privada">#FF2A2638</color>
+    <color name="privada_alta">#FF3B364D</color>
+    <color name="privada_texto">#FFF1EFF7</color>
+    <color name="privada_floja">#FFA9A4BA</color>
 </resources>

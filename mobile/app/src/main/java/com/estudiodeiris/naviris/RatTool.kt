@@ -14,11 +14,11 @@ import java.net.URL
 
 /* Rat Tool para Android: extracción de streams EN EL DISPOSITIVO con
    NewPipeExtractor (yt-dlp/ffmpeg son binarios de escritorio y multiplicarían
-   el peso del APK). Solo formatos progresivos —vídeo con audio en un único
-   archivo— porque sin ffmpeg no hay merge: MP4 y audio M4A directos. */
+   el peso del APK). Si la imagen y el sonido vienen separados (casi siempre), los
+   junta BajadaVideo en un MP4 con lo que trae Android. */
 object RatTool {
 
-    data class Option(val label: String, val url: String, val fileExt: String, val res: Int)
+    data class Option(val label: String, val url: String, val fileExt: String, val res: Int, val sonido: String? = null)
     data class Info(val title: String, val options: List<Option>)
 
     private const val UA =
@@ -77,7 +77,15 @@ object RatTool {
             if (s.deliveryMethod != DeliveryMethod.PROGRESSIVE_HTTP || !s.isUrl) continue
             val ext = s.format?.suffix ?: "mp4"
             val resNum = Regex("\\d+").find(s.getResolution())?.value?.toIntOrNull() ?: 0
-            opts.add(Option("Vídeo ${s.getResolution()} · ${ext.uppercase()}", s.content, ext, resNum))
+            opts.add(Option("Video ${s.getResolution()} · ${ext.uppercase()}", s.content, ext, resNum))
+        }
+        // Imagen H.264 + sonido AAC: lo que Android sabe juntar y cualquier app reproduce
+        val aac = info.audioStreams.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.isUrl && it.format?.suffix == "m4a" }.maxByOrNull { it.averageBitrate }
+        if (aac != null) for (s in info.videoOnlyStreams) {
+            if (s.deliveryMethod != DeliveryMethod.PROGRESSIVE_HTTP || !s.isUrl || s.codec?.startsWith("avc") != true) continue
+            val resNum = Regex("\\d+").find(s.getResolution())?.value?.toIntOrNull() ?: 0
+            if (resNum < 240 || opts.any { it.res == resNum }) continue
+            opts.add(Option("Video ${s.getResolution()} · MP4", s.content, "mp4", resNum, aac.content))
         }
         val dedup = opts.distinctBy { it.label }.sortedByDescending { it.res }.toMutableList()
         info.audioStreams
