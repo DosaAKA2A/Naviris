@@ -2,6 +2,15 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.5 · dev · 21 de diciembre de 2026
+
+- **Los videos de YouTube ya no se cortan** a los pocos segundos de empezar.
+- **Tarjetas a mano**: escribes el número y Naviris reconoce la marca. Puedes ponerle nombre, color y dirección de facturación.
+- **Direcciones**: guarda las tuyas, cifradas en tu equipo, y rellena un envío entero con un clic. Al rellenar una tarjeta también se rellena su facturación.
+- **Aviso de webs peligrosas**: si un enlace lleva a una web de phishing, de malware o que registra tu IP, Naviris la corta antes de entrar y te avisa. Al pasar el ratón por un enlace acortado ves a dónde lleva. Se apaga en Ajustes.
+- **Strainer 1.3.0**: «Colar esta página» lista los enlaces de una web de descargas con su destino final. Los que piden captcha se abren en modo asistido.
+- **Rojo carbón**: el logo de la esquina ahora es rojo.
+
 ## 3.0.2-dev.4 · dev · 20 de diciembre de 2026
 
 - **Mover pestañas se entiende**: las demás se apartan y ves dónde va a caer. Si la sacas de la barra se despega en una tarjeta con su miniatura, y al soltarla abre otra ventana o entra en la que tengas debajo.
