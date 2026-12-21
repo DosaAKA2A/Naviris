@@ -16,7 +16,7 @@ Servidor: `https://naviris-enlace.studio-iris2026.workers.dev` (WebSocket en `ws
 
 1. El ordenador (con sesión) pide `POST /par/nuevo` con `Authorization: Bearer <token>` → `{ok, codigo, caduca}`. Un solo uso, 3 minutos.
 2. Enseña un QR con `naviris://vincular?c=<codigo>&k=<K en base64url sin =>`. El mismo texto vale para copiar y pegar en otro ordenador.
-3. El otro aparato **pide confirmación** (el enlace puede venir de cualquier app o web), hace `POST /par/canjear {codigo}` → `{ok, token, email}`, guarda la sesión y K cifradas y abre el WebSocket.
+3. El otro aparato **pide confirmación** (el enlace puede venir de cualquier app o web), hace `POST /par/canjear {codigo}` → `{ok, token, email}`, guarda la sesión y K cifradas y abre el WebSocket. Si manda además `Authorization: Bearer <su sesión anterior>`, esa sesión se cierra.
    Dentro de una página web, `naviris://` no se abre nunca.
 
 ## WebSocket

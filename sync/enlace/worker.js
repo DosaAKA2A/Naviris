@@ -68,6 +68,9 @@ export default {
       if (!email) return json({ ok: false, error: 'Este código ya no vale. Saca uno nuevo en el ordenador.' }, 404);
       const token = hex(azar(32));
       await env.SYNC.put('tok:' + (await huella(token)), email, { expirationTtl: TOKEN_TTL });
+      // La sesión que tenía ese aparato se queda sin uso: se cierra
+      const antes = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.get('Authorization') || '');
+      if (antes) await env.SYNC.delete('tok:' + (await huella(antes[1])));
       return json({ ok: true, token, email });
     }
     return json({ ok: false, error: 'Ruta desconocida' }, 404);

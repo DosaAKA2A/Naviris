@@ -24,6 +24,27 @@ contextBridge.exposeInMainWorld('navirisApp', {
      worker la prueba de identidad que MOOVIN necesita. Se queda en memoria
      del main, no se guarda en ningun sitio. */
   cuentaToken: (t) => ipcRenderer.send('cuenta:token', t || ''),
+  // Enlace con el móvil y otros ordenadores (enlace-escritorio.js)
+  enlace: {
+    cuenta: (t) => ipcRenderer.send('enlace:cuenta', t || ''),
+    salir: () => ipcRenderer.send('enlace:salir'),
+    pestanas: (l) => ipcRenderer.send('enlace:pestanas', l),
+    estado: () => ipcRenderer.invoke('enlace:estado'),
+    vincula: () => ipcRenderer.invoke('enlace:vincula'),
+    canjea: (t) => ipcRenderer.invoke('enlace:canjea', t),
+    envia: (d, o) => ipcRenderer.invoke('enlace:envia', d, o),
+    sigueAlli: (d, id) => ipcRenderer.invoke('enlace:sigue-alli', d, id),
+    ponEn: (wc, pos) => ipcRenderer.invoke('enlace:pon-en', wc, pos),
+    archivos: (d, rutas) => ipcRenderer.invoke('enlace:archivos', d, rutas),
+    cancela: (aid) => ipcRenderer.send('enlace:cancela', aid),
+    olvida: (d) => ipcRenderer.send('enlace:olvida', d),
+    control: (si) => ipcRenderer.send('enlace:control', si),
+    vacia: () => ipcRenderer.send('enlace:vacia'),
+    reintenta: () => ipcRenderer.send('enlace:reintenta'),
+    onCambia: (cb) => ipcRenderer.on('enlace:cambia', (_e, d) => cb(d)),
+    onLlega: (cb) => ipcRenderer.on('enlace:llega', (_e, d) => cb(d)),
+    onOrden: (cb) => ipcRenderer.on('enlace:orden', (_e, d) => cb(d))
+  },
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
   restart: () => ipcRenderer.send('app:restart'),

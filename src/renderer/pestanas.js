@@ -496,6 +496,7 @@ function menuDePestana(e, tab) {
     ...(divId !== null && tab.id === divId ? [{ label: 'Salir de la pantalla dividida', icon: 'x-mark', action: () => salirDivision() }] : []),
     ...(web ? [{ label: 'Recargar', icon: 'arrow-path', kbd: tab.id === activeId ? 'F5' : '', action: () => recargaWv(tab.webview) }] : []),
     { label: 'Recargar todas las páginas', icon: 'arrow-path', action: () => vis.forEach((t) => { if (t.kind === 'web' && !t.asleep) recargaWv(t.webview); }) },
+    ...menuEnlace(tab),
     ...(web ? [{ label: 'Copiar dirección de página', icon: 'clipboard', action: () => copiarDireccion(tab) }] : []),
     { sep: true },
     ...(web ? [{ label: 'Duplicar pestaña', icon: 'square-2-stack', action: () => duplicarTab(tab) }] : []),

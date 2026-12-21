@@ -87,7 +87,7 @@
      sistema. Todo lo que scrollee en la interfaz entra en esta lista — los
      menus y popovers se sumaron al limitarlos al alto de la ventana, que es
      cuando empezaron a scrollear. */
-  const SEL = '#hub .hub-scroll, .overlay-page, .lp-body, .hub-panel, #history-list, #dl-list, #pw-list, #card-list, #mp-grid, #suggest, #res-list, #perm-list, .sp-list, .spl-lista, .ml-lista, .xt-lista, .au-lista, #menu-pop, #shield-pop, #res-pop, #rat-pop, #site-pop, .ctx-menu, .temas-pop, .modal-card, .bm-folder-pop, .lib-grid, .nov-lista, #perf-list, #find-otras, .cal-lista, .nt-lista, #vtabs-slot';
+  const SEL = '#hub .hub-scroll, .overlay-page, .lp-body, .hub-panel, #history-list, #enlace-cuerpo, #dl-list, #pw-list, #card-list, #mp-grid, #suggest, #res-list, #perm-list, .sp-list, .spl-lista, .ml-lista, .xt-lista, .au-lista, #menu-pop, #shield-pop, #res-pop, #rat-pop, #site-pop, .ctx-menu, .temas-pop, .modal-card, .bm-folder-pop, .lib-grid, .nov-lista, #perf-list, #find-otras, .cal-lista, .nt-lista, #vtabs-slot';
   /* Con `raiz`, solo lo de dentro (y ella misma): lo usan los widgets y menús que
      rehacen su lista sin un clic que dispare el repaso (Enter, una espera, el
      botón derecho). Sin ella, todo el documento. */

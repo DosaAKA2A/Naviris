@@ -1771,6 +1771,18 @@ app.on('second-instance', (_e, _argv, _cwd, datos) => {
   if (!win) createWindow();
   else if (win.isVisible()) { if (win.isMinimized()) win.restore(); win.focus(); }
 });
+/* Enlace: el móvil y los demás ordenadores de la cuenta (ver enlace-escritorio.js) */
+let enlaceMontado = null;
+app.whenReady().then(() => {
+  enlaceMontado = require('./enlace-escritorio').monta({
+    app, ipcMain, soloUI, winOf, safeStorage, webContents, dialog, Notification: require('electron').Notification,
+    archivo: path.join(app.getPath('userData'), ARCHIVOS + 'enlace.json'), escribe: escribeSeguro,
+    ventana: () => [...normales].pop() || null, ventanas: () => [...normales], abre: (u) => abreDestinos([u]),
+    carpeta: () => app.getPath('downloads'), nombreLibre, apuntaDescarga: recordDlHistory
+  });
+});
+alSalir.push(async () => enlaceMontado && enlaceMontado.cierra());
+
 // El renderer avisa cuando la interfaz ya está en pantalla (pestañas, hub y
 // tema aplicados). Es el único hito que sabe de verdad que "ya se puede ver".
 ipcMain.on('ui:listo', soloUI((e) => {
@@ -2076,6 +2088,9 @@ function menuContextual(contents, host = contents.hostWebContents, ventanita = n
         items.push({ label: 'Abrir el enlace en una ventana nueva', icon: 'app-window', click: () => ventanaConUrl(p.linkURL, privada, contenedorDe(contents)) });
         if (!privada) items.push({ label: 'Abrir el enlace en una ventana privada', icon: 'venetian-mask', click: () => ventanaConUrl(p.linkURL, true) });
         sep();
+      }
+      if (web && host && !esVentanaPrivada(host) && enlaceMontado) for (const a of enlaceMontado.resumen().aparatos.slice(0, 4)) {
+        items.push({ label: 'Enviar el enlace a ' + a.nombre, icon: a.tipo === 'movil' ? 'smartphone' : 'laptop', click: () => host.send('enlace:llega', { k: 'manda', d: a.d, u: p.linkURL, t: (p.linkText || '').trim() }) });
       }
       items.push({ label: 'Copiar el enlace', icon: 'link', click: () => clipboard.writeText(p.linkURL) });
       const texto = (p.linkText || '').trim();

@@ -252,8 +252,8 @@ function renderTabs(forzar) {
   const f = firmaTabs();
   if (!forzar && f === ultimaFirmaTabs) return;
   const forma = firmaForma();
-  if (!forzar && forma === ultimaFormaTabs && actualizaEnSitio()) { ultimaFirmaTabs = f; return; }
-  ultimaFirmaTabs = f; ultimaFormaTabs = forma;
+  if (!forzar && forma === ultimaFormaTabs && actualizaEnSitio()) { ultimaFirmaTabs = f; mandaPestanasEnlace(); return; }
+  ultimaFirmaTabs = f; ultimaFormaTabs = forma; mandaPestanasEnlace();
   // Con una pestaña en la mano no hay viaje: la barra se rehace debajo de ella.
   const antes = arrastre && arrastre.movido ? null : fotoPestanas();
   // AutoClaim v2: un solo canal, sin grupo de pestañas acopladas; la pestaña

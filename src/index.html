@@ -13,6 +13,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' naviris-addon:; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; media-src 'self' data: https: blob:; font-src 'self'; connect-src 'self' https://naviris.site https://naviris-account.studio-iris2026.workers.dev https://naviris-party.studio-iris2026.workers.dev wss://naviris-party.studio-iris2026.workers.dev https://api.open-meteo.com https://ipapi.co https://ipwho.is https://get.geojs.io; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'" />
   <title>Naviris</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="enlace.css" />
 </head>
 <body>
 
@@ -58,6 +59,7 @@
       <div class="sb-div"></div>
       <!-- Funciones del navegador -->
       <button class="sb-btn" id="sb-espacios" title="Espacios — grupos de pestañas" data-ico="squares-2x2"></button>
+      <button class="sb-btn" id="sb-enlace" title="Mis aparatos — conecta el móvil" data-ico="monitor-smartphone"></button>
       <button class="sb-btn" id="sb-perf" title="Rendimiento — qué gasta cada pestaña" data-ico="gauge"></button>
       <button class="sb-btn" id="sb-history" title="Historial" data-ico="clock"></button>
       <button class="sb-btn" id="sb-bookmarks" title="Marcadores" data-ico="bookmark"></button>
@@ -524,6 +526,12 @@
     <div class="mp-foot perf-foot"><span id="perf-nota"></span></div>
   </aside>
 
+  <!-- ===== Mis aparatos (Enlace con el móvil) ===== -->
+  <aside id="enlace-panel" class="hidden side-panel" aria-labelledby="enlace-tit">
+    <div class="mp-head"><span id="enlace-tit">Mis aparatos</span><span class="mp-tools"><button id="enlace-mas" class="hidden" data-ico="plus" title="Conectar otro aparato" aria-label="Conectar otro aparato"></button><button id="enlace-close" data-ico="x-mark" title="Cerrar" aria-label="Cerrar"></button></span></div>
+    <div id="enlace-cuerpo"></div>
+  </aside>
+
   <aside id="history-panel" class="hidden side-panel">
     <div class="mp-head"><span id="history-title">Historial</span><span class="mp-tools"><button id="history-close" data-ico="x-mark" title="Cerrar"></button></span></div>
     <div class="hist-search"><input id="history-filter" type="text" placeholder="Buscar en el historial…" spellcheck="false" /></div>
@@ -724,6 +732,7 @@
   <script src="renderer/centro.js" defer></script>
   <script src="renderer/buscar.js" defer></script>
   <script src="renderer/atajos-teclado.js" defer></script>
+  <script src="renderer/enlace-panel.js" defer></script>
   <script src="renderer/arranque.js" defer></script>
   <script src="renderer/scroll.js" defer></script>
 </body>

@@ -6,7 +6,11 @@ let account = store.get('naviris.account', null); // { email, token }
 /* El main necesita el token para pedirle al worker la prueba de identidad
    que MOOVIN cambia por una sesion. Se le pasa al arrancar, al entrar y al
    salir; el se lo queda solo en memoria. */
-const avisaTokenCuenta = () => window.navirisApp.cuentaToken(account && account.token ? account.token : '');
+const avisaTokenCuenta = () => {
+  const t = account && account.token ? account.token : '';
+  window.navirisApp.cuentaToken(t);
+  if (!IS_PRIVATE) window.navirisApp.enlace.cuenta(t);   // Mis aparatos (enlace-panel.js)
+};
 avisaTokenCuenta();
 // Qué viaja: preferencias de usuario + marcadores + accesos + widgets + notas +
 // fondo. NUNCA contraseñas, tarjetas, historial ni sesión (locales por diseño).
@@ -205,7 +209,12 @@ async function accAuth(path) {
   accError('');
   const r = await accRequest(path, { method: 'POST', body: JSON.stringify({ email, password }) });
   if (!r.ok) { accError(r.error || 'No se pudo iniciar sesión'); return; }
-  account = { email: r.email, token: r.token };
+  await entraConToken(r.email, r.token);
+  showAccountModal();
+}
+// También la usa «Mis aparatos» al conectar otro ordenador con su código.
+async function entraConToken(email, token) {
+  account = { email, token };
   store.set('naviris.account', account);
   avisaTokenCuenta();
   renderAccountPill();
@@ -214,13 +223,14 @@ async function accAuth(path) {
   const s = await accRequest('/sync');
   if (s.ok && s.data) { await applySyncData(s.data); store.set('naviris.syncStamp', s.updatedAt); toast('Preferencias de tu cuenta cargadas'); }
   else if (s.ok) { await accPush(); toast('Cuenta lista: tus preferencias ya están en la nube'); }
-  showAccountModal();
 }
+function sesionPerdida() { account = null; store.set('naviris.account', null); avisaTokenCuenta(); renderAccountPill(); }
 $('#acc-login').addEventListener('click', () => accAuth('/login'));
 $('#acc-register').addEventListener('click', () => accAuth('/register'));
 accEls.pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') accAuth('/login'); });
 $('#acc-logout').addEventListener('click', async () => {
   await accRequest('/logout', { method: 'POST' });
+  window.navirisApp.enlace.salir();   // la clave de tus aparatos se va con la cuenta
   // Foto y nombre son de la CUENTA, no del equipo: al salir se van con ella
   store.set('naviris.account.foto', null);
   store.set('naviris.account.nombre', '');
@@ -234,7 +244,7 @@ async function accPush() {
   const data = buildSyncData();
   const r = await accRequest('/sync', { method: 'PUT', body: JSON.stringify({ data }) });
   if (r.ok) { lastPushJson = JSON.stringify(data); store.set('naviris.syncStamp', r.updatedAt); }
-  else if (/Sesión caducada/.test(r.error || '')) { account = null; store.set('naviris.account', null); avisaTokenCuenta(); renderAccountPill(); }
+  else if (/Sesión caducada/.test(r.error || '')) sesionPerdida();
   return r;
 }
 $('#acc-sync').addEventListener('click', async () => {
