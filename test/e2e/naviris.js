@@ -65,8 +65,9 @@ async function conecta(urlWs) {
 
 // `extra`: más argumentos de línea de comandos (un enlace o un archivo que abrir al arrancar).
 // `antes`: los de Electron (p. ej. ['-r', gancho] para hacer de Windows Hello).
-async function arranca(extra = [], antes = []) {
-  const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'naviris-e2e-'));
+// `de`: el perfil de otra prueba, cerrada con cierra(true), para volver a abrirlo.
+async function arranca(extra = [], antes = [], de = null) {
+  const perfil = de || fs.mkdtempSync(path.join(os.tmpdir(), 'naviris-e2e-'));
   const proc = spawn(require('electron'), [...antes, '.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, SIN_X, '--mute-audio', ...extra], { cwd: RAIZ, stdio: 'ignore', env: { ...process.env, NAVIRIS_SIN_LISTAS: '1', NAVIRIS_SEGUNDO_PLANO: process.env.NAVIRIS_E2E_VISIBLE === '1' ? '' : '1' } });
   const t = await hasta(async () => (await lista()).find((x) => x.type === 'page' && /index\.html/.test(x.url)), 40000);
   const ui = await conecta(t.webSocketDebuggerUrl);
@@ -98,7 +99,7 @@ async function arranca(extra = [], antes = []) {
     return web;
   }
 
-  async function cierra() {
+  async function cierra(conserva = false) {
     ui.cierra();
     try {
       const v = await (await fetch(`http://127.0.0.1:${PUERTO}/json/version`)).json();
@@ -109,7 +110,7 @@ async function arranca(extra = [], antes = []) {
     } catch { /* ya cerrada */ }
     if (proc.exitCode === null) proc.kill();
     await espera(500);
-    fs.rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+    if (!conserva) fs.rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
   }
   return { ui, abre, cierra, perfil };
 }

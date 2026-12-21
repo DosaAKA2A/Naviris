@@ -28,12 +28,17 @@ const firmas = require('./firmas'); // feed del actualizador y catálogo de addo
 const emergentes = require('./emergentes'); // ventanas emergentes solo con gesto (se prueba en test/)
 const archivosLocales = require('./archivos-locales'); // lo que puede cargar una página file:// (se prueba en test/)
 const peligros = require('./peligros'); // IP loggers, phishing y malware (se prueba en test/)
+const enlacesLimpios = require('./enlaces-limpios'); // quita los parámetros de rastreo (también lo usa el renderer; se prueba en test/)
 const { creaDownloadTo } = require('./descarga-binarios');
 const { creaFantasma, ventanaEn, sitioNueva } = require('./fantasma-pestana'); // la pestaña que se lleva en la mano
 const { creaMarcosPago } = require('./marcos-pago'); // tarjetas en los marcos de pago de otro sitio
 const iconoApp = require('./icono-app'); // el icono de la app según el tema (se prueba en test/)
 const rat = require('./rat'); // Rat Tool: argumentos de yt-dlp, errores, binarios (se prueba en test/)
 const atajos = require('./atajos');             // tabla única de atajos (también la lee el renderer)
+const { creaHttpsPrimero, creaPregunta } = require('./https-primero'); // http:// se intenta antes por https:// (se prueba en test/)
+const lector = require('./lector-main'); // modo lectura: el artículo y sus imágenes (se prueba en test/)
+const olvidar = require('./olvidar-sitio'); // «Olvidar este sitio», ahora o siempre al cerrar (se prueba en test/)
+const { dominioDeUrl, urlEsDe } = require('./sitio');
 const { crearFreno } = require('./freno-recargas');
 const { aplicacionPara } = require('./externos');
 const abrirDesdeFuera = require('./abrir-desde-fuera'); // enlaces y archivos que llegan de Windows (se prueba en test/)
@@ -355,6 +360,8 @@ const DEFAULT_SETTINGS = {
   adblockEnabled: true,
   adblockWhitelist: [],
   avisoPeligros: true,      // avisa antes de abrir IP loggers, phishing y malware (ver peligros.js)
+  httpsPrimero: true,       // una dirección http:// se intenta antes por https:// (ver https-primero.js)
+  limpiaEnlaces: true,      // quita los parámetros de rastreo al navegar y al copiar (ver enlaces-limpios.js)
   agentMode: false,
   updatesAuto: true,        // las actualizaciones se bajan solas; apagado = avisa y el usuario decide
   smartSearch: true,        // autocompletado inteligente de la barra
@@ -574,13 +581,13 @@ if (settings.agentMode) app.commandLine.appendSwitch('remote-debugging-port', pr
 // ---------- Rendimiento y seguridad ----------
 // (Se quitó renderer-process-limit: limitaba procesos y debilitaba el aislamiento
 //  de sitios. El ahorro de memoria lo cubre el sueño de pestañas.)
-// HttpsUpgrades: sube automáticamente las navegaciones http:// a https:// con
-//  reintento si el sitio no soporta https. Aislamiento estricto de sitios activo por defecto.
+// (HttpsUpgrades no hace nada en Electron: vive en la parte de Chrome. Lo hace https-primero.js.)
+//  Aislamiento estricto de sitios activo por defecto.
 // MemoryPurgeOnFreeze: purga la memoria de renderers congelados (menos RAM retenida)
 // FluentScrollbar+FluentOverlayScrollbar: scrollbars finos estilo Windows 11 que se
 //  ocultan solos y se adaptan al tema de la página, en la UI y en todas las webs
 //  (los sitios con scrollbar propio por CSS conservan el suyo).
-app.commandLine.appendSwitch('enable-features', 'BackForwardCache,ReduceUserAgent,HttpsUpgrades,MemoryPurgeOnFreeze,FluentScrollbar,FluentOverlayScrollbar');
+app.commandLine.appendSwitch('enable-features', 'BackForwardCache,ReduceUserAgent,MemoryPurgeOnFreeze,FluentScrollbar,FluentOverlayScrollbar');
 // FedCm: Chromium en Electron expone la API FedCM pero sin la interfaz del diálogo,
 //  así que navigator.credentials.get({identity}) ("Iniciar sesión con Google" en
 //  webs de terceros) fallaba siempre con "Error retrieving a token". Apagada, los
@@ -1036,11 +1043,39 @@ app.on('before-quit', (e) => {
   if (saliendo) return;                            // segunda pasada: dejar salir
   e.preventDefault();                              // el guardado es asíncrono
   saliendo = true;
-  const tareas = Promise.all(alSalir.map((f) => f().catch(() => {})));
+  // Primero los sitios que se olvidan al cerrar: después ya no quedan cookies suyas que conservar.
+  const tareas = olvido.todos().catch(() => {}).then(() => Promise.all(alSalir.map((f) => f().catch(() => {}))));
   Promise.race([tareas, new Promise((r) => setTimeout(r, 8000))]).finally(() => app.quit());
 });
 
+const olvido = olvidar.creaOlvido({
+  ajustes: () => settings, guarda: () => saveSettings(settings),
+  sesion: (p) => (p === PART_NORMAL || contenedoresGuardados().includes(p) ? session.fromPartition(p) : null)
+});
 const saltosPrincipales = new Map();   // webContentsId -> { de, a }: la última redirección de su página
+
+/* La página principal de una pestaña, antes de pedirla: se le quitan los
+   parámetros de rastreo (enlaces-limpios.js). Solo llega aquí lo que es GET. */
+const limpiaAlNavegar = enlacesLimpios.creaLimpiador();
+const preguntaHttps = creaPregunta(net);
+const httpsPrimeroDe = new WeakMap();   // sesión -> lo que se sabe de cada sitio (la privada no comparte lo suyo)
+function httpsDe(ses) {
+  if (!httpsPrimeroDe.has(ses)) httpsPrimeroDe.set(ses, creaHttpsPrimero({
+    pregunta: (url) => preguntaHttps(ses, url),
+    avisa: (id, host) => { try { webContents.fromId(id)?.hostWebContents?.send('https:vuelta', host); } catch { /* pestaña cerrada */ } }
+  }));
+  return httpsPrimeroDe.get(ses);
+}
+/* Y si va por http:// se prueba antes por https (https-primero.js). Las dos cosas
+   en una sola redirección: la pestaña no ve la dirección intermedia. */
+function antesDeNavegar(ses, details, callback) {
+  const limpia = settings.limpiaEnlaces !== false ? limpiaAlNavegar(details.webContentsId, details.url) : null;
+  const sigue = (url) => { if (olvido.hay()) olvido.apunta(particionDeSesion(ses), url || details.url); callback(url ? { redirectURL: url } : {}); };
+  if (settings.httpsPrimero === false) return sigue(limpia);
+  const r = httpsDe(ses).sube(limpia || details.url, { pestana: details.webContentsId, salto: saltosPrincipales.get(details.webContentsId), pedida: details.url });
+  if (r && r.then) r.then((url) => sigue(url || limpia), () => sigue(limpia)); else sigue(r || limpia);
+}
+const paraCopiar = (url) => (settings.limpiaEnlaces !== false ? enlacesLimpios.limpia(url) : url);
 
 function setupSession(ses) {
   // UA de Chrome puro para navegar: el UA por defecto lleva los tokens
@@ -1142,6 +1177,7 @@ function setupSession(ses) {
     // referrer: con "no-referrer", o desde un iframe de terceros, el referrer
     // no es el sitio y se seguía bloqueando en un sitio que el usuario permitió.
     const pagina = paginaDe(details);
+    if (details.resourceType === 'mainFrame' && details.method === 'GET') return antesDeNavegar(ses, details, callback);
     if (!settings.adblockEnabled || details.resourceType === 'mainFrame' || isWhitelisted(pagina)) {
       return callback({});
     }
@@ -1451,7 +1487,7 @@ ipcMain.handle('perm:clear', soloUI(() => { settings.permissions = {}; saveSetti
 ipcMain.handle('sec:status', soloUI(() => ({
   sandbox: true,                                                   // sandbox activado en cada webview
   siteIsolation: !app.commandLine.hasSwitch('disable-site-isolation-trials'), // Chromium: por defecto activo
-  httpsUpgrades: true                                             // auto-subida http→https
+  httpsUpgrades: settings.httpsPrimero !== false                  // http → https (https-primero.js)
 })));
 
 // ---------- yt-dlp: vídeo y audio (mp3) ----------
@@ -2092,7 +2128,7 @@ function menuContextual(contents, host = contents.hostWebContents, ventanita = n
       if (web && host && !esVentanaPrivada(host) && enlaceMontado) for (const a of enlaceMontado.resumen().aparatos.slice(0, 4)) {
         items.push({ label: 'Enviar el enlace a ' + a.nombre, icon: a.tipo === 'movil' ? 'smartphone' : 'laptop', click: () => host.send('enlace:llega', { k: 'manda', d: a.d, u: p.linkURL, t: (p.linkText || '').trim() }) });
       }
-      items.push({ label: 'Copiar el enlace', icon: 'link', click: () => clipboard.writeText(p.linkURL) });
+      items.push({ label: 'Copiar el enlace', icon: 'link', click: () => clipboard.writeText(paraCopiar(p.linkURL)) });
       const texto = (p.linkText || '').trim();
       if (web && texto) items.push({ label: 'Copiar el texto del enlace', icon: 'copy', click: () => clipboard.writeText(texto) });
       if (web) items.push({ label: 'Guardar el destino como…', icon: 'download', click: () => descargaPreguntando(contents, p.linkURL) });
@@ -2140,7 +2176,7 @@ function menuContextual(contents, host = contents.hostWebContents, ventanita = n
     items.push({ label: 'Añadir a marcadores', icon: 'folder-plus', accelerator: 'Ctrl+D', click: () => aRenderer('marcador', { url: contents.getURL(), titulo: contents.getTitle() }) });
     sep();
     if (!ventanita) items.push({ label: 'Pantalla completa', icon: 'arrows-pointing-out', accelerator: 'F11', click: () => aRenderer('pantalla-completa') });
-    items.push({ label: 'Copiar la dirección de la página', icon: 'link', click: () => clipboard.writeText(contents.getURL()) });
+    items.push({ label: 'Copiar la dirección de la página', icon: 'link', click: () => clipboard.writeText(paraCopiar(contents.getURL())) });
     sep();
     // Con el atajo que hace lo mismo desde el teclado (los tres existen desde la parte «huecos»).
     items.push({ label: 'Guardar la página como…', icon: 'download', accelerator: 'Ctrl+S', click: () => guardarComo(contents, false) });
@@ -3305,6 +3341,31 @@ ipcMain.handle('site:clear', soloUI(async (_e, { url, partition }) => {
   } catch { return { ok: false }; }
 }));
 
+/* Olvidar un sitio entero (ver olvidar-sitio.js). La interfaz ya ha dormido sus
+   pestañas de ese sitio; se espera a que se vayan, para que no vuelvan a escribir
+   mientras se limpia. Las de otras ventanas con la misma sesión se recargan. */
+const particionDeSesion = (ses) => [...PARTICIONES_VALIDAS].find((p) => session.fromPartition(p) === ses) || '';
+const pestanasDelSitio = (ses, dominio) => webContents.getAllWebContents().filter((w) => !w.isDestroyed() && w.getType() === 'webview' && w.session === ses && urlEsDe(w.getURL(), dominio));
+const direcciones = (x) => (Array.isArray(x) ? x : []).slice(0, 500).map(String);
+ipcMain.handle('sitio:olvida', soloUI(async (e, { url, partition, urls } = {}) => {
+  try {
+    const dominio = dominioDeUrl(url);
+    if (!dominio || !PARTICIONES_VALIDAS.has(partition)) return { ok: false };
+    const ses = session.fromPartition(partition);
+    for (let i = 0; i < 20 && pestanasDelSitio(ses, dominio).some((w) => w.hostWebContents?.id === e.sender.id); i++) await new Promise((r) => setTimeout(r, 50));
+    const r = await olvidar.limpia(ses, dominio, [url, ...direcciones(urls)]);
+    if (olvidar.quitaPermisos(settings.permissions, dominio)) saveSettings(settings);
+    for (const w of pestanasDelSitio(ses, dominio)) w.reloadIgnoringCache();
+    return { ok: true, dominio, cookies: r.cookies };
+  } catch (err) { console.warn('[Naviris] Olvidar sitio:', err.message); return { ok: false }; }
+}));
+// Solo en la sesión normal y en los contenedores: la privada ya lo olvida todo, y un espacio protegido se borra con su contraseña.
+ipcMain.handle('sitio:siempre', soloUI((_e, { url, partition, si, urls } = {}) => {
+  const dominio = dominioDeUrl(url);
+  if (!dominio || !(partition === PART_NORMAL || contenedoresGuardados().includes(partition))) return { ok: false };
+  return { ok: true, dominio, lista: olvido.siempre(dominio, partition, si === true, [url, ...direcciones(urls)]) };
+}));
+
 /* ===== BORRAR DATOS DE NAVEGACIÓN (2026-11-03) =====
    Antes solo había «borrar las cookies de este sitio» y «borrar el historial».
    Aquí: cookies y datos de los sitios (almacenamiento, service workers y
@@ -3364,7 +3425,7 @@ ipcMain.on('x:age-gate-on', (e) => { e.returnValue = !!settings.xRevealSensitive
    la lista: el dominio caducó en octubre y hoy lo sirve una página de aparcado,
    o sea un tercero; quien lo registre recibiría la prueba de identidad de cada
    cuenta que pase por ahí. Y por http cualquiera en la misma red (una wifi
-   pública) puede servir una página falsa de moovin.live: HttpsUpgrades vuelve a
+   pública) puede servir una página falsa de moovin.live: HTTPS primero vuelve a
    http si el https falla, y eso lo provoca el propio atacante. */
 const esMoovin = (e) => {
   try {
@@ -3443,6 +3504,16 @@ ipcMain.handle('navegador:estado', soloUI(async () => {
 // Windows 10 se queda en la lista general). El nombre es el de RegisteredApplications.
 ipcMain.handle('navegador:hacer-predeterminado', soloUI(() => shell.openExternal('ms-settings:defaultapps?registeredAppUser=Naviris').then(() => true, () => false)));
 ipcMain.handle('gpu:status', soloUI(() => app.getGPUFeatureStatus()));
+
+/* ---------- Modo lectura (ver lector.js) ---------- */
+// La pestaña `id`, solo si es de la ventana que pregunta.
+function pestanaSuya(e, id) {
+  const wc = webContents.fromId(Number(id) || 0);
+  return wc && !wc.isDestroyed() && wc.getType() === 'webview' && wc.hostWebContents?.id === e.sender.id ? wc : null;
+}
+ipcMain.handle('lector:mira', soloUI((e, id) => { const wc = pestanaSuya(e, id); return wc ? lector.mira(wc) : false; }));
+ipcMain.handle('lector:extrae', soloUI((e, id) => { const wc = pestanaSuya(e, id); return wc ? lector.extrae(wc) : null; }));
+ipcMain.handle('lector:imagen', soloUI((e, id, url) => { const wc = pestanaSuya(e, id); return wc ? lector.imagen(wc, String(url || '')) : ''; }));
 
 /* ---------- Webs peligrosas y destino real de los enlaces (ver peligros.js) ---------- */
 // Lo que pinta el aviso de una dirección que se cortó por peligrosa.
@@ -4729,6 +4800,8 @@ app.whenReady().then(async () => {
   // tipo de incoherencia que ya costó las verificaciones de Cloudflare.
   for (const p of contenedoresGuardados()) preparaContenedor(p);
   for (const e of (settings.espacios || [])) if (e.particion) preparaContenedor(e.particion);
+  // Los sitios que se olvidan al cerrar, otra vez y antes de abrir ninguna web (ver olvidar-sitio.js).
+  if (olvido.hay()) await Promise.race([olvido.todos(), new Promise((r) => setTimeout(r, 3000))]);
   splashProgreso(74);
   /* Sin el menú de aplicación por defecto de Electron (2026-11-03). Estaba vivo
      aunque oculto (File/Edit/View/Window) y sus aceleradores actuaban cuando la

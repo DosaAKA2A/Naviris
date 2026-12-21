@@ -7,6 +7,7 @@ async function refreshAdblockUI() {
   els.adblockCount.textContent = info.enabled ? `${info.blocked} peticiones bloqueadas` : 'Desactivado';
   const tab = activeTab(); const host = tab?.kind === 'web' ? hostOf(tab.url) : '';
   if (host) { const permitido = info.whitelist.find((d) => host === d || host.endsWith('.' + d)); const allowed = !!permitido; els.adblockSite.classList.remove('hidden'); els.adblockSite.textContent = allowed ? `Volver a bloquear en ${permitido}` : `Permitir anuncios en ${host}`; els.adblockSite.dataset.host = permitido || host; els.adblockSite.dataset.allowed = allowed ? '1' : ''; } else els.adblockSite.classList.add('hidden');
+  pintaOlvidar();
   els.adblockList.innerHTML = '';
   for (const d of info.whitelist) { const row = document.createElement('div'); row.className = 'sp-item'; const s = document.createElement('span'); s.textContent = d; const rm = document.createElement('button'); rm.innerHTML = window.icon('trash'); rm.addEventListener('click', async () => { await window.navirisApp.adblockWhitelist('remove', d); refreshAdblockUI(); }); row.append(s, rm); els.adblockList.appendChild(row); }
 }
@@ -87,6 +88,7 @@ document.addEventListener('click', (e) => {
 els.menuPop.addEventListener('click', (e) => {
   const a = e.target.closest('button')?.dataset.action; if (!a) return; els.menuPop.classList.add('hidden');
   if (a === 'newtab') createTab(); if (a === 'newwindow') window.navirisApp.newWindow(); if (a === 'private') window.navirisApp.newPrivateWindow(); if (a === 'bookmarks') showBookmarkPage();
+  if (a === 'paleta') abrePaleta();
   if (a === 'borrar-datos') abreBorrarDatos();
   if (a === 'predeterminado') hacerPredeterminado();
   if (a === 'toggle-bookmarks') els.bookmarksBar.classList.toggle('hidden'); if (a === 'about') showAbout();

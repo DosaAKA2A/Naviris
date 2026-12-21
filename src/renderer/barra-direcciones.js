@@ -137,6 +137,7 @@ function pararCarga() { const wv = activeWv(); try { wv?.stop(); } catch { /* na
    ratón); si no, la pestaña activa. */
 function zoom(delta, wv = activeWv()) {
   if (!wv) return;
+  if (wv === activeWv() && letraLector(delta)) return;   // en modo lectura cambia el tamaño de la letra
   let actual = 1;
   try { actual = wv.getZoomFactor(); } catch { return; }   // webview aún sin adjuntar
   const f = window.naviAtajos.siguienteZoom(actual, delta);   // los pasos de Chrome (atajos.js)

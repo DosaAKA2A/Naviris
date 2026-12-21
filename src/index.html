@@ -14,6 +14,7 @@
   <title>Naviris</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="enlace.css" />
+  <link rel="stylesheet" href="funciones.css" />
 </head>
 <body>
 
@@ -84,6 +85,7 @@
                  placeholder="Busca o escribe una dirección" />
           <!-- Sin foco: el dominio en blanco y la ruta en gris (pintaVistaUrl) -->
           <span id="url-vista" aria-hidden="true"><span class="uv-dom"></span><span class="uv-ruta"></span></span>
+          <button id="url-lector" type="button" class="hidden" title="Modo lectura (F9)" aria-label="Modo lectura" aria-pressed="false" data-ico="book-open"></button>
           <div id="suggest" class="hidden"></div>
         </div>
         <button id="nav-shield" title="Bloqueador de anuncios" data-ico="shield-half"></button>
@@ -160,6 +162,27 @@
               <button id="fallo-reportar" type="button" class="fallo-enlace fallo-reportar hidden">¿Es un error? Repórtalo</button>
             </div>
           </div>
+        </section>
+
+        <!-- Modo lectura: tapa la página de la pestaña activa (renderer/lector.js) -->
+        <section id="lector" class="hidden" aria-label="Modo lectura">
+          <div class="lec-barra">
+            <button id="lec-cerrar" type="button" title="Salir del modo lectura (Esc)" aria-label="Salir del modo lectura" data-ico="arrow-left"></button>
+            <span class="lec-hueco"></span>
+            <div class="lec-voz" role="group" aria-label="Lectura en voz alta">
+              <button id="lec-leer" type="button"><span class="lec-ic" data-ico="speaker-wave"></span><span id="lec-leer-tx">Leer en voz alta</span></button>
+              <button id="lec-parar" type="button" class="hidden" title="Parar" aria-label="Parar la lectura" data-ico="stop"></button>
+            </div>
+            <button id="lec-ajustes" type="button" title="Letra, ancho y color" aria-label="Letra, ancho y color" aria-expanded="false" aria-controls="lec-pop">Aa</button>
+            <div id="lec-pop" class="hidden" role="group" aria-label="Aspecto del modo lectura">
+              <div class="lec-fila"><span>Letra</span><div class="lec-letra"><button id="lec-menos" type="button" aria-label="Letra más pequeña" data-ico="minus"></button><b id="lec-tam"></b><button id="lec-mas" type="button" aria-label="Letra más grande" data-ico="plus"></button></div></div>
+              <div class="lec-fila"><span id="lec-l-ancho">Ancho</span><div class="lec-seg" role="radiogroup" aria-labelledby="lec-l-ancho" data-que="ancho"><button type="button" role="radio" data-v="estrecho">Estrecho</button><button type="button" role="radio" data-v="medio">Medio</button><button type="button" role="radio" data-v="amplio">Amplio</button></div></div>
+              <div class="lec-fila"><span id="lec-l-tema">Color</span><div class="lec-seg" role="radiogroup" aria-labelledby="lec-l-tema" data-que="tema"><button type="button" role="radio" data-v="claro">Claro</button><button type="button" role="radio" data-v="sepia">Sepia</button><button type="button" role="radio" data-v="oscuro">Oscuro</button></div></div>
+              <label class="lec-fila"><span>Voz</span><select id="lec-voces"></select></label>
+              <label class="lec-fila"><span>Velocidad</span><select id="lec-ritmo"><option value="0.8">Lenta</option><option value="1">Normal</option><option value="1.25">Rápida</option><option value="1.5">Muy rápida</option></select></label>
+            </div>
+          </div>
+          <div id="lec-scroll" tabindex="-1"><article id="lec-hoja"><header><p id="lec-sitio"></p><h1 id="lec-tit"></h1><p id="lec-datos"></p></header><div id="lec-cuerpo"></div></article></div>
         </section>
 
         <!-- A dónde lleva de verdad el enlace bajo el ratón (ver burbujaEnlace) -->
@@ -373,6 +396,7 @@
       <button data-action="newtab">Nueva pestaña <span class="kbd">Ctrl+T</span></button>
       <button data-action="newwindow">Nueva ventana <span class="kbd">Ctrl+N</span></button>
       <button data-action="private">Nueva ventana privada <span class="kbd">Ctrl+Shift+N</span></button>
+      <button data-action="paleta">Buscar pestañas y acciones <span class="kbd">Ctrl+K</span></button>
       <button data-action="bookmarks">Ver todos los marcadores</button>
       <button data-action="toggle-bookmarks">Mostrar/ocultar barra de marcadores</button>
       <button data-action="borrar-datos">Borrar datos de navegación…</button>
@@ -409,6 +433,8 @@
       <label class="menu-toggle"><span>Burbuja para traducir<br /><small>Sale al seleccionar texto en una página · el clic derecho sigue teniendo «Traducir»</small></span><input type="checkbox" id="opt-traducir" /></label>
       <label class="menu-toggle"><span>Sonidos<br /><small>Al abrir Naviris, al terminar una descarga y en los recordatorios</small></span><input type="checkbox" id="opt-sonidos" /></label>
       <label class="menu-toggle"><span>Avisar de webs peligrosas<br /><small>IP loggers, phishing y malware, con listas que se miran en tu equipo</small></span><input type="checkbox" id="opt-peligros" /></label>
+      <label class="menu-toggle"><span>Conexión segura primero<br /><small>Prueba https:// antes que http:// · si la web no lo tiene, la abre igual y te avisa</small></span><input type="checkbox" id="opt-https" /></label>
+      <label class="menu-toggle"><span>Enlaces limpios<br /><small>Quita de las direcciones lo que solo sirve para rastrearte, al abrirlas y al copiarlas</small></span><input type="checkbox" id="opt-limpios" /></label>
       <label class="menu-toggle"><span>Bloquear claves de acceso<br /><small>Evita la ventana de Windows Hello · reinicia pestaña</small></span><input type="checkbox" id="opt-passkeys" /></label>
       <label class="menu-toggle"><span>Actualizaciones automáticas<br /><small>Se bajan solas y se instalan al cerrar · apagado: te avisa y decides tú</small></span><input type="checkbox" id="opt-updauto" /></label>
       <label class="menu-toggle"><span>Aceleración por GPU<br /><small>Requiere reiniciar</small></span><input type="checkbox" id="opt-gpu" /></label>
@@ -476,6 +502,12 @@
     <div class="sp-head"><span class="sp-title">Bloqueador de anuncios</span><label class="switch"><input type="checkbox" id="adblock-toggle" /><span class="slider"></span></label></div>
     <div class="sp-count" id="adblock-count">0 peticiones bloqueadas</div>
     <button id="adblock-site" class="sp-site hidden"></button>
+    <!-- Olvidar este sitio (renderer/olvidar.js) -->
+    <div id="olvidar" class="hidden">
+      <div class="sp-list-title">Lo que guarda este sitio</div>
+      <button id="olvidar-ya" class="sp-site"></button>
+      <label id="olvidar-siempre" class="ol-siempre"><span>Olvidarlo siempre al cerrar Naviris</span><span class="switch"><input type="checkbox" id="olvidar-siempre-in" /><span class="slider"></span></span></label>
+    </div>
     <div class="sp-list-title">Dominios con anuncios permitidos</div>
     <div id="adblock-list" class="sp-list"></div>
   </div>
@@ -606,6 +638,15 @@
 
   <!-- ===== Panel Loot (recompensas de auto-reclamo) ===== -->
 
+  <!-- ===== Paleta de comandos (Ctrl+K, renderer/paleta.js) ===== -->
+  <div id="paleta" class="hidden">
+    <div class="pal-caja" role="dialog" aria-modal="true" aria-label="Buscar pestañas y acciones">
+      <div class="pal-cabeza"><span class="pal-lupa" data-ico="magnifying-glass"></span><input id="paleta-campo" type="text" role="combobox" aria-expanded="true" aria-controls="paleta-lista" aria-autocomplete="list" aria-label="Buscar pestañas y acciones" placeholder="Busca una pestaña, un marcador o una acción" spellcheck="false" autocomplete="off" /></div>
+      <div id="paleta-lista" role="listbox" aria-label="Resultados"></div>
+      <div class="pal-pie" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> moverse</span><span><kbd>Intro</kbd> abrir</span><span><kbd>Mayús+Supr</kbd> cerrar la pestaña</span><span><kbd>Esc</kbd> salir</span></div>
+    </div>
+  </div>
+
   <!-- ===== Modales ===== -->
   <div id="dial-modal" class="modal hidden"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="dial-modal-tit"><h3 id="dial-modal-tit">Añadir acceso al hub</h3>
     <!-- Biblioteca de sitios conocidos: un clic y ya está (la pinta renderLibreria) -->
@@ -696,6 +737,10 @@
   <script src="hub-escala.js"></script>
   <script src="atajos.js"></script>
   <script src="buscadores.js"></script>
+  <script src="paleta.js"></script>
+  <script src="enlaces-limpios.js"></script>
+  <script src="lector.js"></script>
+  <script src="sitio.js"></script>
   <script src="migra-claves.js"></script>
   <script src="centro-rendimiento.js"></script>
   <!-- La interfaz: scripts clásicos que comparten el ámbito global (lo que uno declara lo ven
@@ -731,6 +776,10 @@
   <script src="renderer/actualizaciones.js" defer></script>
   <script src="renderer/centro.js" defer></script>
   <script src="renderer/buscar.js" defer></script>
+  <script src="renderer/navegacion-segura.js" defer></script>
+  <script src="renderer/lector.js" defer></script>
+  <script src="renderer/olvidar.js" defer></script>
+  <script src="renderer/paleta.js" defer></script>
   <script src="renderer/atajos-teclado.js" defer></script>
   <script src="renderer/enlace-panel.js" defer></script>
   <script src="renderer/arranque.js" defer></script>

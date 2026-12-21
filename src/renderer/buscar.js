@@ -58,6 +58,7 @@ function buscar(adelante = true, siguiente = false) {
 function abrirBuscar() {
   const wv = activeWv();
   if (!wv) { toast('Abre una página para buscar dentro'); return; }
+  while (cierraLector());   // se busca en la página, y el modo lectura la taparía
   els.findBar?.classList.remove('hidden');
   els.findInput?.focus();
   els.findInput?.select();

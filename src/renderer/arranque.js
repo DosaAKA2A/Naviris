@@ -41,6 +41,7 @@ loadToolAddons();
   // Modo agente activo: aviso permanente en la topbar (el puerto CDP está abierto).
   refreshAgentBadge();
   els.optSmartsearch.checked = settings.smartSearch !== false; els.optPasskeys.checked = settings.blockPasskeys !== false; els.optPeligros.checked = settings.avisoPeligros !== false;
+  pintaAjustesNavegacion();
   const ab = await window.navirisApp.adblockGet(); els.navShield.classList.toggle('off', !ab.enabled);
   if (IS_PRIVATE) { els.privateBadge.classList.remove('hidden'); els.privateBadge.innerHTML = window.icon('eye-slash') + '<span>Privado</span>'; }
   // (el fondo ya lo puso applyTheme: cada tema recuerda el suyo)

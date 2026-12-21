@@ -30,6 +30,7 @@ window.addEventListener('keydown', (e) => {
     // Y los menús y popovers del riel y de la barra, como en Chrome.
     if ([els.menuPop, els.shieldPop, sitePop, els.ratPop, els.resPop, els.lootPanel, els.espPop, els.bmPop].some((p) => !p.classList.contains('hidden')) || folderPop) { cerrarPopsHerramientas(); return; }
     if (cerrarBuscar()) return;
+    if (cierraLector()) return;
     if (cierraMenusHub()) return;
     if (cierraNovedadesPagina()) return;
     if (cierraCentro()) return;
@@ -93,7 +94,10 @@ function ejecutaAtajo(cmd) {
   try { ejecutaComando(cmd); } finally { movTeclado = false; }
 }
 function ejecutaComando(cmd) {
-  if (cmd === 'reload') recargar(false);
+  if (cmd === 'paleta') { abrePaleta(); return; }
+  cierraPaleta(false);   // con la paleta abierta, cualquier otro atajo la cierra
+  if (cmd === 'lector') alternaLector();
+  else if (cmd === 'reload') recargar(false);
   else if (cmd === 'reload-hard') recargar(true);
   else if (cmd === 'back') irAtras();
   else if (cmd === 'forward') irAdelante();
@@ -105,7 +109,7 @@ function ejecutaComando(cmd) {
   else if (cmd === 'close-tab') { const t = activeTab(); if (window.naviAtajos.cierraConAtajo(t)) closeTab(t.id); }
   else if (cmd === 'reopen-tab') reabrirCerrada();
   else if (cmd === 'focus-url') { els.urlbar.focus(); els.urlbar.select(); }
-  // Ctrl+K / Ctrl+E: la barra vacía, lista para buscar (Esc devuelve la dirección).
+  // Ctrl+E: la barra vacía, lista para buscar (Esc devuelve la dirección).
   else if (cmd === 'focus-search') { els.urlbar.focus(); els.urlbar.value = ''; renderSuggest(); }
   else if (cmd === 'pip') miniReproductor();
   else if (cmd.startsWith('addon-')) lanzaAtajoAddon(cmd.slice(6));
