@@ -71,4 +71,15 @@ function svg(nombre, px) {
     `<path d="${PLACA}" fill="none" stroke="url(#L)" stroke-width="${Math.max(11, 1024 / px)}"/></g></svg>`;
 }
 
-module.exports = { NOMBRES: Object.keys(ICONOS), BASE: 'grabado', TAMANOS: [256, 128, 64, 48, 40, 32, 24, 20, 16], svg };
+// Android (Dosa, 2026-12-21): negro puro y el logo blanco de Grabado, más grande. El lanzador pone
+// la forma, así que el fondo va entero. De los 108 dp se ven 72: la placa de 1024.
+const ANCHO_ANDROID = 790;
+function capaAndroid(capa, px) {
+  const margen = (1024 - ANCHO_ANDROID) / 2, entero = capa === 'entero';
+  const fondo = entero ? `<path d="${PLACA}" fill="#050507"/>` : '<path d="M-256-256H1280V1280H-256Z" fill="#050507"/>';
+  const logo = `<g transform="translate(${margen} ${margen}) scale(${ANCHO_ANDROID / 364})">${simbolo('url(#w)')}</g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="${entero ? '0 0 1024 1024' : '-256 -256 1536 1536'}">` +
+    `<defs>${ICONOS.grabado.defs}</defs>${capa === 'logo' ? '' : fondo}${capa === 'fondo' ? '' : logo}</svg>`;
+}
+
+module.exports = { NOMBRES: Object.keys(ICONOS), BASE: 'grabado', TAMANOS: [256, 128, 64, 48, 40, 32, 24, 20, 16], SIMBOLO, ANCHO_ANDROID, svg, capaAndroid };

@@ -15,6 +15,10 @@ Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las
 - **Conexión segura primero**: las direcciones http se intentan antes por https, y si la web no puede, Naviris te avisa.
 - **Arreglado**: una pestaña que habías mirado mucho rato podía dormirse segundos después de cambiar a otra.
 
+## Android 4.0.1 · 21 de diciembre de 2026
+
+- **Icono nuevo**, con el logo actual en blanco sobre negro. Llena toda la forma del icono, sin el borde blanco, y se adapta a los iconos de un solo color de Android.
+
 ## Android 4.0.0 · 21 de diciembre de 2026
 
 - **Tu ordenador en el móvil**: escanea el código de «Mis aparatos» y el móvil se convierte en su mando. Pausa, adelanta y cambia el volumen de lo que suena allí, y con «Seguir aquí» el video continúa en el móvil donde iba. También ves las pestañas del ordenador en vivo, y le mandas páginas, texto y archivos desde el botón Compartir de cualquier app. Necesita la 3.0.2-dev.6 o posterior en el ordenador.
