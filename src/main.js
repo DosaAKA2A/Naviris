@@ -366,6 +366,7 @@ const DEFAULT_SETTINGS = {
   traducirBurbuja: true,    // burbuja «Traducir» al seleccionar texto en una página
   traducirA: 'es',          // idioma al que traduce (burbuja y clic derecho)
   dormirTras: 30,           // minutos sin usar tras los que el ahorro de energía duerme una pestaña
+  limiteMemoria: 0,         // MB a partir de los que se duermen las menos usadas; 0 = sin límite (limite-memoria.js)
   noDormir: [],             // sitios (host) que el ahorro de energía nunca duerme
   blockPasskeys: true,      // las webs no ven passkey de plataforma (preload); si una insiste, Windows Hello real
   restoreSession: true,     // reabre las pestañas de la sesión anterior al iniciar
@@ -3118,6 +3119,14 @@ ipcMain.handle('pip:accion', soloUI(async (e, id, que, valor) => {
   if (!wc || wc.isDestroyed() || wc.getType() !== 'webview' || wc.hostWebContents?.id !== e.sender.id) return que === 'alternar' ? 'sin-video' : null;
   return miniRep.accion(wc, String(que), valor);
 }));
+/* La CPU que da getAppMetrics es la gastada DESDE la llamada anterior, sea de
+   quien sea: dos lecturas seguidas (el Centro y su lista de pestañas) dejaban
+   la segunda casi a cero. Las que caen juntas comparten la misma foto. */
+let fotoMets = null, fotoMetsT = 0;
+function metricas() {
+  if (!fotoMets || Date.now() - fotoMetsT > 700) { fotoMets = app.getAppMetrics(); fotoMetsT = Date.now(); }
+  return fotoMets;
+}
 // Métricas para el widget Monitor: memoria del sistema + CPU/RAM de Naviris
 // (app.getAppMetrics agrega todos los procesos del navegador).
 /* Tendencias mundiales del widget de X: solo el HTML de trends24.in, que la
@@ -3132,7 +3141,7 @@ ipcMain.handle('tendencias:mundiales', soloUI(async () => {
 ipcMain.handle('sys:stats', soloUI(async () => {
   try {
     const mem = process.getSystemMemoryInfo();               // KB
-    const mets = app.getAppMetrics();
+    const mets = metricas();
     let cpu = 0, rssKb = 0;
     for (const p of mets) { cpu += (p.cpu && p.cpu.percentCPUUsage) || 0; rssKb += memKb(p); }
     cpu = Math.round(cpu * 10) / 10; // un decimal: redondear a entero daba siempre 0
@@ -3151,7 +3160,7 @@ ipcMain.handle('sys:stats', soloUI(async () => {
    sumar la misma memoria dos veces y quedar como un contador que miente. */
 ipcMain.handle('perf:tabs', soloUI(async (_e, lista) => {
   try {
-    const mets = app.getAppMetrics();
+    const mets = metricas();
     const porPid = new Map(mets.map((p) => [p.pid, p]));
     const cuantasPorPid = new Map();
     const filas = (lista || []).map((t) => {
@@ -3202,7 +3211,7 @@ const inicioProceso = (mets = app.getAppMetrics()) => centroRend.inicioDelProces
 // Lo que se ve en vivo (cada 2 s mientras el Centro está abierto).
 ipcMain.handle('centro:vivo', soloUI(() => {
   try {
-    const mets = app.getAppMetrics();
+    const mets = metricas();
     return { ...centroRend.sumaMetricas(mets, NUCLEOS), inicio: inicioProceso(mets), ahora: Date.now(), muestras: muestrasMemoria };
   } catch { return null; }
 }));

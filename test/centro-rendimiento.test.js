@@ -24,6 +24,24 @@ test('la memoria es la privada, como el Administrador de tareas; si no hay, el w
   assert.equal(c.memoriaKb(null), 0);
 });
 
+test('límite de memoria: valores según la RAM del equipo', () => {
+  const gb = (n) => n * 1048576;
+  assert.deepEqual(c.valoresLimite(gb(4)), [1, 2, 3]);
+  assert.deepEqual(c.valoresLimite(gb(7.9)), [1, 2, 3, 4, 6]);
+  assert.deepEqual(c.valoresLimite(gb(15.8)), [1, 2, 3, 4, 6, 8, 12]);
+  assert.deepEqual(c.valoresLimite(gb(31.7)), [2, 3, 4, 6, 8, 12, 16, 24]);
+  assert.ok(c.valoresLimite(undefined).length > 2, 'sin dato, los de 8 GB');
+});
+
+test('límite de memoria: primero la que hace más que no se usa, y las fijadas al final', () => {
+  const t = [{ id: 1, lastActive: 50 }, { id: 2, lastActive: 10, pinned: true }, { id: 3, lastActive: 20 }];
+  assert.equal(c.siguienteADormir(t), 3);
+  assert.equal(c.siguienteADormir(t.filter((x) => x.id !== 3)), 1);
+  assert.equal(c.siguienteADormir([t[1]]), 2);
+  assert.equal(c.siguienteADormir([]), null);
+  assert.deepEqual(t.map((x) => x.id), [1, 2, 3], 'no toca el orden de la barra');
+});
+
 test('suma todo el árbol de procesos', () => {
   const s = c.sumaMetricas(METS, 8);
   assert.equal(s.memoriaKb, 90000 + 150000 + 250000 + 60000 + 20000 + 1000);

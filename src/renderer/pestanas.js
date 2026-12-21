@@ -380,6 +380,9 @@ function activateTab(id) {
   cierraRelleno(); ocultaBurbuja();
   if (pwBarHost && id !== activeId) hidePwBar();   // ofrecía rellenar la pestaña que se deja
   if (emergAviso && id !== emergAviso.tab) ocultaEmergentes();   // era de la pestaña que se deja
+  // La que se deja cuenta como usada hasta ahora mismo: con la hora de cuando se
+  // abrió, una vista una hora entera se dormía a los segundos de cambiar a otra.
+  const dejada = activeTab(); if (dejada) dejada.lastActive = Date.now();
   activeId = id; const tab = activeTab(); if (!tab) return; tab.lastActive = Date.now();
   if (tab.asleep) despiertaPestana(tab);
   // La de novedades tambien: si no, se quedaba encima al cambiar de pestaña y
@@ -608,12 +611,18 @@ function pestanaDeWebContents(id) {
 /* Cuándo duerme el ahorro de energía (Dosa, 2026-11-17): el tiempo se elige en
    Ajustes (dormirTras, 30 min de fábrica) y hay pestañas que no se duermen
    nunca, porque dormirlas rompería lo que estás haciendo en ellas. */
-function noSeDuerme(tab) {
+function noSeDuerme(tab, aMano) {
   return tab.autoLoot            // los drops solo cuentan si la pestaña sigue «viendo» el stream
-    || tab.audible               // suena algo
+    || (!aMano && tab.audible)   // suena algo
     || tab.usaMedia              // tiene la cámara o el micrófono (una llamada con silencios no suena)
     || tab.escribiendo           // un formulario a medias se perdería al recargar
-    || (settings.noDormir || []).includes(hostOf(tab.url));   // el usuario dijo «no dormir nunca este sitio»
+    || (!aMano && (settings.noDormir || []).includes(hostOf(tab.url)));   // el usuario dijo «no dormir nunca este sitio»
+}
+/* Si se puede dormir ahora. `aMano` (los botones de Dormir): lo pide la
+   persona, así que una que suena o un sitio de «no dormir nunca» sí se dejan. */
+function sePuedeDormir(tab, aMano) {
+  if (tab.kind !== 'web' || tab.asleep || !tab.webview || tab.id === activeId || tab.id === divId) return false;
+  return !noSeDuerme(tab, aMano);
 }
 const dormirTrasMs = () => (Number(settings.dormirTras) > 0 ? Number(settings.dormirTras) : SLEEP_AFTER_MS / 60000) * 60000;
 setInterval(() => {
@@ -621,7 +630,7 @@ setInterval(() => {
   if (!settings.powerSaver) return; const now = Date.now(); let changed = false;
   const tras = dormirTrasMs();
   for (const tab of tabs) {
-    if (tab.kind !== 'web' || tab.id === activeId || tab.id === divId || tab.asleep || !tab.webview || noSeDuerme(tab)) continue;
+    if (!sePuedeDormir(tab)) continue;
     if (now - tab.lastActive > tras) { duermePestana(tab); changed = true; }
   }
   if (changed) renderTabs();

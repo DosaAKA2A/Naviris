@@ -2627,6 +2627,7 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
 .perf-fila:hover { background: var(--bg-2); }
 .perf-fila.activa { background: var(--wash); }
 .perf-fila .perf-fav { width: 16px; height: 16px; flex: none; border-radius: 4px; object-fit: contain; }
+.perf-fav:not([src]) { visibility: hidden; }   /* sin icono, el hueco y no un marco vacío */
 .perf-fila .perf-info { flex: 1; min-width: 0; }
 .perf-fila .perf-tit { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .perf-fila .perf-sub { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2872,6 +2873,9 @@ html.vtabs #vtabs-slot .tab .t-cont { margin: 7px 4px 7px 0; }
 .cr-lista li { display: flex; justify-content: space-between; gap: 16px; padding: 5px 0; font-size: 13px; color: var(--text-dim); border-bottom: 1px solid var(--hilo); }
 .cr-lista li:last-child { border-bottom: none; }
 .cr-lista b { font-weight: 560; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cr-calientes { margin: 0 -8px; }
+.cr-calientes .perf-num { min-width: 64px; }
+.cr-calientes .ghost-btn:disabled { opacity: .45; cursor: default; }
 .cr-medir:disabled { opacity: .5; cursor: default; }
 .cr-medir:disabled:hover { border-color: var(--line); background: transparent; }
 /* La página de prueba, a la vista solo mientras dura la prueba. Pegada abajo
