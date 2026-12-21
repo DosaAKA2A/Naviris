@@ -89,3 +89,8 @@
 #lec-cuerpo :is(td, th) { padding: .5em .8em; border-bottom: 1px solid var(--lec-linea); text-align: start; vertical-align: top; }
 #lec-cuerpo .leyendo { background: var(--lec-marca); box-shadow: 0 0 0 .35em var(--lec-marca); }
 @media (prefers-reduced-motion: reduce) { #lec-pop { animation: none; } #lec-cuerpo figure img { transition: none; } }
+
+/* ===== Olvidar este sitio (panel del escudo) ===== */
+#olvidar { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border: solid var(--line); border-width: 1px 0; }
+#olvidar.hidden, .ol-siempre.hidden { display: none; }
+.ol-siempre { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 12.5px; line-height: 1.4; cursor: pointer; }

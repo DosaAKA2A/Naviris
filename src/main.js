@@ -37,6 +37,8 @@ const rat = require('./rat'); // Rat Tool: argumentos de yt-dlp, errores, binari
 const atajos = require('./atajos');             // tabla única de atajos (también la lee el renderer)
 const { creaHttpsPrimero, creaPregunta } = require('./https-primero'); // http:// se intenta antes por https:// (se prueba en test/)
 const lector = require('./lector-main'); // modo lectura: el artículo y sus imágenes (se prueba en test/)
+const olvidar = require('./olvidar-sitio'); // «Olvidar este sitio», ahora o siempre al cerrar (se prueba en test/)
+const { dominioDeUrl, urlEsDe } = require('./sitio');
 const { crearFreno } = require('./freno-recargas');
 const { aplicacionPara } = require('./externos');
 const abrirDesdeFuera = require('./abrir-desde-fuera'); // enlaces y archivos que llegan de Windows (se prueba en test/)
@@ -1041,10 +1043,15 @@ app.on('before-quit', (e) => {
   if (saliendo) return;                            // segunda pasada: dejar salir
   e.preventDefault();                              // el guardado es asíncrono
   saliendo = true;
-  const tareas = Promise.all(alSalir.map((f) => f().catch(() => {})));
+  // Primero los sitios que se olvidan al cerrar: después ya no quedan cookies suyas que conservar.
+  const tareas = olvido.todos().catch(() => {}).then(() => Promise.all(alSalir.map((f) => f().catch(() => {}))));
   Promise.race([tareas, new Promise((r) => setTimeout(r, 8000))]).finally(() => app.quit());
 });
 
+const olvido = olvidar.creaOlvido({
+  ajustes: () => settings, guarda: () => saveSettings(settings),
+  sesion: (p) => (p === PART_NORMAL || contenedoresGuardados().includes(p) ? session.fromPartition(p) : null)
+});
 const saltosPrincipales = new Map();   // webContentsId -> { de, a }: la última redirección de su página
 
 /* La página principal de una pestaña, antes de pedirla: se le quitan los
@@ -1063,7 +1070,7 @@ function httpsDe(ses) {
    en una sola redirección: la pestaña no ve la dirección intermedia. */
 function antesDeNavegar(ses, details, callback) {
   const limpia = settings.limpiaEnlaces !== false ? limpiaAlNavegar(details.webContentsId, details.url) : null;
-  const sigue = (url) => callback(url ? { redirectURL: url } : {});
+  const sigue = (url) => { if (olvido.hay()) olvido.apunta(particionDeSesion(ses), url || details.url); callback(url ? { redirectURL: url } : {}); };
   if (settings.httpsPrimero === false) return sigue(limpia);
   const r = httpsDe(ses).sube(limpia || details.url, { pestana: details.webContentsId, salto: saltosPrincipales.get(details.webContentsId), pedida: details.url });
   if (r && r.then) r.then((url) => sigue(url || limpia), () => sigue(limpia)); else sigue(r || limpia);
@@ -3319,6 +3326,31 @@ ipcMain.handle('site:clear', soloUI(async (_e, { url, partition }) => {
   } catch { return { ok: false }; }
 }));
 
+/* Olvidar un sitio entero (ver olvidar-sitio.js). La interfaz ya ha dormido sus
+   pestañas de ese sitio; se espera a que se vayan, para que no vuelvan a escribir
+   mientras se limpia. Las de otras ventanas con la misma sesión se recargan. */
+const particionDeSesion = (ses) => [...PARTICIONES_VALIDAS].find((p) => session.fromPartition(p) === ses) || '';
+const pestanasDelSitio = (ses, dominio) => webContents.getAllWebContents().filter((w) => !w.isDestroyed() && w.getType() === 'webview' && w.session === ses && urlEsDe(w.getURL(), dominio));
+const direcciones = (x) => (Array.isArray(x) ? x : []).slice(0, 500).map(String);
+ipcMain.handle('sitio:olvida', soloUI(async (e, { url, partition, urls } = {}) => {
+  try {
+    const dominio = dominioDeUrl(url);
+    if (!dominio || !PARTICIONES_VALIDAS.has(partition)) return { ok: false };
+    const ses = session.fromPartition(partition);
+    for (let i = 0; i < 20 && pestanasDelSitio(ses, dominio).some((w) => w.hostWebContents?.id === e.sender.id); i++) await new Promise((r) => setTimeout(r, 50));
+    const r = await olvidar.limpia(ses, dominio, [url, ...direcciones(urls)]);
+    if (olvidar.quitaPermisos(settings.permissions, dominio)) saveSettings(settings);
+    for (const w of pestanasDelSitio(ses, dominio)) w.reloadIgnoringCache();
+    return { ok: true, dominio, cookies: r.cookies };
+  } catch (err) { console.warn('[Naviris] Olvidar sitio:', err.message); return { ok: false }; }
+}));
+// Solo en la sesión normal y en los contenedores: la privada ya lo olvida todo, y un espacio protegido se borra con su contraseña.
+ipcMain.handle('sitio:siempre', soloUI((_e, { url, partition, si, urls } = {}) => {
+  const dominio = dominioDeUrl(url);
+  if (!dominio || !(partition === PART_NORMAL || contenedoresGuardados().includes(partition))) return { ok: false };
+  return { ok: true, dominio, lista: olvido.siempre(dominio, partition, si === true, [url, ...direcciones(urls)]) };
+}));
+
 /* ===== BORRAR DATOS DE NAVEGACIÓN (2026-11-03) =====
    Antes solo había «borrar las cookies de este sitio» y «borrar el historial».
    Aquí: cookies y datos de los sitios (almacenamiento, service workers y
@@ -4753,6 +4785,8 @@ app.whenReady().then(async () => {
   // tipo de incoherencia que ya costó las verificaciones de Cloudflare.
   for (const p of contenedoresGuardados()) preparaContenedor(p);
   for (const e of (settings.espacios || [])) if (e.particion) preparaContenedor(e.particion);
+  // Los sitios que se olvidan al cerrar, otra vez y antes de abrir ninguna web (ver olvidar-sitio.js).
+  if (olvido.hay()) await Promise.race([olvido.todos(), new Promise((r) => setTimeout(r, 3000))]);
   splashProgreso(74);
   /* Sin el menú de aplicación por defecto de Electron (2026-11-03). Estaba vivo
      aunque oculto (File/Edit/View/Window) y sus aceleradores actuaban cuando la

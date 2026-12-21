@@ -500,6 +500,12 @@
     <div class="sp-head"><span class="sp-title">Bloqueador de anuncios</span><label class="switch"><input type="checkbox" id="adblock-toggle" /><span class="slider"></span></label></div>
     <div class="sp-count" id="adblock-count">0 peticiones bloqueadas</div>
     <button id="adblock-site" class="sp-site hidden"></button>
+    <!-- Olvidar este sitio (renderer/olvidar.js) -->
+    <div id="olvidar" class="hidden">
+      <div class="sp-list-title">Lo que guarda este sitio</div>
+      <button id="olvidar-ya" class="sp-site"></button>
+      <label id="olvidar-siempre" class="ol-siempre"><span>Olvidarlo siempre al cerrar Naviris</span><span class="switch"><input type="checkbox" id="olvidar-siempre-in" /><span class="slider"></span></span></label>
+    </div>
     <div class="sp-list-title">Dominios con anuncios permitidos</div>
     <div id="adblock-list" class="sp-list"></div>
   </div>
@@ -726,6 +732,7 @@
   <script src="paleta.js"></script>
   <script src="enlaces-limpios.js"></script>
   <script src="lector.js"></script>
+  <script src="sitio.js"></script>
   <script src="migra-claves.js"></script>
   <script src="centro-rendimiento.js"></script>
   <!-- La interfaz: scripts clásicos que comparten el ámbito global (lo que uno declara lo ven
@@ -763,6 +770,7 @@
   <script src="renderer/buscar.js" defer></script>
   <script src="renderer/navegacion-segura.js" defer></script>
   <script src="renderer/lector.js" defer></script>
+  <script src="renderer/olvidar.js" defer></script>
   <script src="renderer/paleta.js" defer></script>
   <script src="renderer/atajos-teclado.js" defer></script>
   <script src="renderer/arranque.js" defer></script>

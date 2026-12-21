@@ -171,6 +171,8 @@ contextBridge.exposeInMainWorld('navirisApp', {
   almacenMigrado: (r) => ipcRenderer.send('ui:almacen-migrado', r),
 
   siteData: (url, partition) => ipcRenderer.invoke('site:data', { url, partition }),
+  sitioOlvida: (d) => ipcRenderer.invoke('sitio:olvida', d),
+  sitioSiempre: (d) => ipcRenderer.invoke('sitio:siempre', d),
   siteClear: (url, partition) => ipcRenderer.invoke('site:clear', { url, partition }),
   spotifyLogged: () => ipcRenderer.invoke('spotify:logged'),
   gmailFeed: () => ipcRenderer.invoke('gmail:feed'),

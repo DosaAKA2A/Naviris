@@ -56,6 +56,7 @@ function accionesPaleta() {
     a('Rat Tool: descargar video o audio', 'mouse', () => els.sbRat.click(), { claves: 'bajar mp3 mp4' }),
     a('Addons', 'puzzle-piece', () => document.getElementById('hub-addons').click(), { claves: 'extensiones complementos' }),
     a('Permisos de sitios', 'lock-closed', () => showPermManager(), { claves: 'ajustes cámara micrófono ubicación notificaciones' }),
+    a('Olvidar este sitio', 'trash', pideOlvidar, { si: web, claves: 'borrar cookies datos permisos cerrar sesión' }),
     a('Borrar datos de navegación', 'trash', abreBorrarDatos, { kbd: 'Ctrl+Mayús+Supr', claves: 'limpiar cookies caché historial' }),
     a('Pantalla completa', 'arrows-pointing-out', () => window.navirisApp.toggleFullscreen(), { kbd: 'F11' }),
     a('Acerca de Naviris', 'swatch', showAbout, { claves: 'versión actualizar' })
