@@ -2442,7 +2442,7 @@ class MainActivity : ConTema(), Avisos.Pantalla {
     private fun showAbout() {
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("Naviris para Android")
-            .setMessage("Versión ${appVersion()}\nIRIS Studio\n\nNavegador con bloqueo de anuncios (EasyList, EasyPrivacy, EasyList en español, Peter Lowe y AdGuard para móviles), tu ordenador unido al móvil, pestañas privadas y que se duermen solas, modo lectura con voz, sonido de fondo, minireproductor, traductor, cinco temas, buscador a elegir, Rat Tool, marcadores, historial, descargas y contraseñas.")
+            .setMessage("Versión ${appVersion()}\nIrios Studio y MIRAI\n\nNavegador con bloqueo de anuncios (EasyList, EasyPrivacy, EasyList en español, Peter Lowe y AdGuard para móviles), tu ordenador unido al móvil, pestañas privadas y que se duermen solas, modo lectura con voz, sonido de fondo, minireproductor, traductor, cinco temas, buscador a elegir, Rat Tool, marcadores, historial, descargas y contraseñas.")
             .setPositiveButton("OK", null)
             .setNeutralButton("Buscar actualización") { _, _ -> checkUpdate(false) }
             .show()

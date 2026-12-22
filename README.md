@@ -3,7 +3,7 @@
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="assets/banner-oscuro.svg">
       <source media="(prefers-color-scheme: light)" srcset="assets/banner-claro.svg">
-      <img src="assets/banner-claro.svg" width="100%" alt="Naviris, el navegador que trabaja por ti. IRIS Studio, Windows 10 y 11, gratis y de código abierto.">
+      <img src="assets/banner-claro.svg" width="100%" alt="Naviris, el navegador que trabaja por ti. Irios Studio y MIRAI, Windows 10 y 11, gratis y de código abierto.">
     </picture>
   </a>
 </p>
@@ -23,7 +23,7 @@
   &nbsp;·&nbsp; <a href="SEGURIDAD.md">Seguridad</a>
 </p>
 
-Naviris es un navegador para Windows hecho sobre Chromium. Trae dentro lo que en otros navegadores tendrías que instalar aparte: bloqueador de anuncios, descargas de video y audio, drops de Twitch en segundo plano y salas para ver series con tus amigos. Es gratis, de código abierto y lo hace IRIS Studio.
+Naviris es un navegador para Windows hecho sobre Chromium. Trae dentro lo que en otros navegadores tendrías que instalar aparte: bloqueador de anuncios, descargas de video y audio, drops de Twitch en segundo plano y salas para ver series con tus amigos. Es gratis, de código abierto y lo hacen Irios Studio y MIRAI.
 
 ![El hub de Naviris con sus widgets](assets/captura-hub.jpg)
 
@@ -161,4 +161,4 @@ Solo en una emergencia se puede publicar sin pruebas con `NAVIRIS_PUBLICAR_SIN_P
 
 ## Licencia
 
-MIT © IRIS Studio
+MIT © Irios Studio y MIRAI

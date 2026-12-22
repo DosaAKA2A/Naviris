@@ -29,7 +29,7 @@
   WriteRegStr SHELL_CONTEXT "Software\Classes\${ID}\shell\open\command" "" '"$appExe" --single-argument %1'
   WriteRegStr SHELL_CONTEXT "Software\Classes\${ID}\Application" "ApplicationName" "Naviris"
   WriteRegStr SHELL_CONTEXT "Software\Classes\${ID}\Application" "ApplicationIcon" "$appExe,0"
-  WriteRegStr SHELL_CONTEXT "Software\Classes\${ID}\Application" "ApplicationCompany" "IRIS Studio"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\${ID}\Application" "ApplicationCompany" "Irios Studio y MIRAI"
 !macroend
 
 !macro navirisArchivo EXT ID
@@ -51,7 +51,7 @@
   WriteRegStr SHELL_CONTEXT "${NAV_CLIENTE}\DefaultIcon" "" "$appExe,0"
   WriteRegStr SHELL_CONTEXT "${NAV_CLIENTE}\shell\open\command" "" '"$appExe"'
   WriteRegStr SHELL_CONTEXT "${NAV_CLIENTE}\Capabilities" "ApplicationName" "Naviris"
-  WriteRegStr SHELL_CONTEXT "${NAV_CLIENTE}\Capabilities" "ApplicationDescription" "Navegador de IRIS Studio"
+  WriteRegStr SHELL_CONTEXT "${NAV_CLIENTE}\Capabilities" "ApplicationDescription" "Navegador de Irios Studio y MIRAI"
   WriteRegStr SHELL_CONTEXT "${NAV_CLIENTE}\Capabilities" "ApplicationIcon" "$appExe,0"
   WriteRegStr SHELL_CONTEXT "${NAV_CLIENTE}\Capabilities\Startmenu" "StartMenuInternet" "Naviris"
   WriteRegStr SHELL_CONTEXT "${NAV_CLIENTE}\Capabilities\URLAssociations" "http" "NavirisHTML"
