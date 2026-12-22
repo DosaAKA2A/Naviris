@@ -8,6 +8,7 @@
 //     animación ha terminado (SPLASH_MINIMO desde que arranca), ni antes ni más tarde,
 //   - el splash se oculta tras el fundido y se cierra.
 // Puerto del inspector: NAVIRIS_E2E_PUERTO (por defecto 9406).
+const { MUDO } = require('./callado.js');   // sin ventana a la vista y sin sonido
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { spawn } = require('node:child_process');
@@ -60,7 +61,7 @@ function sesion(url) {
 
 test('el splash arranca, suena y releva a la ventana sin esperas de más', { timeout: 60000 }, async () => {
   const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'naviris-e2e-splash-'));
-  const app = spawn(ELECTRON, ['--inspect-brk=' + PUERTO, RAIZ, '--user-data-dir=' + perfil.split('\\').join('/')], { stdio: 'ignore' });
+  const app = spawn(ELECTRON, ['--inspect-brk=' + PUERTO, RAIZ, '--user-data-dir=' + perfil.split('\\').join('/'), MUDO], { stdio: 'ignore' });
   try {
     let url = null;
     for (let i = 0; i < 500 && !url; i++) { try { url = (await (await fetch(`http://127.0.0.1:${PUERTO}/json/list`)).json())[0].webSocketDebuggerUrl; } catch { await espera(20); } }
@@ -131,7 +132,7 @@ test('sin actualización no hay splash: la ventana sale ya y el arranque suena i
   const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'naviris-e2e-sinsplash-'));
   const version = JSON.parse(fs.readFileSync(path.join(RAIZ, 'package.json'), 'utf8')).version;
   fs.writeFileSync(path.join(perfil, 'naviris-settings.json'), JSON.stringify({ versionVista: version }));
-  const app = spawn(ELECTRON, ['--inspect-brk=' + PUERTO, RAIZ, '--user-data-dir=' + perfil.split('\\').join('/')], { stdio: 'ignore' });
+  const app = spawn(ELECTRON, ['--inspect-brk=' + PUERTO, RAIZ, '--user-data-dir=' + perfil.split('\\').join('/'), MUDO], { stdio: 'ignore' });
   try {
     let url = null;
     for (let i = 0; i < 500 && !url; i++) { try { url = (await (await fetch(`http://127.0.0.1:${PUERTO}/json/list`)).json())[0].webSocketDebuggerUrl; } catch { await espera(20); } }

@@ -63,36 +63,61 @@ function styleDial(tile, letter, d) {
   // --fav-filter): antes se fijaban aquí en línea y en modo claro quedaban
   // tiles negros con iconos aclarados sobre un hub blanco.
   if (brand && window.brandIcon(brand)) {
-    const m = document.createElement('span'); m.className = 'd-mono'; m.innerHTML = window.brandCuadro(brand);
+    const m = document.createElement('span'); m.className = 'd-mono'; m.dataset.marca = brand; m.innerHTML = window.brandIcon(brand);
     tile.appendChild(m); letter.remove(); return;
   }
   getTile(d.url).then((t) => {
     if (!t?.icon) return;
     const caja = document.createElement('span'); caja.className = 'd-cuadro';
+    const pon = (silueta) => { caja.classList.add('silueta'); caja.style.setProperty('--silueta', `url("${silueta}")`); };
+    if (siluetas.has(t.icon)) { pon(siluetas.get(t.icon)); letter.remove(); tile.appendChild(caja); return; }
     const im = document.createElement('img'); im.className = 'd-fav';
-    im.onload = () => { const como = miraIcono(im); if (como) im.classList.add(...como.split(' ')); letter.remove(); };
+    im.onload = () => {
+      const silueta = siluetaIcono(im);
+      if (silueta) { siluetas.set(t.icon, silueta); im.remove(); pon(silueta); }
+      letter.remove();
+    };
     im.onerror = () => caja.remove();
     im.src = t.icon; caja.appendChild(im); tile.appendChild(caja);
   });
 }
-/* Cómo es el icono de una web, para meterlo en el cuadrado de los accesos:
-   'lleno' si trae su propio fondo (entonces lo ocupa entero, sin un cuadro
-   dentro de otro), con 'blanco' o 'oscuro' según ese fondo, para que haga juego
-   con los demás cuadrados; y 'negro' si es un dibujo tan oscuro que hay que
-   invertirlo sobre un cuadrado oscuro. */
-function miraIcono(im) {
-  const c = document.createElement('canvas'); c.width = c.height = 16;
+/* La silueta del icono de una web, para pintarla en el color del tema como los
+   logos de marca: una imagen que solo lleva transparencia, sin el fondo que
+   traiga el icono y sin márgenes, para que todos midan lo mismo.
+   Con fondo propio (esquinas y bordes opacos) queda lo que se separa de ese
+   fondo; sin él, el dibujo entero, con sus partes apagadas a media tinta.
+   '' si no se puede leer o no queda nada: entonces va el icono en gris. */
+const siluetas = new Map();
+function siluetaIcono(im) {
+  const L = 128, c = document.createElement('canvas'); c.width = c.height = L;
   const ctx = c.getContext('2d', { willReadFrequently: true });
-  let px; try { ctx.drawImage(im, 0, 0, 16, 16); px = ctx.getImageData(0, 0, 16, 16).data; } catch { return ''; }
-  const gris = (i) => .3 * px[i] + .59 * px[i + 1] + .11 * px[i + 2];
-  const borde = [[2, 2], [13, 2], [2, 13], [13, 13], [8, 1], [8, 14], [1, 8], [14, 8]].map(([x, y]) => (y * 16 + x) * 4);
-  if (borde.every((i) => px[i + 3] > 200)) {
-    const fondo = borde.slice(0, 4).reduce((s, i) => s + gris(i), 0) / 4;
-    return fondo > 170 ? 'lleno blanco' : fondo < 85 ? 'lleno oscuro' : 'lleno';
+  const e = Math.min(L / (im.naturalWidth || L), L / (im.naturalHeight || L)), w = (im.naturalWidth || L) * e, h = (im.naturalHeight || L) * e;
+  ctx.imageSmoothingQuality = 'high';
+  let img; try { ctx.drawImage(im, (L - w) / 2, (L - h) / 2, w, h); img = ctx.getImageData(0, 0, L, L); } catch { return ''; }
+  const px = img.data, gris = (i) => .3 * px[i] + .59 * px[i + 1] + .11 * px[i + 2];
+  const borde = [[2, 2], [13, 2], [2, 13], [13, 13], [8, 1], [8, 14], [1, 8], [14, 8]].map(([x, y]) => (y * L / 16 * L + x * L / 16) * 4);
+  const esquinas = borde.slice(0, 4).map(gris), fondo = esquinas.reduce((s, g) => s + g, 0) / 4;
+  // Con esquinas de tonos distintos no es un fondo: es el dibujo, que llega hasta ahí (Notion)
+  const lleno = borde.every((i) => px[i + 3] > 200) && Math.max(...esquinas) - Math.min(...esquinas) < 60;
+  let min = 255, max = 0, luz = 0, peso = 0, lejos = 0;
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 128) {
+    const g = gris(i); min = Math.min(min, g); max = Math.max(max, g); luz += g; peso++; lejos = Math.max(lejos, Math.abs(g - fondo));
   }
-  let luz = 0, peso = 0;
-  for (let i = 0; i < px.length; i += 4) { luz += px[i + 3] * gris(i); peso += px[i + 3]; }
-  return peso && luz / peso < 110 ? 'negro' : '';
+  if (!peso || (lleno && lejos < 40)) return '';
+  const negro = luz / peso < 110, plano = max - min < 60;
+  let x0 = L, y0 = L, x1 = -1, y1 = -1;
+  for (let i = 0; i < px.length; i += 4) {
+    let f;
+    if (lleno) { f = Math.max(0, Math.min(1, (Math.abs(gris(i) - fondo) / lejos - .12) / .6)); }
+    else { const t = (gris(i) - min) / (max - min || 1); f = plano ? 1 : .4 + .6 * (negro ? 1 - t : t); }
+    px[i + 3] *= f; px[i] = px[i + 1] = px[i + 2] = 255;
+    if (px[i + 3] > 40) { const p = i / 4, x = p % L, y = (p - x) / L; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  }
+  if (x1 < x0) return '';
+  ctx.putImageData(img, 0, 0);
+  const r = document.createElement('canvas'); r.width = x1 - x0 + 1; r.height = y1 - y0 + 1;
+  r.getContext('2d').drawImage(c, -x0, -y0);
+  return r.toDataURL();
 }
 let dialDrag = null;
 /* ===== DOCK de los accesos (2026-08-21) =====

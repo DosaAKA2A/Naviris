@@ -359,10 +359,12 @@ test('sin iris.it.com en los accesos de fábrica, y el de fábrica guardado se q
   assert.equal(await ui().evalua(`dials.some((d) => /iris\\.it\\.com/.test(d.url))`), false);
   assert.match(await ui().evalua(`document.getElementById('opt-agent').closest('label').textContent`), /cualquier programa de tu equipo puede controlar Naviris/);
   // Un perfil de antes, con el acceso de fábrica guardado y otro puesto a mano: tras recargar la interfaz solo queda el suyo.
-  await ui().evalua(`localStorage.setItem('naviris.dials', JSON.stringify([{ name: 'IRIS', url: 'https://iris.it.com' }, { name: 'Mío', url: 'https://iris.it.com/moovin' }, { name: 'YouTube', url: 'https://www.youtube.com' }])); localStorage.removeItem('naviris.irisFuera'); 1`);
+  await ui().evalua(`localStorage.setItem('naviris.dials', JSON.stringify([{ name: 'IRIS', url: 'https://iris.it.com' }, { name: 'Mío', url: 'https://iris.it.com/moovin' }, { name: 'YouTube', url: 'https://www.youtube.com' }])); 1`);
   await ui().envia('Page.reload');
   await espera(1000);
   await hasta(() => ui().evalua('typeof dials !== "undefined" && Array.isArray(tabs)'), 20000);
   assert.deepEqual(await ui().evalua('dials.map((d) => d.name)'), ['Mío', 'YouTube']);
-  assert.equal(await ui().evalua(`localStorage.getItem('naviris.irisFuera')`), '1');
+  // Lo que llega de la cuenta pasa por el mismo filtro.
+  await ui().evalua(`applySyncData({ dials: [{ name: 'IRIS', url: 'https://iris.it.com' }, { name: 'YouTube', url: 'https://www.youtube.com' }] })`);
+  assert.deepEqual(await ui().evalua(`[dials.map((d) => d.name), store.get('naviris.dials', []).map((d) => d.name)]`), [['YouTube'], ['YouTube']]);
 });

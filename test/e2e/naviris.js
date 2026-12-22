@@ -4,6 +4,7 @@
 // (Fetch.fulfillRequest) con la dirección del sitio real, así el preload las trata
 // como x.com o twitch.tv sin salir a internet.
 'use strict';
+const { MUDO } = require('./callado.js');   // sin ventana a la vista y sin sonido
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -68,7 +69,7 @@ async function conecta(urlWs) {
 // `de`: el perfil de otra prueba, cerrada con cierra(true), para volver a abrirlo.
 async function arranca(extra = [], antes = [], de = null) {
   const perfil = de || fs.mkdtempSync(path.join(os.tmpdir(), 'naviris-e2e-'));
-  const proc = spawn(require('electron'), [...antes, '.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, SIN_X, '--mute-audio', ...extra], { cwd: RAIZ, stdio: 'ignore', env: { ...process.env, NAVIRIS_SIN_LISTAS: '1', NAVIRIS_SEGUNDO_PLANO: process.env.NAVIRIS_E2E_VISIBLE === '1' ? '' : '1' } });
+  const proc = spawn(require('electron'), [...antes, '.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, SIN_X, MUDO, ...extra], { cwd: RAIZ, stdio: 'ignore', env: { ...process.env, NAVIRIS_SIN_LISTAS: '1' } });
   const t = await hasta(async () => (await lista()).find((x) => x.type === 'page' && /index\.html/.test(x.url)), 40000);
   const ui = await conecta(t.webSocketDebuggerUrl);
   await hasta(() => ui.evalua('typeof createTab === "function" && Array.isArray(tabs)'));

@@ -2,6 +2,11 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.8 · dev · 22 de diciembre de 2026
+
+- **Accesos rehechos**: cada uno es una sola caja del color del tema con el logo entero, más grande y nítido. Las webs sin logo propio van con la silueta de su icono en ese mismo color, y Notion y LinkedIn estrenan dibujo.
+- **Arreglado**: el acceso de fábrica a iris.it.com, un dominio caducado, volvía al sincronizar la cuenta.
+
 ## 3.0.2-dev.7 · dev · 21 de diciembre de 2026
 
 - **Directo a la última**: Naviris ya no se actualiza versión a versión. Si sale otra mientras hay una esperando a instalarse, la sustituye, y al pulsar «Reiniciar e instalar» comprueba antes que sea la más nueva. Busca cada media hora.

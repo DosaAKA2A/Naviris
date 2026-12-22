@@ -5,6 +5,7 @@
 // nombre la prueba se salta (no lo pisa) y el que baja lo borra al acabar.
 // Necesita red; para saltarlo: set NAVIRIS_SIN_RED=1
 // npm run test:e2e
+const { MUDO } = require('./callado.js');   // sin ventana a la vista y sin sonido
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -62,7 +63,7 @@ test.before(async () => {
   for (const n of [RESTOS.viejo, RESTOS.ajeno, RESTOS.cookies]) fs.utimesSync(enTemp(n), haceDosHoras, haceDosHoras);
   log = path.join(perfil, 'naviris.log');
   const salida = fs.openSync(log, 'a');
-  app = spawn(ELECTRON, [REPO, '--user-data-dir=' + perfil, '--remote-debugging-port=' + PUERTO, '--mute-audio'], { stdio: ['ignore', salida, salida], windowsHide: true });
+  app = spawn(ELECTRON, [REPO, '--user-data-dir=' + perfil, '--remote-debugging-port=' + PUERTO, MUDO], { stdio: ['ignore', salida, salida], windowsHide: true });
   const pagina = await hasta(async () => {
     try { return (await json('/json/list')).find((t) => t.type === 'page' && /^naviris:\/\/app\/index\.html/.test(t.url)); } catch { return null; }
   }, 60000, 'la ventana de Naviris');

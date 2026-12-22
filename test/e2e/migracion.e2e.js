@@ -3,6 +3,7 @@
 // «Actualizando tu perfil» mientras dura, el proceso principal sigue respondiendo y la ventana
 // arranca ya con la sesión nueva entera. Perfil temporal propio; no toca nada más.
 // NAVIRIS_E2E_PUERTO=9423 npm run test:e2e   (o: node --test test/e2e/migracion.e2e.js)
+const { MUDO } = require('./callado.js');   // sin ventana a la vista y sin sonido
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -30,7 +31,7 @@ test('con una sesión vieja grande el splash avisa y la app arranca con la sesi�
   fs.writeFileSync(path.join(vieja, 'Cache', 'Cache_Data', 'data_0'), 'caché');
 
   const t0 = ahora();
-  const app = spawn(require('electron'), ['.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil.split('\\').join('/')}`], { cwd: RAIZ, stdio: 'ignore' });
+  const app = spawn(require('electron'), ['.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil.split('\\').join('/')}`, MUDO], { cwd: RAIZ, stdio: 'ignore' });
   const m = { huecoMaximo: 0 };
   let splash = null;
   try {

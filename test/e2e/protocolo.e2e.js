@@ -8,6 +8,7 @@
 // que es como lo escribían las versiones anteriores.
 // NAVIRIS_E2E_PUERTO=9420 npm run test:e2e   (o: node --test test/e2e/protocolo.e2e.js)
 'use strict';
+const { MUDO } = require('./callado.js');   // sin ventana a la vista y sin sonido
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -60,13 +61,13 @@ function escribeLoViejo() {
       await w.webContents.executeJavaScript(${JSON.stringify(`for (const [k, v] of Object.entries(${JSON.stringify(VIEJO)})) localStorage.setItem(k, v); 1`)});
       setTimeout(() => app.quit(), 800);
     });`);
-  const r = spawnSync(ELECTRON_DEL_REPO, [app, `--user-data-dir=${PERFIL}`], { timeout: 30000 });
+  const r = spawnSync(ELECTRON_DEL_REPO, [app, `--user-data-dir=${PERFIL}`, MUDO], { timeout: 30000 });
   assert.equal(r.status, 0, 'la versión anterior escribió su localStorage');
 }
 
 // Arranca Naviris sobre PERFIL (que no se borra entre arranques).
 async function arranca() {
-  const proc = spawn(require('electron'), ['.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${PERFIL}`], { cwd: RAIZ, stdio: 'ignore' });
+  const proc = spawn(require('electron'), ['.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${PERFIL}`, MUDO], { cwd: RAIZ, stdio: 'ignore' });
   const t = await hasta(async () => (await lista()).find((x) => x.type === 'page' && /index\.html/.test(x.url)), 40000);
   const ui = await conecta(t.webSocketDebuggerUrl);
   await hasta(() => ui.evalua('typeof createTab === "function" && Array.isArray(tabs)'));

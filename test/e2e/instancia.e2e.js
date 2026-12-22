@@ -4,6 +4,7 @@
 // instancia con otro perfil sigue arrancando aparte (las pruebas y los agentes dependen de eso).
 // NAVIRIS_E2E_PUERTO=9414 npm run test:e2e   (o: node --test test/e2e/instancia.e2e.js)
 'use strict';
+const { MUDO } = require('./callado.js');   // sin ventana a la vista y sin sonido
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -23,7 +24,7 @@ const INICIAL = pagina('al arrancar.html');
 
 // Lanza otra instancia de Naviris y espera a que salga (si sale)
 function otra(args, ms = 15000) {
-  const proc = spawn(require('electron'), ['.', ...args], { cwd: RAIZ, stdio: 'ignore' });
+  const proc = spawn(require('electron'), [MUDO, '.', ...args], { cwd: RAIZ, stdio: 'ignore' });
   const salida = new Promise((r) => proc.once('exit', (codigo) => r(codigo)));
   return { proc, salida: Promise.race([salida, espera(ms).then(() => 'sigue viva')]) };
 }

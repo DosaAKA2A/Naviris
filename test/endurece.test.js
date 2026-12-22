@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { migraClaves, quitaIrisDeFabrica } = require('../src/migra-claves');
+const { migraClaves, quitaIrisDeFabrica, sinIrisDeFabrica } = require('../src/migra-claves');
 const { archivoDe, url } = require('../src/protocolo');
 const { siguienteZoom } = require('../src/atajos');
 
@@ -54,16 +54,17 @@ test('el addon de Watch Party ya no lleva a nadie a iris.it.com', () => {
   assert.equal(epIdOf('https://moovin.live/'), 'iris:moovin');
 });
 
-test('migración: se quita solo el acceso de fábrica a iris.it.com, una vez', () => {
+test('migración: se quita solo el acceso de fábrica a iris.it.com, también si vuelve con la cuenta', () => {
   const propios = [{ name: 'YouTube', url: 'https://www.youtube.com' }, { name: 'IRIS', url: 'https://iris.it.com' },
     { name: 'Mi IRIS', url: 'https://iris.it.com' }, { name: 'IRIS', url: 'https://iris.it.com/moovin' }, { name: 'Banco', url: 'https://banco.com' }];
   const ls = almacen({ 'naviris.clavesMigradas': '1', 'naviris.dials': JSON.stringify(propios) });
   assert.equal(quitaIrisDeFabrica(ls), 1);
   assert.deepEqual(JSON.parse(ls.getItem('naviris.dials')), propios.filter((_, i) => i !== 1), 'los que puso la persona se quedan');
-  // Si vuelve a ponerlo a mano, ya no se toca.
+  // Si la cuenta lo devuelve, se vuelve a quitar.
   ls.setItem('naviris.dials', JSON.stringify([{ name: 'IRIS', url: 'https://iris.it.com' }]));
-  assert.equal(quitaIrisDeFabrica(ls), 0);
-  assert.equal(JSON.parse(ls.getItem('naviris.dials')).length, 1);
+  assert.equal(quitaIrisDeFabrica(ls), 1);
+  assert.deepEqual(JSON.parse(ls.getItem('naviris.dials')), []);
+  assert.deepEqual(sinIrisDeFabrica(propios), propios.filter((_, i) => i !== 1));
 });
 
 test('migración: sin accesos guardados no escribe nada, y espera a las claves viejas', () => {
@@ -73,7 +74,6 @@ test('migración: sin accesos guardados no escribe nada, y espera a las claves v
   // Perfil de la 2.x: los accesos llegan en cobalt.dials. Primero se copian y luego se quita el de fábrica.
   const viejo = almacen({ 'cobalt.dials': JSON.stringify([{ name: 'IRIS', url: 'https://iris.it.com' }, { name: 'X', url: 'https://x.com' }]) });
   assert.equal(quitaIrisDeFabrica(viejo), 0, 'antes de copiar las claves no hace nada');
-  assert.equal(viejo.getItem('naviris.irisFuera'), null);
   migraClaves(viejo);
   assert.equal(quitaIrisDeFabrica(viejo), 1);
   assert.deepEqual(JSON.parse(viejo.getItem('naviris.dials')), [{ name: 'X', url: 'https://x.com' }]);

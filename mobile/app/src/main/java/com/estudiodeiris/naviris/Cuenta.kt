@@ -129,9 +129,17 @@ object Cuenta {
     // ---------------- Accesos de la página de inicio ----------------
 
     fun accesos(): JSONArray = try {
-        JSONArray(prefs.getString("accesos", null) ?: throw Exception())
+        sinIris(JSONArray(prefs.getString("accesos", null) ?: throw Exception()))
     } catch (e: Exception) {
         JSONArray().also { a -> ACCESOS_FABRICA.forEach { a.put(JSONObject().put("name", it.first).put("url", it.second)) } }
+    }
+
+    /** Fuera el acceso de fábrica a iris.it.com (caducado): la cuenta aún puede traerlo. Como en migra-claves.js. */
+    private fun sinIris(a: JSONArray) = JSONArray().also { r ->
+        for (i in 0 until a.length()) {
+            val o = a.optJSONObject(i)
+            if (o?.optString("name") != "IRIS" || o.optString("url").trimEnd('/') != "https://iris.it.com") r.put(a.get(i))
+        }
     }
 
     fun guardarAccesos(arr: JSONArray) {

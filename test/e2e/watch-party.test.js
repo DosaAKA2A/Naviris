@@ -12,6 +12,7 @@
    wss://naviris-party.studio-iris2026.workers.dev.
    Sin dependencias: CDP con el WebSocket de Node 22+. */
 'use strict';
+const { MUDO } = require('./callado.js');   // sin ventana a la vista y sin sonido
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
@@ -33,7 +34,7 @@ async function lanza(puerto) {
   const perfil = path.join(DIR, 'naviris-e2e-watch-' + puerto);
   fs.rmSync(perfil, { recursive: true, force: true });
   fs.mkdirSync(perfil, { recursive: true });
-  const proc = spawn(ELECTRON, [REPO, '--user-data-dir=' + perfil, '--remote-debugging-port=' + puerto], { stdio: 'ignore' });
+  const proc = spawn(ELECTRON, [REPO, '--user-data-dir=' + perfil, '--remote-debugging-port=' + puerto, MUDO], { stdio: 'ignore' });
   let ui = null;
   for (let i = 0; i < 120 && !ui; i++) {
     await dormir(500);

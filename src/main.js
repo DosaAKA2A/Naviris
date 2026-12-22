@@ -7,6 +7,9 @@ const { app, BrowserWindow, WebContentsView, ipcMain, shell, nativeTheme, sessio
    tareas. Siguen pintando y corriendo como visibles, que es lo que las pruebas
    necesitan; una ventana oculta de verdad frena sus temporizadores. */
 if (process.env.NAVIRIS_SEGUNDO_PLANO === '1') {
+  app.commandLine.appendSwitch('mute-audio');
+  // Sin x.com: con un perfil vacío pide una clave de paso y Windows saca su ventana encima
+  if (!app.commandLine.hasSwitch('host-resolver-rules')) app.commandLine.appendSwitch('host-resolver-rules', 'MAP x.com ~NOTFOUND, MAP *.x.com ~NOTFOUND');
   const P = BrowserWindow.prototype;
   const muestra = P.showInactive;
   // Cada una en su sitio (en vertical, siempre lejos de la pantalla): así se prueba el paso de pestañas entre ventanas.

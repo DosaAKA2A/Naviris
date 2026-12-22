@@ -2,6 +2,7 @@
 // aviso de beforeunload que no congela el proceso principal y cookies
 // particionadas que no se convierten al cerrar.
 // Se ejecuta con: npm run test:e2e  (puerto CDP: NAVIRIS_E2E_PORT, 9404 por defecto)
+const { MUDO } = require('./callado.js');   // sin ventana a la vista y sin sonido
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -75,7 +76,7 @@ async function hasta(f, ms = 15000) {
 
 // ---------- La app ----------
 async function abreNaviris(perfil) {
-  const proc = spawn(electron, [RAIZ, '--user-data-dir=' + perfil, '--remote-debugging-port=' + PUERTO, '--mute-audio'], { stdio: 'ignore' });
+  const proc = spawn(electron, [RAIZ, '--user-data-dir=' + perfil, '--remote-debugging-port=' + PUERTO, MUDO], { stdio: 'ignore' });
   const t = await hasta(async () => (await lista()).find((x) => x.type === 'page' && /index\.html/.test(x.url)), 30000);
   const ui = await conecta(t.webSocketDebuggerUrl);
   await hasta(() => ui.ev(`typeof createTab === 'function' && typeof window.navirisApp === 'object'`));
