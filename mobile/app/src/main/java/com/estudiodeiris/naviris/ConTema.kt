@@ -14,11 +14,9 @@ abstract class ConTema : AppCompatActivity() {
     private var modo = 0
 
     protected fun recordarTema() {
-        modo = when (getSharedPreferences("cobalt", Context.MODE_PRIVATE).getString("tema", "sistema")) {
-            "oscuro" -> Configuration.UI_MODE_NIGHT_YES
-            "claro" -> Configuration.UI_MODE_NIGHT_NO
-            else -> Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        }
+        val p = getSharedPreferences("cobalt", Context.MODE_PRIVATE)
+        modo = if (Temas.elegido(p) == "sistema") Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            else if (Temas.actual(p).oscuro) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
     }
 
     override fun onCreate(b: Bundle?) { recordarTema(); super.onCreate(b) }

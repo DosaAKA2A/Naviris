@@ -176,6 +176,7 @@ class MainActivity : ConTema(), Avisos.Pantalla {
         urlBar = findViewById(R.id.urlBar)
         icSitio = findViewById(R.id.icSitio)
         progress = findViewById(R.id.progress)
+        progress.progressTintList = android.content.res.ColorStateList.valueOf(marca())
         numPestanas = findViewById(R.id.numPestanas)
         escudoN = findViewById(R.id.escudoN)
         icEscudo = findViewById(R.id.icEscudo)
@@ -198,7 +199,7 @@ class MainActivity : ConTema(), Avisos.Pantalla {
         findViewById<View>(R.id.btnTabs).setOnClickListener { mostrarPestanas() }
         findViewById<View>(R.id.btnEscudo).setOnClickListener { mostrarEscudo() }
 
-        refresco.setColorSchemeColors(getColor(R.color.marca))
+        refresco.setColorSchemeColors(marca())
         refresco.setProgressBackgroundColorSchemeColor(getColor(R.color.bg3))
         refresco.setOnChildScrollUpCallback { _, _ -> tabs.isEmpty() || tab.sinTirar || web.scrollY > 0 || vistaCompleta != null }
         refresco.setOnRefreshListener { recargar(); handler.postDelayed({ refresco.isRefreshing = false }, 700) }
@@ -391,23 +392,26 @@ class MainActivity : ConTema(), Avisos.Pantalla {
 
     // ---------- Tema ----------
 
+    private fun cambiarTema(v: String) {
+        val antes = esOscuro()
+        prefs.edit().putString("tema", v).apply()
+        aplicarTema()
+        // Entre dos temas del mismo lado (Naviris y Acid, Claro y Rosa) Android no rehace la pantalla
+        if (esOscuro() == antes) recreate()
+    }
+
     private fun aplicarTema() {
-        val modo = when (prefs.getString("tema", "sistema")) {
-            "claro" -> AppCompatDelegate.MODE_NIGHT_NO
-            "oscuro" -> AppCompatDelegate.MODE_NIGHT_YES
-            else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-        }
+        val modo = if (Temas.elegido(prefs) == "sistema") AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            else if (Temas.actual(prefs).oscuro) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
         recordarTema()
         if (AppCompatDelegate.getDefaultNightMode() != modo) AppCompatDelegate.setDefaultNightMode(modo)
     }
 
     // Desde el ajuste y no desde resources: al crear un WebView, Android vuelve a poner en
     // resources el modo del sistema y el de Naviris se pierde
-    private fun esOscuro() = when (prefs.getString("tema", "sistema")) {
-        "oscuro" -> true
-        "claro" -> false
-        else -> (android.content.res.Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-    }
+    private fun esOscuro() = Temas.actual(prefs).oscuro
+    /** El color de acento del tema (el escudo, la barra de carga, lo elegido) */
+    private fun marca() = Temas.actual(prefs).marca
 
     private fun aplicarOscurecer(wv: WebView) {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING))
@@ -614,10 +618,11 @@ class MainActivity : ConTema(), Avisos.Pantalla {
         if (p && !Servidores.verPrivadas) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         if (raiz.tag == p) return
         raiz.tag = p
-        val fondo = getColor(if (p) R.color.privada else R.color.bg2); val tinta = getColor(if (p) R.color.privada_texto else R.color.text); val floja = getColor(if (p) R.color.privada_floja else R.color.muted)
+        val tm = Temas.actual(prefs)
+        val fondo = if (p) getColor(R.color.privada) else tm.barra ?: getColor(R.color.bg2); val tinta = getColor(if (p) R.color.privada_texto else R.color.text); val floja = getColor(if (p) R.color.privada_floja else R.color.muted)
         val t = android.content.res.ColorStateList.valueOf(tinta)
         for (v in listOf(barra, barraAbajo, findBar)) v.setBackgroundColor(fondo)
-        window.statusBarColor = fondo; raiz.setBackgroundColor(if (p) fondo else getColor(R.color.bg)); window.navigationBarColor = if (p) fondo else getColor(R.color.bg)
+        window.statusBarColor = fondo; raiz.setBackgroundColor(if (p) fondo else tm.fondo ?: getColor(R.color.bg)); window.navigationBarColor = if (p) fondo else tm.fondo ?: getColor(R.color.bg)
         WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = !p && !esOscuro(); isAppearanceLightNavigationBars = !p && !esOscuro() }
         for (id in listOf(R.id.btnBack, R.id.btnFwd, R.id.btnNueva, R.id.btnMenu, R.id.btnReload)) findViewById<ImageButton>(id).imageTintList = t
         numPestanas.setTextColor(tinta); (numPestanas.background.mutate() as? android.graphics.drawable.GradientDrawable)?.setStroke(Hojas.dp(this, 1.8f), tinta)
@@ -741,6 +746,8 @@ class MainActivity : ConTema(), Avisos.Pantalla {
         val d = JSONObject()
             .put("version", appVersion())
             .put("oscuro", esOscuro())
+            .put("tema", Temas.actual(prefs).let { t -> JSONObject().put("clave", t.clave).put("marca", String.format("#%06X", 0xFFFFFF and t.marca))
+                .put("cuadro", t.cuadro).put("logo", t.logo).put("fotos", t.fotos) })
             .put("buscador", BUSCADORES[buscador]!!.first)
             .put("sesion", Cuenta.sesion)
             .put("nombre", Cuenta.nombre)
@@ -1272,7 +1279,7 @@ class MainActivity : ConTema(), Avisos.Pantalla {
     private fun pintarEscudo() {
         if (tabs.isEmpty()) return
         val apagado = !adblock || tab.sinBloqueo
-        icEscudo.imageTintList = android.content.res.ColorStateList.valueOf(getColor(if (tab.privada) (if (apagado) R.color.privada_floja else R.color.privada_texto) else if (apagado) R.color.dim else R.color.marca))
+        icEscudo.imageTintList = android.content.res.ColorStateList.valueOf(if (!tab.privada && !apagado) marca() else getColor(if (tab.privada) (if (apagado) R.color.privada_floja else R.color.privada_texto) else R.color.dim))
         val n = tab.bloqueados.get()
         if (apagado || n <= 0) escudoN.visibility = View.GONE
         else {
@@ -1606,13 +1613,14 @@ class MainActivity : ConTema(), Avisos.Pantalla {
     private var fondoGaleriaCache: String? = null
     private fun archivoFondo() = File(filesDir, "fondo_inicio.jpg")
 
-    /** Las fotos de Naviris: las 3 primeras tienen versión clara y oscura; las demás valen para los dos temas. */
-    private fun fotoNaviris(n: Int) = if (n <= 3) "fondos/${if (esOscuro()) "oscuro" else "claro"}-$n.jpg" else "fondos/color-$n.jpg"
+    /** Las fotos de Naviris: cada tema tiene las suyas. */
+    private fun fotoNaviris(n: Int) = Temas.foto(Temas.actual(prefs), n)
+    private fun fotosTema() = Temas.actual(prefs).fotos
 
     /** Lo que se pinta de fondo: null = una de las fotos de Naviris, la que toque. */
     private fun fondoHub(): String? {
         val f = prefs.getString("fondoInicio", "fotos")
-        f?.removePrefix("foto")?.toIntOrNull()?.takeIf { it in 1..FOTOS_NAVIRIS }?.let { return fotoNaviris(it) }
+        f?.removePrefix("foto")?.toIntOrNull()?.takeIf { it in 1..fotosTema() }?.let { return fotoNaviris(it) }
         return when (f) {
             "ordenador" -> Cuenta.fondo(esOscuro())
             "liso" -> "liso"
@@ -1657,12 +1665,12 @@ class MainActivity : ConTema(), Avisos.Pantalla {
         val fila = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         tira.addView(fila)
         var marcoElegido: View? = null
-        for (n in 1..FOTOS_NAVIRIS) {
+        for (n in 1..fotosTema()) {
             val sel = actual == "foto$n"
             val marco = FrameLayout(this).apply {
                 background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = Hojas.dp(this@MainActivity, 16f).toFloat()
-                    setStroke(Hojas.dp(this@MainActivity, if (sel) 3f else 0f), getColor(R.color.marca))
+                    setStroke(Hojas.dp(this@MainActivity, if (sel) 3f else 0f), marca())
                 }
                 setPadding(Hojas.dp(this@MainActivity, 3f), Hojas.dp(this@MainActivity, 3f), Hojas.dp(this@MainActivity, 3f), Hojas.dp(this@MainActivity, 3f))
                 setOnClickListener { d.dismiss(); ponerFondo("foto$n") }
@@ -1685,7 +1693,7 @@ class MainActivity : ConTema(), Avisos.Pantalla {
         col.addView(tira)
         marcoElegido?.let { m -> tira.post { tira.scrollTo(maxOf(0, m.left - Hojas.dp(this, 120f)), 0) } }
         val filas = mutableListOf(
-            Fila(if (actual == "fotos") R.drawable.ic_marcado else R.drawable.ic_sincronizar, "Una distinta cada vez", "Entre las $FOTOS_NAVIRIS fotos de Naviris") { ponerFondo("fotos") },
+            Fila(if (actual == "fotos") R.drawable.ic_marcado else R.drawable.ic_sincronizar, "Una distinta cada vez", "Entre las fotos del tema ${Temas.actual(prefs).nombre}") { ponerFondo("fotos") },
             Fila(if (actual == "galeria") R.drawable.ic_marcado else R.drawable.ic_descargas, "Elegir una foto tuya", "De la galería del móvil") { elegirFoto.launch("image/*") }
         )
         if (Cuenta.fondo(esOscuro()) != null)
@@ -1708,7 +1716,7 @@ class MainActivity : ConTema(), Avisos.Pantalla {
         val n = tab.bloqueados.get()
         cab.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_escudo)
-            imageTintList = android.content.res.ColorStateList.valueOf(getColor(if (!adblock || tab.sinBloqueo) R.color.dim else R.color.marca))
+            imageTintList = android.content.res.ColorStateList.valueOf(if (!adblock || tab.sinBloqueo) getColor(R.color.dim) else marca())
         }, LinearLayout.LayoutParams(Hojas.dp(this, 40f), Hojas.dp(this, 40f)))
         cab.addView(TextView(this).apply {
             text = if (enWeb) host else "Bloqueador de Naviris"
@@ -1814,7 +1822,7 @@ class MainActivity : ConTema(), Avisos.Pantalla {
             text = "Crear cuenta"; isAllCaps = false; setTextColor(getColor(R.color.text))
         }
         val entrar = com.google.android.material.button.MaterialButton(this).apply {
-            text = "Entrar"; isAllCaps = false; setBackgroundColor(getColor(R.color.marca)); setTextColor(getColor(R.color.bg))
+            text = "Entrar"; isAllCaps = false; setBackgroundColor(marca()); setTextColor(getColor(R.color.bg))
         }
         botones.addView(crear, LinearLayout.LayoutParams(0, Hojas.dp(this, 52f), 1f).apply { marginEnd = Hojas.dp(this@MainActivity, 8f) })
         botones.addView(entrar, LinearLayout.LayoutParams(0, Hojas.dp(this, 52f), 1f))
@@ -1869,7 +1877,7 @@ class MainActivity : ConTema(), Avisos.Pantalla {
     // ---------- Ajustes ----------
 
     private fun showAjustes() {
-        val tema = when (prefs.getString("tema", "sistema")) { "claro" -> "Claro"; "oscuro" -> "Oscuro"; else -> "Como el sistema" }
+        val tema = Temas.elegido(prefs).let { e -> if (e == "sistema") "Como el sistema" else Temas.actual(prefs).nombre }
         val dormirMin = prefs.getInt("dormirMin", 15)
         val fechaListas = Adblock.actualizado(this).let {
             if (it == 0L) "sin bajar aún" else java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale("es")).format(java.util.Date(it))
@@ -1883,8 +1891,8 @@ class MainActivity : ConTema(), Avisos.Pantalla {
             Fila(icono, t, det, interruptor = prefs.getBoolean(k, defecto)) { val v = !prefs.getBoolean(k, defecto); prefs.edit().putBoolean(k, v).apply(); y(v) }
         grupo("Aspecto",
             Fila(R.drawable.ic_oscuro, "Tema", tema) {
-                elegir("Tema", listOf("sistema" to "Como el sistema", "claro" to "Claro", "oscuro" to "Oscuro"),
-                    prefs.getString("tema", "sistema")!!) { v -> prefs.edit().putString("tema", v).apply(); aplicarTema() }
+                elegir("Tema", listOf("sistema" to "Como el sistema") + Temas.LISTA.map { it.clave to it.nombre },
+                    Temas.elegido(prefs)) { v -> cambiarTema(v) }
             },
             Fila(R.drawable.ic_inicio, "Fondo de la página de inicio", when (prefs.getString("fondoInicio", "fotos")) {
                 "galeria" -> "Una foto tuya"; "ordenador" -> "El del ordenador"
@@ -2434,7 +2442,7 @@ class MainActivity : ConTema(), Avisos.Pantalla {
     private fun showAbout() {
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("Naviris para Android")
-            .setMessage("Versión ${appVersion()}\nIRIS Studio\n\nNavegador con bloqueo de anuncios (EasyList, EasyPrivacy, EasyList en español, Peter Lowe y AdGuard para móviles), tu ordenador unido al móvil, pestañas privadas y que se duermen solas, modo lectura con voz, sonido de fondo, minireproductor, traductor, tema claro u oscuro, buscador a elegir, Rat Tool, marcadores, historial, descargas y contraseñas.")
+            .setMessage("Versión ${appVersion()}\nIRIS Studio\n\nNavegador con bloqueo de anuncios (EasyList, EasyPrivacy, EasyList en español, Peter Lowe y AdGuard para móviles), tu ordenador unido al móvil, pestañas privadas y que se duermen solas, modo lectura con voz, sonido de fondo, minireproductor, traductor, cinco temas, buscador a elegir, Rat Tool, marcadores, historial, descargas y contraseñas.")
             .setPositiveButton("OK", null)
             .setNeutralButton("Buscar actualización") { _, _ -> checkUpdate(false) }
             .show()
@@ -2462,8 +2470,6 @@ class MainActivity : ConTema(), Avisos.Pantalla {
         internal const val HOME = "file:///android_asset/hub.html"
         internal const val PRIVADA = "file:///android_asset/privada.html"
         internal fun esInicio(u: String) = u == HOME || u == PRIVADA
-        /** Fotos de fondo en assets/fondos: 1-3 en claro y oscuro, 4-12 de color. */
-        const val FOTOS_NAVIRIS = 12
         /** Lo cosmético genérico: la página dice qué clases e ids usa y el motor devuelve cuáles esconder. */
         internal const val JS_COSMETICO = """(function(){try{if(window.__navAB||!window.NavirisAB)return;window.__navAB=1;
 var AB=window.NavirisAB;

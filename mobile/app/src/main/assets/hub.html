@@ -9,19 +9,23 @@
      bloqueador, fondo) los pone la app con window.naviris({...}); los enlaces naviris://
      los atiende la app (sin JavascriptInterface al que pudiera llamar cualquier web). -->
 <style>
+  @font-face { font-family:Inter; src:url('fuentes/inter-var.woff2') format('woff2'); font-weight:100 900; font-display:swap; }
   :root {
     --text:#f2f2f4; --muted:rgba(242,242,244,.72); --glass:rgba(16,16,20,.52); --glass2:rgba(255,255,255,.08);
     --line:rgba(255,255,255,.10); --marca:#b9aae6; --sombra:0 10px 30px rgba(0,0,0,.35);
-    --cuadro:#f2f2f4; --letra:#1d1d20; --fav:grayscale(1) brightness(.45); --fav-negro:grayscale(1); --fav-oscuro:grayscale(1) invert(1);
+    --cuadro:#2a2a2e; --logo:#ffffff; --fav:grayscale(1) brightness(1.5); --fav-negro:grayscale(1) invert(1); --fav-oscuro:grayscale(1);
   }
   html.claro {
     --text:#16161a; --muted:rgba(22,22,26,.66); --glass:rgba(255,255,255,.62); --glass2:rgba(0,0,0,.05);
       --line:rgba(0,0,0,.08); --marca:#6e5bc4; --sombra:0 10px 30px rgba(40,40,60,.12);
-      --cuadro:#26272c; --letra:#fff; --fav:grayscale(1) brightness(1.5); --fav-negro:grayscale(1) invert(1); --fav-oscuro:grayscale(1);
+      --cuadro:#26272c; --logo:#fff; --fav:grayscale(1) brightness(1.5); --fav-negro:grayscale(1) invert(1); --fav-oscuro:grayscale(1);
   }
+  /* Cuadro claro (Rosa): favicons oscuros; cuadro oscuro o de color: favicons claros */
+  html.cq-claro { --fav:grayscale(1) brightness(.45); --fav-negro:grayscale(1); --fav-oscuro:grayscale(1) invert(1); }
+  html.cq-oscuro { --fav:grayscale(1) brightness(1.5); --fav-negro:grayscale(1) invert(1); --fav-oscuro:grayscale(1); }
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { height:100%; }
-  body { color:var(--text); font-family:Roboto, system-ui, -apple-system, sans-serif; overflow-x:hidden;
+  body { color:var(--text); font-family:Inter, Roboto, system-ui, -apple-system, sans-serif; overflow-x:hidden;
     -webkit-user-select:none; user-select:none; }
   #fondo { position:fixed; inset:0; background:#0b0b0e center/cover no-repeat; z-index:-2;
     opacity:0; transition:opacity .45s ease; }
@@ -43,16 +47,19 @@
   .boton { width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--text);
     background:var(--glass); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); box-shadow:var(--sombra); transition:transform .15s ease; }
   .boton svg { width:20px; height:20px; }
-  .avatar { width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,#b9aae6,#a4d9c2 55%,#e6a9b4);
-    display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; color:#16161a;
+  .avatar { width:34px; height:34px; border-radius:50%; background:var(--glass2); box-shadow:inset 0 0 0 1px var(--line);
+    display:flex; align-items:center; justify-content:center; color:var(--muted);
     background-size:cover; background-position:center; }
+  /* Sin foto de la cuenta: un monigote del color del tema, nada de arcoíris */
+  .avatar svg { width:20px; height:20px; }
+  .avatar.foto { box-shadow:none; }
   .yo span { font-size:14px; font-weight:500; max-width:52vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
   form { display:flex; align-items:center; gap:12px; height:54px; padding:0 18px; margin-top:6vh;
     border-radius:999px; background:var(--glass); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
     border:1px solid var(--line); box-shadow:var(--sombra); }
   form svg { width:20px; height:20px; color:var(--muted); flex-shrink:0; }
-  input { flex:1; height:100%; border:none; outline:none; background:transparent; color:var(--text); font-size:16px; }
+  input { font-family:inherit; flex:1; height:100%; border:none; outline:none; background:transparent; color:var(--text); font-size:16px; }
   input::placeholder { color:var(--muted); }
 
   .tarjeta { border-radius:22px; background:var(--glass); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
@@ -77,8 +84,8 @@
   a.acceso:active { transform:scale(.92); background:var(--glass2); }
   /* Todos en el mismo cuadrado lleno con el logo recortado, como en el ordenador (marcas.js) */
   .ico { position:relative; width:52px; height:52px; border-radius:14px; display:flex; align-items:center; justify-content:center;
-    overflow:hidden; font-size:22px; font-weight:700; background:var(--cuadro); color:var(--letra); }
-  .ico.marca { background:none; color:var(--cuadro); }
+    overflow:hidden; font-size:22px; font-weight:700; background:var(--cuadro); color:var(--logo); }
+  .ico.marca { background:var(--logo); color:var(--cuadro); }
   .ico.marca svg { width:100%; height:100%; display:block; }
   .ico.mas { background:var(--glass2); color:var(--text); font-weight:400; font-size:26px; }
   .ico img { position:absolute; width:62.5%; height:62.5%; object-fit:contain; opacity:0; filter:var(--fav); }
@@ -105,7 +112,7 @@
   <div id="fondo"></div><div id="velo"></div>
   <main>
     <div class="arriba entra">
-      <a class="yo" href="naviris://cuenta"><span class="avatar" id="avatar"></span><span id="quien">Iniciar sesión</span></a>
+      <a class="yo" href="naviris://cuenta"><span class="avatar" id="avatar"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.8 20.4c.9-4 4.2-6.4 8.2-6.4s7.3 2.4 8.2 6.4c.1.5-.3.9-.8.9H4.6c-.5 0-.9-.4-.8-.9z"/></svg></span><span id="quien">Iniciar sesión</span></a>
       <a class="boton" href="naviris://fondo" aria-label="Cambiar el fondo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg></a>
     </div>
 
@@ -134,9 +141,18 @@
   // El tema lo dice la app (el WebView no siempre sigue al modo oscuro de Naviris)
   var oscuro = matchMedia('(prefers-color-scheme: dark)').matches;
   // Una de las 12 fotos de Naviris: las 3 primeras en claro u oscuro, las demás de color
-  var num = 1 + Math.floor(Math.random() * 12);
-  var foto;
-  function tema(o) { oscuro = o; document.documentElement.classList.toggle('claro', !o); foto = 'fondos/' + (num > 3 ? 'color-' : o ? 'oscuro-' : 'claro-') + num + '.jpg'; }
+  var azar = Math.random();
+  var foto, temaVisto = '';
+  function fotoDe(t) { return 'fondos/' + t.clave + '-' + (1 + Math.floor(azar * t.fotos)) + '.jpg'; }
+  function tema(o) { oscuro = o; document.documentElement.classList.toggle('claro', !o); foto = fotoDe({ clave: o ? 'naviris' : 'claro', fotos: 2 }); }
+  // Colores del tema (los mismos cinco del ordenador)
+  function colores(t) {
+    var r = document.documentElement.style;
+    r.setProperty('--marca', t.marca); r.setProperty('--cuadro', t.cuadro); r.setProperty('--logo', t.logo);
+    var claro = parseInt(t.cuadro.slice(1, 3), 16) > 200;
+    document.documentElement.classList.toggle('cq-claro', claro); document.documentElement.classList.toggle('cq-oscuro', !claro);
+    foto = fotoDe(t);
+  }
   tema(oscuro);
   var puesto = null;
   function ponFondo(css) {
@@ -204,18 +220,20 @@
     return el;
   }
 
+  var MONIGOTE = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8.2" r="4.2"/><path d="M3.8 20.4c.9-4 4.2-6.4 8.2-6.4s7.3 2.4 8.2 6.4c.1.5-.3.9-.8.9H4.6c-.5 0-.9-.4-.8-.9z"/></svg>';
   var primera = true;
   window.naviris = function (d) {
     if (!d) return;
     if ('oscuro' in d && d.oscuro !== oscuro) { tema(d.oscuro); puesto = null; }
+    if (d.tema && d.tema.clave !== temaVisto) { temaVisto = d.tema.clave; colores(d.tema); puesto = null; }
     if (d.version) $('ver').textContent = 'Naviris ' + d.version;
     if (d.buscador) document.querySelector('input[name=q]').placeholder = 'Buscar en ' + d.buscador;
     var av = $('avatar');
     if (d.sesion) {
       $('quien').textContent = d.nombre || 'Tu cuenta';
-      if (d.foto) { av.style.backgroundImage = 'url("' + d.foto + '")'; av.textContent = ''; }
-      else { av.style.backgroundImage = ''; av.textContent = (d.nombre || '?').charAt(0).toUpperCase(); }
-    } else { $('quien').textContent = 'Iniciar sesión'; av.style.backgroundImage = ''; av.textContent = ''; }
+      if (d.foto) { av.style.backgroundImage = 'url("' + d.foto + '")'; av.innerHTML = ''; av.classList.add('foto'); }
+      else { av.style.backgroundImage = ''; av.innerHTML = MONIGOTE; av.classList.remove('foto'); }
+    } else { $('quien').textContent = 'Iniciar sesión'; av.style.backgroundImage = ''; av.innerHTML = MONIGOTE; av.classList.remove('foto'); }
     if (d.stats) {
       $('n').textContent = nf.format(d.stats.n || 0);
       var m = datos(d.stats.mb || 0); $('mb').innerHTML = m[0] + '<small>' + m[1] + '</small>';

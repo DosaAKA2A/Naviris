@@ -21,9 +21,12 @@ Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las
 - **Conexión segura primero**: las direcciones http se intentan antes por https, y si la web no puede, Naviris te avisa.
 - **Arreglado**: una pestaña que habías mirado mucho rato podía dormirse segundos después de cambiar a otra.
 
-## Android 4.0.2 · sin publicar
+## Android 4.1.0 · sin publicar
 
-- **Accesos como en el ordenador**: todos los logos del inicio van en el mismo cuadrado, claro u oscuro según el tema. Las webs sin logo propio también se adaptan.
+- **Los cinco temas del ordenador**: Naviris, Rojo carbón, Acid, Claro y Rosa, además de «Como el sistema». Cambian el acento, las barras y la página de inicio.
+- **Fondos nuevos** para cada tema, y la letra Inter, la misma del ordenador, en la página de inicio.
+- **Accesos como en el ordenador**: todos los logos van en el mismo cuadrado, con el color del tema. Las webs sin logo propio también se adaptan.
+- **Sin foto de cuenta** sale un monigote neutro en vez del círculo de colores.
 
 ## Android 4.0.1 · 21 de diciembre de 2026
 

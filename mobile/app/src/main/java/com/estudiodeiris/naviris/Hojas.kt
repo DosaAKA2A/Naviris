@@ -38,7 +38,7 @@ class Fila(
 object Hojas {
 
     fun dp(ctx: Context, v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics).toInt()
-    private fun color(ctx: Context, id: Int) = ContextCompat.getColor(ctx, id)
+    private fun color(ctx: Context, id: Int) = if (id == R.color.marca) Temas.marca(ctx) else ContextCompat.getColor(ctx, id)
 
     /** Hoja vacía con su asa y, si se da, su título. Devuelve la hoja y la columna donde meter cosas. */
     fun nueva(act: Activity, titulo: String? = null, alta: Boolean = false): Pair<BottomSheetDialog, LinearLayout> {
