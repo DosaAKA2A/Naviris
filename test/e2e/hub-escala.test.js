@@ -27,7 +27,7 @@ const MIDE = `(() => {
     const w = widgets.find((x) => x.id === el.dataset.id).geo.m;
     let saleDeLaTarjeta = 0;
     el.firstElementChild.querySelectorAll('*').forEach((d) => {
-      const cs = getComputedStyle(d); if (cs.display === 'none' || d.closest('.nvs-bar')) return;
+      const cs = getComputedStyle(d); if (cs.display === 'none' || d.closest('.nvs-bar') || d.ownerSVGElement) return;   // lo de dentro de un svg lo recorta el propio svg
       const rd = d.getBoundingClientRect(); if (!rd.width || !rd.height) return;
       if (rd.right > card.right + 1 || rd.bottom > card.bottom + 1 || rd.left < card.left - 1 || rd.top < card.top - 1) saleDeLaTarjeta++;
       if ([...d.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) letraMin = Math.min(letraMin, parseFloat(cs.fontSize) * z);

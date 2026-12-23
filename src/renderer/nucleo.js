@@ -80,7 +80,7 @@ function applyTheme(light) {
    estable, que sigue mandando los de antes. Asi que la traduccion vive AQUI,
    en un solo sitio, y de aqui la leen el menu y el aviso. */
 const TEMAS = ['mono', 'rojo', 'oscuro', 'claro', 'rosa'];   // en el orden del menu
-const NOMBRES = { mono: 'Naviris', rojo: 'Rojo carbón', oscuro: 'Acid', claro: 'Claro', rosa: 'Rosa' };
+const NOMBRES = { mono: 'Naviris', rojo: 'Rojo carbón', oscuro: 'Nature', claro: 'Claro', rosa: 'Rosa' };
 // El tema de fabrica. Quien ya tiene uno elegido conserva el suyo: 'naviris.tema'
 // se escribe en cada arranque, asi que esto solo lo estrenan los perfiles nuevos.
 const TEMA_POR_DEFECTO = 'mono';

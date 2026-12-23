@@ -4416,7 +4416,7 @@ ipcMain.handle('addons:toggle', soloUI((_e, { id, on } = {}) => {
 /* Elegir fondo con el diálogo del SISTEMA. El <input type="file"> daba
    problemas: si elegías el mismo archivo dos veces no disparaba 'change' y el
    panel se quedaba colgado (2026-08-11). */
-ipcMain.handle('hub:pick-wallpaper', soloUI(async (e) => {
+ipcMain.handle('hub:pick-wallpaper', soloUI(async (e, enUso) => {
   try {
     const r = await dialog.showOpenDialog(winOf(e), {
       title: 'Elegir fondo del hub',
@@ -4424,14 +4424,16 @@ ipcMain.handle('hub:pick-wallpaper', soloUI(async (e) => {
       filters: [{ name: 'Imágenes', extensions: ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif'] }]
     });
     if (r.canceled || !r.filePaths?.length) return { ok: false, canceled: true };
-    return await guardarFondo(r.filePaths[0]);
+    return await guardarFondo(r.filePaths[0], enUso);
   } catch (err) { return { ok: false, message: String(err.message || err) }; }
 }));
-async function guardarFondo(origen) {
+// `enUso`: los fondos guardados de cada tema. Su imagen no se borra: cada tema tiene el suyo.
+async function guardarFondo(origen, enUso) {
   if (!origen || !fs.existsSync(origen)) return { ok: false, message: 'No se encontró la imagen' };
   const dir = path.join(app.getPath('userData'), 'fondos');
   fs.mkdirSync(dir, { recursive: true });
-  for (const viejo of fs.readdirSync(dir)) { try { fs.unlinkSync(path.join(dir, viejo)); } catch { /* en uso */ } }
+  const enTemas = Array.isArray(enUso) ? enUso.map(String) : [];
+  for (const viejo of fs.readdirSync(dir)) { if (enTemas.some((v) => v.includes(viejo))) continue; try { fs.unlinkSync(path.join(dir, viejo)); } catch { /* en uso */ } }
   const destino = path.join(dir, 'hub-' + Date.now() + path.extname(origen).toLowerCase());
   fs.copyFileSync(origen, destino);
   return { ok: true, url: protocolo.urlDeDatos('fondos', path.basename(destino)) };

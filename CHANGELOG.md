@@ -2,6 +2,17 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.9 · dev · 23 de diciembre de 2026
+
+- **Inicio rediseñado**: los widgets se dibujan con piezas de cristal que encajan entre sí, con una letra nueva (Manrope) y la transparencia que elijas en «Aspecto del hub». Tu composición se queda como estaba.
+- **Elige la forma de cada uno**: en Editar, el botón de la paleta enseña las formas que tiene ese widget. Hay varias para cuenta, monitor, tarjetas, fecha, clima, buscador, notas, descargas, Spotify y calendario. Reloj, ventana privada, adorno y MOOVIN siguen igual.
+- **Dock de accesos con cuatro formas**: el de siempre, Redondo, Diagonal y Repisa viva, que se hunde bajo el icono que señalas. Se elige en el propio dock y ya no en «Aspecto del hub».
+- **Autenticador**: cerrado enseña una huella y se abre tocándolo; abierto, todas las cuentas con su código y un anillo con el tiempo que queda.
+- **Spotify** enseña por dónde va la canción, y el **calendario** puede verse en puntos.
+- **Arreglado**: poner una imagen propia de fondo en un tema borraba la que tenías en otro.
+- **Nature** es el nombre nuevo del tema Acid.
+- **Irios Studio y MIRAI**: es el nombre nuevo de quien hace Naviris, con enlaces a irios.site.
+
 ## 3.0.2-dev.8 · dev · 22 de diciembre de 2026
 
 - **Accesos rehechos**: cada uno es una sola caja del color del tema con el logo entero, más grande y nítido. Las webs sin logo propio van con la silueta de su icono en ese mismo color, y Notion y LinkedIn estrenan dibujo.

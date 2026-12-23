@@ -68,31 +68,6 @@ async function loadWeather(el, kind) {
    Dos estados: sin sesión (invita a crearla) y con sesión (quién eres y cuándo
    sincronizó). El FAB ↗ vive fundido en la esquina (scoop) y abre el modal de
    cuenta que ya existe. Se repinta desde renderAccountPill al cambiar el estado. */
-function renderUserCard(body) {
-  const logged = !!(account && account.token);
-  body.classList.toggle('u-on', logged);
-  if (logged) {
-    const nombre = nombreCuenta();
-    const st = store.get('naviris.syncStamp', 0);
-    body.innerHTML = `
-      <div class="u-ava">${escapeHtml(nombre.charAt(0).toUpperCase())}</div>
-      <div class="u-nom">${escapeHtml(nombre)}</div>
-      <div class="u-mail">${escapeHtml(account.email)}</div>
-      <div class="u-sync">${st ? 'Sincronizada · ' + new Date(st).toLocaleDateString('es') : 'Aún sin sincronizar aquí'}</div>
-      <button class="u-go" title="Gestionar cuenta">${window.icon('arrow-up-right')}</button>`;
-    // La foto llega del servidor: va por style, nunca dentro del HTML (como en pintaFoto).
-    const foto = fotoLocal(), ava = body.querySelector('.u-ava');
-    if (foto) { ava.style.backgroundImage = `url("${foto}")`; ava.classList.add('con-foto'); }
-  } else {
-    body.innerHTML = `
-      <div class="u-ava u-ava-off">${window.icon('user-circle')}</div>
-      <div class="u-nom">Tu cuenta</div>
-      <div class="u-mail">Tema, fondo y ajustes en la nube, en cualquier equipo</div>
-      <div class="u-sync">Sin sesión iniciada</div>
-      <button class="u-go" title="Iniciar sesión">${window.icon('arrow-up-right')}</button>`;
-  }
-  body.onclick = () => showAccountModal(); // onclick y no addEventListener: se repinta y no acumula
-}
 function refrescaUserCards() { document.querySelectorAll('.w-user').forEach((b) => renderUserCard(b)); pintaFoto(); }
 
 /* ============ Widget Calendario con recordatorios (2026-08-11) ============ */
@@ -457,60 +432,6 @@ function renderMail(body) {
    con la descarga activa, y las últimas completadas como filas. Bebe de los
    mismos eventos download:new/update del panel. */
 const dlVivo = new Map();
-function anilloSVG() {
-  return `<svg class="dlw-anillo" viewBox="0 0 72 72">
-    <circle class="dlw-riel" cx="36" cy="36" r="31" />
-    <circle class="dlw-avance" cx="36" cy="36" r="31" pathLength="100" />
-  </svg>`;
-}
-function renderDescargasW(body) {
-  body.innerHTML = `
-    <div class="dlw-activa hidden">
-      <div class="dlw-aro">${anilloSVG()}<div class="dlw-centro">${window.icon('download')}<span class="dlw-pct hidden"></span></div></div>
-      <div class="dlw-meta"><div class="dlw-nombre"></div><div class="dlw-sub"></div></div>
-    </div>
-    <div class="w-head">${window.icon('download')} Hoy<span class="wh-sub dlw-cnt"></span></div>
-    <div class="dlw-lista"><div class="w-vacio">Leyendo descargas…</div></div>
-    <button class="w-cta dlw-ir">Panel de descargas</button>`;
-  body.querySelector('.dlw-ir').addEventListener('click', (e) => { e.stopPropagation(); toggleDownloadsPage(); });
-  llenaHoyDescargas(body);
-  actualizaDescargasW();
-}
-/* Todas las descargas DE HOY (no solo la activa): filas que quepan, sin
-   scrollbar; clic abre el archivo. */
-function llenaHoyDescargas(body) {
-  const cont = body.querySelector('.dlw-lista'); if (!cont) return;
-  window.navirisApp.listDownloadFiles().then((files) => {
-    const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
-    const hoy = (files || []).filter((f) => f.mtime >= hoy0.getTime());
-    const cnt = body.querySelector('.dlw-cnt'); if (cnt) cnt.textContent = hoy.length ? String(hoy.length) : '';
-    cont.innerHTML = hoy.map((f) => {
-      const ext = (f.name.split('.').pop() || 'doc').slice(0, 4);
-      return `<button class="dlw-r" data-n="${escapeHtml(f.name)}"><span class="dlw-r-k">${escapeHtml(ext)}</span><span class="dlw-r-n">${escapeHtml(f.name)}</span></button>`;
-    }).join('') || '<div class="w-vacio">Hoy no has descargado nada</div>';
-    cont.querySelectorAll('.dlw-r').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); window.navirisApp.openDownloadFile(b.dataset.n); }));
-    recortaFilas(cont, '.dlw-r');
-  }).catch(() => { cont.innerHTML = '<div class="w-vacio">No se pudo leer la carpeta</div>'; });
-}
-function actualizaDescargasW() {
-  const activa = [...dlVivo.values()].reverse().find((m) => m.state === 'progressing' || m.state === 'started');
-  document.querySelectorAll('.w-dlw').forEach((el) => {
-    const caja = el.querySelector('.dlw-activa'); if (!caja) return;
-    caja.classList.toggle('hidden', !activa);
-    if (!activa) return;
-    const p = activa.total ? Math.round(activa.received / activa.total * 100) : null;
-    el.querySelector('.dlw-nombre').textContent = activa.name || 'Descargando…';
-    el.querySelector('.dlw-sub').textContent = p == null ? 'Descargando…' : p + '% — en curso';
-    const pct = el.querySelector('.dlw-pct');
-    pct.textContent = p == null ? '…' : p + '%';
-    pct.classList.remove('hidden');
-    el.querySelector('.dlw-centro svg').classList.add('hidden');
-    const av = el.querySelector('.dlw-avance');
-    if (av) av.style.strokeDashoffset = String(100 - (p ?? 30));
-  });
-}
-
-
 /* ============ Widget MOOVIN (2026-08-12) ============
    Acceso a la biblioteca privada de MOOVIN. Desde 2.7.10-dev.4 Naviris ya NO
    pone el pase: entra a la cuenta de MOOVIN que este vinculada a esta cuenta
@@ -530,45 +451,6 @@ function renderMoovinW(body) {
    RAM del sistema y consumo de Naviris (CPU/RAM), en barras. Sondeo cada 3 s
    solo con el hub visible; se apaga solo si el widget desaparece. */
 let monTimer = null;
-function renderMonitorW(body) {
-  body.innerHTML = `
-    <div class="w-head">${window.icon('res-scale')} Monitor</div>
-    <div class="mon-stats">
-      <div class="mon-stat"><span class="mon-k">RAM</span><span class="mon-v mon-ram-v">—</span><div class="mon-riel"><i class="mon-ram"></i></div></div>
-      <div class="mon-stat"><span class="mon-k">CPU</span><span class="mon-v mon-cpu-v">—</span><div class="mon-riel"><i class="mon-cpu"></i></div></div>
-    </div>
-    <div class="mon-pie"><span class="mon-app">Naviris —</span><span class="mon-proc"></span></div>
-    <div class="mon-acc">
-      <button class="mon-b mon-juego" title="Duerme pestañas de fondo y silencia el ruido">${window.icon('play')}<span>Modo juego</span></button>
-      <button class="mon-b mon-limpia" title="Duerme las pestañas de fondo que no suenan">${window.icon('arrow-path')}<span>Liberar</span></button>
-    </div>`;
-  body.querySelector('.mon-juego').addEventListener('click', (e) => { e.stopPropagation(); modoJuego(); });
-  body.querySelector('.mon-limpia').addEventListener('click', (e) => { e.stopPropagation(); liberaMemoria(); });
-  monTimer = relojHub(monTimer, actualizaMonitor, 3000); // fresco: un tick durante el re-render lo apagaba
-  requestAnimationFrame(actualizaMonitor); // el body aun no esta en el DOM
-}
-async function actualizaMonitor() {
-  if (!widgets.some((w) => w.type === 'monitor')) { clearInterval(monTimer); monTimer = null; return; }
-  const cajas = document.querySelectorAll('.w-mon');
-  if (!els.hub.classList.contains('active')) return;
-  const st = await window.navirisApp.sysStats().catch(() => null); if (!st) return;
-  const gbApp = st.appMb >= 1024 ? (st.appMb / 1024).toFixed(1) + ' GB' : st.appMb + ' MB';
-  /* Las barras van por transform (auditoría 2026-10): animar `width` cada 3 s
-     recalculaba la maquetación del hub entero. Y solo se escribe lo que
-     cambia: reescribir el mismo dato también repintaba. La barra va a
-     punto entero: una décima es menos de un píxel y aun así animaba. */
-  const pon = (el, sel, v) => { const n = el.querySelector(sel); if (n && n.textContent !== v) n.textContent = v; };
-  const barra = (el, sel, pct) => { const n = el.querySelector(sel), v = 'scaleX(' + Math.round(Math.max(0, Math.min(100, pct))) / 100 + ')'; if (n && n.style.transform !== v) n.style.transform = v; };
-  cajas.forEach((el) => {
-    barra(el, '.mon-ram', st.ramUso);
-    pon(el, '.mon-ram-v', st.ramUso + '%');
-    barra(el, '.mon-cpu', st.appCpu);
-    pon(el, '.mon-cpu-v', (st.appCpu < 10 ? st.appCpu.toFixed(1) : Math.round(st.appCpu)) + '%');
-    pon(el, '.mon-app', 'Naviris ' + gbApp);
-    pon(el, '.mon-proc', st.procesos + ' procesos');
-  });
-}
-
 /* Modo juego: duerme TODAS las pestañas de fondo (libera su renderer) y
    silencia lo que suene. La activa se respeta. Reversible: al volver a una
    pestaña, se recarga sola (mecanica de "dormida" que ya existia). */

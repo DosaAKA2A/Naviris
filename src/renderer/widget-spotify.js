@@ -12,7 +12,8 @@ const SP_LEE = `(() => {
   const art = md && md.artwork && md.artwork.length ? md.artwork[md.artwork.length - 1].src : '';
   const vb = document.querySelector('[data-testid="volume-bar"] input[type=range]');
   const vol = vb ? Math.round((parseFloat(vb.value) / (parseFloat(vb.max) || 1)) * 100) : null;
-  return { t: md ? md.title : '', a: md ? md.artist : '', art, on, vol };
+  const txt = (q) => (document.querySelector('[data-testid="' + q + '"]') || {}).textContent || '';
+  return { t: md ? md.title : '', a: md ? md.artist : '', art, on, vol, pos: txt('playback-position'), dur: txt('playback-duration') };
 })()`;
 const SP_SEL = {
   play: ['[data-testid="control-button-playpause"]', 'button[aria-label*="Pausar"]', 'button[aria-label*="Pause"]', 'button[aria-label*="Reproducir"]', 'button[aria-label*="Play"]'],

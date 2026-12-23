@@ -1,4 +1,4 @@
-/* Aspecto del hub: edición, paleta de widgets, temas, fondos, transparencia y estilo del dock. */
+/* Aspecto del hub: edición, paleta de widgets, temas, fondos y transparencia. */
 
 /* Edición / personalización del hub */
 /* Los menús de la barra del hub son EXCLUYENTES (2026-08-12, Dosa): abrir uno
@@ -281,23 +281,6 @@ if (els.opSlider) {
   });
 }
 aplicaOpacidad(store.get('naviris.hubTransparencia', 0));
-/* ===== ESTILO DEL DOCK (Naviris 3) =====
-   El de siempre, con su contenedor (por defecto), o la repisa de vidrio tenue
-   de las propuestas. Sin contenedor no: sobre las fotos se perdía (Dosa,
-   2026-11-03). Se elige en «Aspecto del hub». */
-const DOCK_ESTILOS = ['contenedor', 'repisa'];
-function aplicaDock(estilo) {
-  const e = DOCK_ESTILOS.includes(estilo) ? estilo : 'contenedor';
-  els.hubDock.classList.toggle('repisa', e === 'repisa');
-  document.querySelectorAll('[data-dock]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.dock === e)));
-  return e;
-}
-document.querySelectorAll('[data-dock]').forEach((b) => b.addEventListener('click', () => {
-  store.set('naviris.dockEstilo', aplicaDock(b.dataset.dock));
-  renderDock();
-}));
-aplicaDock(store.get('naviris.dockEstilo', 'contenedor'));
-
 function renderBgPresets() {
   els.bgPresets.innerHTML = '';
   // Solo degradados: el aspecto del hub es plano. Las fotos de src/temas/ son
@@ -322,7 +305,7 @@ function renderBgPresets() {
    colgado — lo reportó Dosa el 2026-08-11). Resolución completa: el archivo
    se copia a userData y el hub apunta a él. */
 async function elegirFondoPropio() {
-  const r = await window.navirisApp.pickWallpaper();
+  const r = await window.navirisApp.pickWallpaper(TEMAS.map((t) => store.get(bgThemeKey(t), null)).filter((v) => typeof v === 'string'));
   if (r?.canceled) return;
   if (r?.ok) { applyBackground(`url("${r.url}") center/cover no-repeat`); toast('Fondo actualizado'); return; }
   toast(r?.message || 'No se pudo usar esa imagen');

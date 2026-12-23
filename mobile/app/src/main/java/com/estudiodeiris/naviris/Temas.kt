@@ -27,7 +27,7 @@ object Temas {
     val LISTA = listOf(
         Tema("naviris", "Naviris", true, Color.parseColor("#FFFFFF"), null, null, "#2a2a2e", "#ffffff", 2),
         Tema("rojo", "Rojo carbón", true, Color.parseColor("#F50739"), null, null, "#f50739", "#ffffff", 4),
-        Tema("acid", "Acid", true, Color.parseColor("#B8E351"), Color.parseColor("#FF0E1010"), Color.parseColor("#FF050607"), "#24271f", "#b8e351", 3),
+        Tema("acid", "Nature", true, Color.parseColor("#B8E351"), Color.parseColor("#FF0E1010"), Color.parseColor("#FF050607"), "#24271f", "#b8e351", 3),
         Tema("claro", "Claro", false, Color.parseColor("#D93A2B"), null, null, "#2e3038", "#ffffff", 2),
         Tema("rosa", "Rosa", false, Color.parseColor("#D84F96"), Color.parseColor("#FFFAF6FD"), Color.parseColor("#FFF6F0FA"), "#ffffff", "#d84f96", 3)
     )

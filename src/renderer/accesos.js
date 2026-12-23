@@ -139,9 +139,9 @@ function armaDock(grid) {
   grid.addEventListener('mouseleave', limpia);
   grid.addEventListener('mouseover', (e) => {
     const d = e.target.closest('.dial');
-    // En modo edicion mandan el meneo y el arrastre: el dock se aparta. La
-    // repisa de vidrio no magnifica: cada icono sube solo (CSS).
-    if (!d || !grid.contains(d) || els.hub.classList.contains('editing') || grid.classList.contains('repisa')) { limpia(); return; }
+    // En modo edicion mandan el meneo y el arrastre: el dock se aparta. Solo
+    // magnifica «El de siempre»: en las otras formas (formas.js) lo lleva el CSS.
+    if (!d || !grid.contains(d) || els.hub.classList.contains('editing') || !grid.classList.contains('dk-siempre')) { limpia(); return; }
     const fila = [...grid.querySelectorAll('.dial')].filter((x) => x.offsetTop === d.offsetTop)
       .sort((a, b) => a.offsetLeft - b.offsetLeft);
     limpia();

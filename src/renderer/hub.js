@@ -11,12 +11,11 @@ let ultimoCols = 0, dragId = null;
 function renderDock() {
   const dock = els.hubDock; if (!dock) return;
   dock.innerHTML = '';
-  // En la repisa el nombre sale como etiqueta propia encima del icono (.d-name): sin el tooltip del sistema.
-  const repisa = dock.classList.contains('repisa');
+  // El nombre sale como etiqueta propia encima del icono (.d-name): sin el tooltip del sistema.
   dock.style.setProperty('--dk-n', dials.length + 1);   // para encoger los tiles si no caben (CSS)
-  dials.forEach((d) => { const el = makeDialEl(d); if (repisa) el.removeAttribute('title'); else el.title = d.name; dock.appendChild(el); });
+  dials.forEach((d) => { const el = makeDialEl(d); el.removeAttribute('title'); dock.appendChild(el); });
   const sep = document.createElement('div'); sep.className = 'dk-sep'; dock.appendChild(sep);
-  const add = document.createElement('div'); add.className = 'dial add'; if (!repisa) add.title = 'Añadir acceso';
+  const add = document.createElement('div'); add.className = 'dial add';
   add.tabIndex = 0; add.setAttribute('role', 'button'); add.setAttribute('aria-label', 'Añadir acceso');
   add.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); add.click(); } });
   add.innerHTML = `<div class="d-tile">${window.icon('plus')}</div><div class="d-name">Añadir acceso</div>`;
@@ -347,13 +346,6 @@ document.addEventListener('keydown', (e) => {
   const a = document.activeElement; if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)) return;
   const inp = document.getElementById('hub-search-input'); if (inp) { e.preventDefault(); inp.focus(); }
 });
-function renderDate(el) {
-  const now = new Date(); const day = now.getDate();
-  // Mayúscula solo al principio de cada línea: con text-transform salía "Octubre De 2026"
-  const may = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  const wd = may(now.toLocaleDateString('es', { weekday: 'long' })); const mo = may(now.toLocaleDateString('es', { month: 'long', year: 'numeric' }));
-  el.innerHTML = `<div class="d-day">${day}</div><div class="d-rest">${wd}<br>${mo}</div>`;
-}
 /* Todos los relojes del hub, no solo el primero (con ids, un segundo Reloj
    salía vacío). Solo se escribe lo que cambia: reescribir el mismo texto cada
    10 s también obligaba a recalcular el hub. */

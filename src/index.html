@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="enlace.css" />
   <link rel="stylesheet" href="funciones.css" />
+  <link rel="stylesheet" href="formas.css" />
 </head>
 <body>
 
@@ -213,7 +214,7 @@
               <div id="temas-pop" class="temas-pop hidden">
                 <button class="tema-op" data-tema="mono"><span class="tema-sw sw-mono"></span>Naviris</button>
                 <button class="tema-op" data-tema="rojo"><span class="tema-sw sw-rojo"></span>Rojo carbón</button>
-                <button class="tema-op" data-tema="oscuro"><span class="tema-sw sw-oscuro"></span>Acid</button>
+                <button class="tema-op" data-tema="oscuro"><span class="tema-sw sw-oscuro"></span>Nature</button>
                 <button class="tema-op" data-tema="claro"><span class="tema-sw sw-claro"></span>Claro</button>
                 <button class="tema-op" data-tema="rosa"><span class="tema-sw sw-rosa"></span>Rosa</button>
               </div>
@@ -251,13 +252,6 @@
                  al bajarlo se vuelven translúcidas y se enciende el desenfoque. -->
             <div class="hp-fila"><span id="op-tit">Transparencia</span><b id="op-valor">0 %</b></div>
             <input id="op-slider" type="range" aria-labelledby="op-tit" min="0" max="65" step="5" value="0" title="Cuánto se transparentan los widgets del hub" />
-            <!-- Dock de accesos (Naviris 3): el de siempre, con su contenedor, o la
-                 repisa de vidrio tenue. Lo aplica aplicaDock(). -->
-            <div class="hp-fila"><span id="dock-tit">Dock de accesos</span></div>
-            <div class="hp-seg" role="radiogroup" aria-labelledby="dock-tit">
-              <button type="button" role="radio" data-dock="contenedor">Con contenedor</button>
-              <button type="button" role="radio" data-dock="repisa">Repisa de vidrio</button>
-            </div>
           </div>
         </section>
 
@@ -768,6 +762,7 @@
   <script src="renderer/hub.js" defer></script>
   <script src="renderer/cuenta.js" defer></script>
   <script src="renderer/hub-aspecto.js" defer></script>
+  <script src="renderer/formas.js" defer></script>
   <script src="renderer/descargas.js" defer></script>
   <script src="renderer/paneles.js" defer></script>
   <script src="renderer/contrasenas.js" defer></script>

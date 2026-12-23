@@ -320,33 +320,6 @@
 #hub-dock .dial.add .d-tile { background: transparent; border: 1.5px dashed var(--dial-add-line); color: var(--dim); }
 #hub-dock .dial.add .d-tile svg { width: 20px; height: 20px; }
 #hub-dock .dk-sep { width: 1px; height: 44px; background: var(--hub-hairline); margin: 0 4px; }
-/* ===== Repisa de vidrio tenue (Naviris 3) =====
-   La variante 3 de las propuestas, a elegir en «Aspecto del hub»: una sola
-   repisa translúcida con los iconos encima, sin baldosas ni separador. Sobre
-   un fondo claro (tema claro o rosa, o una foto clara) usa su juego claro.
-   Al pasar el ratón el icono sube 2 px en 200 ms (frena) y su nombre aparece
-   encima en 160 ms; la magnificación del dock de siempre no se usa aquí. */
-#hub-dock.repisa { --dk-base: 58px; --dk-gap: 4px; --dk-pad: 8px; --dk-r: 15px; --dk-sep: 0px;
-  --repisa: rgba(18,18,20,.46); --repisa-aro: rgba(255,255,255,.09); --repisa-tinta: #f4f4f4; --repisa-hov: rgba(255,255,255,.14);
-  border: none; border-radius: 24px; background: var(--repisa); box-shadow: inset 0 0 0 1px var(--repisa-aro);
-  -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%); }
-:root.light #hub-dock.repisa, :root.rosa #hub-dock.repisa, #hub.bg-claro #hub-dock.repisa {
-  --repisa: rgba(255,255,255,.55); --repisa-aro: rgba(18,20,26,.08); --repisa-tinta: #26272c; --repisa-hov: rgba(20,22,28,.08); }
-#hub-dock.repisa .dk-sep { display: none; }
-#hub-dock.repisa .dial { transform: none; }
-#hub-dock.repisa .d-tile, #hub-dock.repisa .dial.add .d-tile { background: transparent; border: none; box-shadow: none; transform: none; color: var(--repisa-tinta); --tile-letter: var(--repisa-tinta);
-  transition: background-color 160ms ease, transform 200ms var(--frena); }
-#hub-dock.repisa .dial:hover .d-tile, #hub-dock.repisa .dial:focus-visible .d-tile { background: var(--repisa-hov); transform: translateY(-2px); box-shadow: none; }
-#hub-dock.repisa .dial:active .d-tile { transform: translateY(-1px) scale(.96); }
-#hub-dock.repisa .dial.add .d-tile { opacity: .7; }
-#hub-dock.repisa .dial.add .d-tile svg { width: 22px; height: 22px; }
-#hub-dock.repisa .d-name { display: block; position: absolute; bottom: calc(100% + 8px); left: 50%; max-width: none; padding: 5px 9px; border-radius: 7px; background: var(--menu-fondo); color: var(--text); font-size: 12px; line-height: normal; font-weight: 500; white-space: nowrap; box-shadow: var(--sombra-pop), 0 0 0 1px var(--menu-aro); pointer-events: none;
-  opacity: 0; transform: translate(-50%, 4px); transition: opacity 120ms ease, transform 160ms var(--frena); }
-#hub-dock.repisa .dial:hover .d-name, #hub-dock.repisa .dial:focus-visible .d-name { opacity: 1; transform: translate(-50%, 0); }
-@media (prefers-reduced-transparency: reduce) {
-  #hub-dock.repisa { -webkit-backdrop-filter: none; backdrop-filter: none; --repisa: #18181a; }
-  :root.light #hub-dock.repisa, :root.rosa #hub-dock.repisa, #hub.bg-claro #hub-dock.repisa { --repisa: #ffffff; }
-}
 #hub.estrenando #hub-dock { animation: sp-sube .5s ease-out .34s both; }
 #hub.editing #hub-dock .dial { animation: none; }
 /* ===== SIN SOLAPES (Dosa, 2026-09-09: "veo cómo elementos se superponen") =====
@@ -411,12 +384,10 @@
 }
 @container (max-width: 1100px) {
   #hub-dock { --dk-base: 54px; --dk-gap: 6px; --dk-pad: 8px; --dk-r: 15px; --dk-ic: 26px; --dk-le: 20px; border-radius: 22px; }
-  #hub-dock.repisa { --dk-base: 50px; --dk-gap: 4px; --dk-pad: 7px; --dk-r: 13px; }
   #hub-dock .dk-sep { height: 36px; }
 }
 @container (max-width: 800px) {
   #hub-dock { --dk-base: 44px; --dk-gap: 5px; --dk-pad: 6px; --dk-r: 12px; --dk-ic: 22px; --dk-le: 17px; border-radius: 18px; }
-  #hub-dock.repisa { --dk-base: 42px; --dk-gap: 3px; --dk-pad: 6px; --dk-r: 11px; }
   #hub-dock .dk-sep { height: 30px; }
 }
 
@@ -470,14 +441,12 @@
 :root.mono.rojo .loot-go:not(.off) { background: var(--grad-realce); }
 /* ACCESOS (Dosa, 2026-12-22): una sola caja, la baldosa, y el logo entero encima.
    --acc-caja y --acc-logo van por tema y no cambian con la foto de fondo.
-   --acc-suelto es el logo sin caja, en el dock de estilo repisa. */
-:root { --acc-caja: #1c1c1f; --acc-logo: #b8e351; --acc-suelto: #b8e351; }
-:root.mono { --acc-caja: #1d1d20; --acc-logo: #ffffff; --acc-suelto: #ffffff; }
-:root.light { --acc-caja: #d93a2b; --acc-logo: #ffffff; --acc-suelto: #d93a2b; }
-:root.rosa { --acc-caja: #fae3ee; --acc-logo: #d84f96; --acc-suelto: #d84f96; }
-:root:not(.light):not(.rosa) #hub.bg-claro { --acc-suelto: #2e3038; }
+   Es el dock de siempre; en las otras formas el logo va suelto (formas.css). */
+:root { --acc-caja: #1c1c1f; --acc-logo: #b8e351; }
+:root.mono { --acc-caja: #1d1d20; --acc-logo: #ffffff; }
+:root.light { --acc-caja: #d93a2b; --acc-logo: #ffffff; }
+:root.rosa { --acc-caja: #fae3ee; --acc-logo: #d84f96; }
 .dial:not(.add) .d-tile { --tile-default: var(--acc-caja); }
-#hub-dock.repisa { --acc-logo: var(--acc-suelto); }
 /* El logo de la barra de título en rojo, con el mismo degradado del realce:
    sin esto heredaba el blanco de .mono (Dosa, 2026-12-21). */
 :root.mono.rojo .iris-slot .iris-logo stop.i-a { stop-color: #ff2b57; }
@@ -1689,13 +1658,11 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   #hub.editing .dial { animation: none; }
   /* Naviris 3: lo que aparece y desaparece (menús, barras de aviso, paneles,
-     diálogo de la página, foco de la barra, descargas, nombres de la repisa)
+     diálogo de la página, foco de la barra, descargas)
      no se desplaza ni crece, pero se sigue fundiendo: menos movimiento no es
      ningún movimiento. Las pestañas lo miran en JS (movReducido). */
   .ctx-menu, #perm-bar, #emerg-bar, #riesgo-bar, #pw-bar, .side-panel, .side-panel-left, #tab-dialogo, .td-card, #url-vista, #urlbar, #urlbox::before, #urlbox::after, .dlp-ic > span, .dlp-bar {
     transform: none !important; transition-property: opacity, display !important; transition-duration: 160ms !important; transition-timing-function: ease !important; transition-behavior: allow-discrete !important; }
-  #hub-dock.repisa .d-name { transform: translate(-50%, 0) !important; transition-property: opacity !important; transition-duration: 120ms !important; }
-  #hub-dock.repisa .d-tile { transform: none !important; }
 }
 
 /* ===== Addons ===== */
@@ -2816,7 +2783,6 @@ html.vtabs #vtabs-slot .tab .t-cont { margin: 7px 4px 7px 0; }
   .hub-fab { padding: 7px 11px; }
   #hub-version { right: 14px; bottom: 12px; }
   #hub-dock { bottom: 12px; --dk-base: 50px; --dk-gap: 6px; --dk-pad: 7px; --dk-r: 14px; --dk-ic: 24px; --dk-le: 19px; border-radius: 22px; }
-  #hub-dock.repisa { --dk-base: 48px; --dk-gap: 3px; --dk-pad: 6px; --dk-r: 13px; }
   #hub-dock .dk-sep { height: 32px; }
   @container (max-width: 1500px) {
     #hub-dock { bottom: 12px; }

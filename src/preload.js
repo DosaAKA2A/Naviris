@@ -183,7 +183,7 @@ contextBridge.exposeInMainWorld('navirisApp', {
   // Fondo del hub a resolución completa: copia el archivo a userData.
   // filePath usa webUtils porque File.path se retiró en Electron 32+.
   filePath: (f) => { try { return webUtils.getPathForFile(f); } catch { return ''; } },
-  pickWallpaper: () => ipcRenderer.invoke('hub:pick-wallpaper'),
+  pickWallpaper: (enUso) => ipcRenderer.invoke('hub:pick-wallpaper', enUso),
   // Imagen de un widget: se copia al perfil y vuelve su dirección naviris://app/datos/...
   imagenWidget: (ruta) => ipcRenderer.invoke('hub:imagen-widget', ruta),
   // Lo que la interfaz guardaba en file:// (ver migraOrigen en migra-claves.js). Síncrono:
