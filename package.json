@@ -1,7 +1,7 @@
 {
   "name": "naviris-browser",
   "productName": "Naviris",
-  "version": "3.0.2-dev.12",
+  "version": "3.0.2-dev.13",
   "description": "Naviris",
   "author": "Irios Studio y MIRAI",
   "license": "MIT",
@@ -14,7 +14,7 @@
     "start": "electron .",
     "check": "node build/comprueba-sintaxis.js",
     "test": "node --test --test-timeout=20000 \"test/*.test.js\"",
-    "test:e2e": "node --test --test-concurrency=1 \"test/e2e/*.test.js\" \"test/e2e/arranque.e2e.js\" \"test/e2e/perfiles.e2e.js\" \"test/e2e/huecos.e2e.js\" \"test/e2e/rendimiento.e2e.js\" \"test/e2e/menus.e2e.js\" \"test/e2e/instancia.e2e.js\" \"test/e2e/seguridad.e2e.js\" \"test/e2e/auditoria.e2e.js\" \"test/e2e/protocolo.e2e.js\" \"test/e2e/migracion.e2e.js\" \"test/e2e/endurece.e2e.js\" \"test/e2e/firmas.e2e.js\" \"test/e2e/actualizador.e2e.js\" \"test/e2e/traductor.e2e.js\" \"test/e2e/dormir.e2e.js\" \"test/e2e/minireproductor.e2e.js\" \"test/e2e/buscar.e2e.js\" \"test/e2e/medios.e2e.js\" \"test/e2e/pestanas-arrastre.e2e.js\" \"test/e2e/marcadores.e2e.js\" \"test/e2e/autorrelleno.e2e.js\" \"test/e2e/enlace.e2e.js\" \"test/e2e/paleta.e2e.js\" \"test/e2e/enlaces-limpios.e2e.js\" \"test/e2e/https-primero.e2e.js\" \"test/e2e/lector.e2e.js\" \"test/e2e/olvidar.e2e.js\" \"test/e2e/limite-memoria.e2e.js\" \"test/e2e/bloqueo-arranque.e2e.js\" \"test/e2e/accesos.e2e.js\" \"test/e2e/formas.e2e.js\" \"test/e2e/privada.e2e.js\" \"test/e2e/certificado.e2e.js\" \"test/e2e/barras.e2e.js\"",
+    "test:e2e": "node --test --test-concurrency=1 \"test/e2e/*.test.js\" \"test/e2e/arranque.e2e.js\" \"test/e2e/perfiles.e2e.js\" \"test/e2e/huecos.e2e.js\" \"test/e2e/rendimiento.e2e.js\" \"test/e2e/menus.e2e.js\" \"test/e2e/instancia.e2e.js\" \"test/e2e/seguridad.e2e.js\" \"test/e2e/auditoria.e2e.js\" \"test/e2e/protocolo.e2e.js\" \"test/e2e/migracion.e2e.js\" \"test/e2e/endurece.e2e.js\" \"test/e2e/firmas.e2e.js\" \"test/e2e/actualizador.e2e.js\" \"test/e2e/traductor.e2e.js\" \"test/e2e/dormir.e2e.js\" \"test/e2e/minireproductor.e2e.js\" \"test/e2e/buscar.e2e.js\" \"test/e2e/medios.e2e.js\" \"test/e2e/pestanas-arrastre.e2e.js\" \"test/e2e/marcadores.e2e.js\" \"test/e2e/autorrelleno.e2e.js\" \"test/e2e/enlace.e2e.js\" \"test/e2e/paleta.e2e.js\" \"test/e2e/enlaces-limpios.e2e.js\" \"test/e2e/https-primero.e2e.js\" \"test/e2e/lector.e2e.js\" \"test/e2e/olvidar.e2e.js\" \"test/e2e/limite-memoria.e2e.js\" \"test/e2e/bloqueo-arranque.e2e.js\" \"test/e2e/accesos.e2e.js\" \"test/e2e/formas.e2e.js\" \"test/e2e/privada.e2e.js\" \"test/e2e/certificado.e2e.js\" \"test/e2e/barras.e2e.js\" \"test/e2e/widgets.e2e.js\"",
     "test:tor": "node test/tor/fugas.js tor && node test/tor/corte.js && node test/tor/ventana.js && node test/tor/espacio.js",
     "test:e2e:enlace": "node --test \"test/e2e/enlace.e2e.js\"",
     "test:e2e:ci": "node build/e2e-ci.js",

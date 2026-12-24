@@ -15,7 +15,7 @@
   /* ===== cuenta: Círculo o Diagonal, en 2x1, 1x1 y 2x2 ===== */
   const ir = (x, y, s) => `<span class="ir" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px">${I('arrow-up-right')}</span>`;
   const CTA = {
-    circulo: (tx) => pieza('ft', C, redondo) + pieza('', W, abraza, `<div class="tx" style="left:177px;bottom:20px;width:121px">${tx}</div>`) + ir(W - 56, 12, 44),
+    circulo: (tx) => pieza('ft', C, redondo) + pieza('', W, abraza, `<div class="tx rot" style="left:176px;top:28px">Cuenta</div><div class="tx cta" style="left:176px;bottom:19px;width:118px">${tx}</div>`) + ir(W - 58, 18, 40),   // rótulo y flecha arriba, nombre y fecha abajo: mismo margen por los cuatro lados (Dosa, 2026-12-24)
     circulo1: () => pieza('ft', C, mordido) + ir(C - 52, C - 52, 52),
     diagonal: (tx) => pieza('ft', 190, forma([[0, 0, 24], [184, 0, 16], [120, C, 16], [0, C, 24]])) + pieza('', W, forma([[197, 0, 16], [W, 0, 24], [W, C, 24], [133, C, 16]]), `<div class="tx de-r" style="left:163px;bottom:18px;width:130px">${tx}</div>`) + ir(W - 56, 12, 44),
     diagonal1: () => pieza('ft', C, forma([[0, 0, 24], [C, 0, 24], [C, 48, 14], [48, C, 14], [0, C, 24]])) + pieza('ac', C, forma([[C, 65, 14], [C, C, 24], [65, C, 14]]), `<span class="ic">${I('arrow-up-right')}</span>`),
@@ -29,7 +29,7 @@
   window.renderUserCard = function (body) {
     const on = !!(account && account.token), n = on ? nombreCuenta() : 'Tu cuenta', st = on && store.get('naviris.syncStamp', 0), f = on && fotoLocal(), hoy = st && new Date(st).toDateString() === new Date().toDateString();
     body.classList.add('ho');
-    body.innerHTML = CTA[suya(body, ['circulo', 'diagonal']) + suf(body)](`<p class="no">${escapeHtml(n)}</p><p class="de">${!on ? 'Iniciar sesión' : st ? 'Sincronizada ' + (hoy ? 'hoy' : 'el ' + new Date(st).toLocaleDateString('es', { day: 'numeric', month: 'short' })) : 'Sin sincronizar'}</p>`);
+    body.innerHTML = CTA[suya(body, ['circulo', 'diagonal']) + suf(body)](`<p class="no${n.length > 9 ? ' muy' : n.length > 6 ? ' lar' : ''}">${escapeHtml(n)}</p><p class="de">${!on ? 'Iniciar sesión' : st ? 'Al día · ' + (hoy ? 'hoy' : new Date(st).toLocaleDateString('es', { day: 'numeric', month: 'short' })) : 'Sin sincronizar'}</p>`);
     // La foto llega del servidor: va por style, nunca dentro del HTML
     const ft = body.querySelector('.ft'); if (f) ft.style.backgroundImage = `url("${f}")`; else ft.insertAdjacentHTML('afterbegin', on ? `<b class="ini">${escapeHtml((n[0] || '·').toUpperCase())}</b>` : `<b class="ini sin">${I('user-circle')}</b>`);
     body.title = on ? account.email : 'Tema, fondo y ajustes en la nube, en cualquier equipo'; body.onclick = (e) => { if (editando()) return; if (e.target.closest('.b-tema')) document.getElementById('hub-theme').click(); else showAccountModal(); };
@@ -38,7 +38,8 @@
   const dato = (k) => `<span>${k.toUpperCase()}</span><b class="v"><i class="v-${k}">–</i><small>%</small></b>`;
   const boton = (cl, x, y, s) => `<button class="bt ${cl === 'libera' ? 'ac' : 'gl'} b-${cl}" title="${cl === 'libera' ? 'Liberar: duerme las pestañas de fondo que no suenan' : 'Modo juego: duerme las pestañas de fondo y las silencia'}" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px">${I(cl === 'libera' ? 'arrow-path' : 'play')}</button>`;
   const olas = `<svg class="lq" width="${C}" height="${C}"><g><path d="M0 5C25 -9 50 -9 75 3S125 15 150 2V170H0Z" opacity=".22"/><path d="M0 10C25 22 50 20 75 9S125 -1 150 11V170H0Z" opacity=".26"/></g></svg>`;
-  const pulso = `<svg class="pl" width="${C}" height="${C}"><path d="M9 111H42L49 104L56 118L65 92L75 129L83 106L89 111H141" vector-effect="non-scaling-stroke"/></svg>`;
+  // El pulso, de borde a borde y con el color por debajo, como el agua de la RAM: el tercio de abajo estaba vacío (Dosa, 2026-12-24).
+  const latido = 'M0 104H40L48 96L56 110L66 82L77 122L86 98L92 104H150', pulso = `<svg class="pl" width="${C}" height="${C}"><g><path class="re" d="${latido}V240H0Z"/><path d="${latido}" vector-effect="non-scaling-stroke"/></g></svg>`;
   const cor = 'M34.5 0A34.5 34.5 0 1 1 34.4 0Z', mini = (k, x) => pieza('', 69, cor, `<svg class="ar" width="69" height="69"><path d="M34.5 4A30.5 30.5 0 1 1 34.4 4Z" class="b"/><path class="ar-${k}" d="M34.5 4A30.5 30.5 0 1 1 34.4 4Z" pathLength="100" stroke-dasharray="0 100"/></svg><div class="ce q">${dato(k)}</div>`, x, 0, 69);
   const corte = (y) => 249 - y * .427, marcas = (k, x, n, paso) => `<svg class="mk mk-${k}" width="${W}" height="69">${Array.from({ length: n }, (_, i) => `<path d="M${x + i * paso + 7.5} 17.5L${x + i * paso - 7} 51.5"/>`).join('')}</svg>`;
   const tira = (k, y, n, b) => pieza('', W, forma([[0, 0, 22], [corte(y) - 7, 0, 11], [corte(y + 69) - 7, 69, 11], [0, 69, 22]]), `<div class="tx t" style="left:18px;top:11px">${dato(k)}</div>` + marcas(k, 100, n, 9.2), 0, y, 69)
@@ -70,7 +71,7 @@
       for (const k of ['ram', 'cpu']) { const n = el.querySelector('.v-' + k); if (n.textContent !== String(val[k])) n.textContent = val[k];
         el.querySelector('.ar-' + k)?.setAttribute('stroke-dasharray', `${val[k]} 100`);
         const m = el.querySelectorAll(`.mk-${k} path`); m.forEach((p, i) => p.classList.toggle('on', (i + .5) / m.length * 100 <= val[k] || (i === 0 && val[k] > 0))); }
-      pon(el.querySelector('.lq g'), 'transform', `translateY(${C * (1 - val.ram / 100)}px)`); pon(el.querySelector('.pl path'), 'transform', `scaleY(${.35 + Math.min(1, val.cpu / 40) * .65})`);
+      pon(el.querySelector('.lq g'), 'transform', `translateY(${C * (1 - val.ram / 100)}px)`); pon(el.querySelector('.pl g'), 'transform', `scaleY(${.35 + Math.min(1, val.cpu / 40) * .65})`);
       el.title = `Naviris usa ${st.appMb >= 1024 ? (st.appMb / 1024).toFixed(1) + ' GB' : st.appMb + ' MB'} en ${st.procesos} procesos`;
     });
   };
@@ -305,7 +306,7 @@
     };
     pintaSpotify = function (b, st, hayTab) {
       if (!b.querySelector('.sp-abre')) return;   // con dos Spotify a la vista, el segundo aún no está montado
-      pintaEstado(b, st, hayTab); b._st = [st, hayTab]; if (!b.classList.contains('hs')) return; if (!st?.t) b.querySelector('.sp-sub').textContent = hayTab ? 'Pon algo para verlo aquí' : 'Tu música, desde aquí';
+      pintaEstado(b, st, hayTab); b._st = [st, hayTab]; if (!b.classList.contains('hs')) return; if (!st?.t) b.querySelector('.sp-sub').textContent = hayTab ? 'Pon algo para verlo aquí' : 'Tu música aquí';
       const seg = (x) => { const p = String(x || '').replace('-', '').split(':').map(Number); return p.length < 2 || p.some(isNaN) ? null : p.reduce((a, c) => a * 60 + c, 0); }, mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
       const pos = seg(st?.pos); let dur = seg(st?.dur); if (dur != null && String(st.dur).startsWith('-')) dur += pos; const hay = !!st?.t && pos != null && dur > 0, k = hay ? Math.min(1, pos / dur) : 0; b.classList.toggle('sin-t', !hay); b.classList.toggle('sin-tab', !hayTab);
       const ba = b.querySelector('.hs-x .ba i'); if (ba) ba.style.width = n2(k * 100) + '%'; const on = b.querySelector('.hs-on'); if (!on) return;

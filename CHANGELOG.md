@@ -2,6 +2,10 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.13 · dev · 24 de diciembre de 2026
+
+- **Widgets del inicio**: el de la cuenta reparte bien su espacio y ya no se le sale el texto, y el pulso de la CPU llena el círculo, a juego con el de la RAM.
+
 ## 3.0.2-dev.12 · dev · 24 de diciembre de 2026
 
 - **Encender la VPN ya no parece cerrar Naviris**: la ventana se queda en su sitio, el marco coge color y solo cambia lo de dentro.
