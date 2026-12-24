@@ -105,6 +105,21 @@ els.permClearAll.addEventListener('click', async () => {
    volver lo enseña, como en Chrome. El resto de la ventana sigue funcionando.
    Mientras está abierto, esa página está parada esperando la respuesta. */
 function dialogoDe(tab) { return tab && tab.dialogos && tab.dialogos[0]; }
+// La lista para elegir certificado (ver certificados.js). Ninguno va marcado: enseñarlo es cosa de la persona.
+function pintaCertificados(lista) {
+  els.tdCerts.classList.toggle('hidden', !lista); els.tdCerts.replaceChildren();
+  // El botón que toca va en el color del tema: «No enseñar ninguno» y, al marcar uno, «Enseñar».
+  const mira = () => { const falta = !!lista && !els.tdCerts.querySelector('input:checked'); els.tdAceptar.disabled = falta; els.tdAceptar.classList.toggle('primary', !falta); els.tdCancelar.classList.toggle('primary', falta); };
+  els.tdCerts.onchange = mira;
+  if (!lista) { mira(); return; }
+  for (const c of lista) {
+    const fila = document.createElement('label'), radio = document.createElement('input'), t = document.createElement('span'), n = document.createElement('b'), q = document.createElement('small');
+    fila.className = 'td-cert'; radio.type = 'radio'; radio.name = 'td-cert'; radio.value = c.i;
+    n.textContent = c.nombre; q.textContent = [c.emisor && 'De ' + c.emisor, c.hasta && (c.caducado ? 'caducó el ' : 'hasta el ') + new Date(c.hasta).toLocaleDateString('es-ES')].filter(Boolean).join(' · ');
+    t.append(n, q); fila.append(radio, t); els.tdCerts.append(fila);
+  }
+  mira();
+}
 function pintaDialogo() {
   const tab = activeTab(), d = dialogoDe(tab), caja = els.tabDialogo;
   caja.classList.toggle('hidden', !d);
@@ -112,20 +127,22 @@ function pintaDialogo() {
   if (caja.dataset.id === d.id) return;   // ya pintado: no se pisa lo que se esté escribiendo
   caja.dataset.id = d.id;
   const host = hostOf(d.origen) || d.origen || 'Esta página';
-  const externo = d.tipo === 'externo';
-  els.tdTit.textContent = externo ? '¿Abrir ' + d.aplicacion + '?' : host + ' dice';
-  els.tdTexto.textContent = externo ? host + ' quiere abrir este enlace fuera de Naviris.' : d.texto;
-  els.tdTexto.classList.toggle('hidden', !externo && !d.texto);
+  const externo = d.tipo === 'externo', cert = d.tipo === 'certificado';
+  els.tdTit.textContent = cert ? '¿Enseñar tu certificado a ' + d.sitio + '?' : externo ? '¿Abrir ' + d.aplicacion + '?' : host + ' dice';
+  els.tdTexto.textContent = cert ? 'Esta web pide tu certificado digital, que dice quién eres: suele llevar tu nombre y tu DNI. Enséñalo solo si es una web oficial o de confianza.' : externo ? host + ' quiere abrir este enlace fuera de Naviris.' : d.texto;
+  els.tdTexto.classList.toggle('hidden', !externo && !cert && !d.texto);
   els.tdUrl.textContent = externo ? d.texto : '';
   els.tdUrl.classList.toggle('hidden', !externo);
   els.tdValor.classList.toggle('hidden', d.tipo !== 'prompt');
   els.tdValor.value = d.tipo === 'prompt' ? (d.valor || '') : '';
   // Como Chrome: la casilla sale a partir del segundo aviso del mismo documento.
   els.tdSilenciar.checked = false;
-  els.tdSilencio.classList.toggle('hidden', externo || (tab.avisos || 0) < 2);
+  els.tdSilencio.classList.toggle('hidden', externo || cert || (tab.avisos || 0) < 2);
   els.tdCancelar.classList.toggle('hidden', d.tipo === 'alert');
-  els.tdAceptar.textContent = externo ? 'Abrir' : 'Aceptar';
-  const foco = d.tipo === 'prompt' ? els.tdValor : els.tdAceptar;
+  els.tdCancelar.textContent = cert ? 'No enseñar ninguno' : 'Cancelar';
+  els.tdAceptar.textContent = cert ? 'Enseñar' : externo ? 'Abrir' : 'Aceptar';
+  pintaCertificados(cert ? d.certificados : null);
+  const foco = cert ? els.tdCancelar : d.tipo === 'prompt' ? els.tdValor : els.tdAceptar;   // con Intro a ciegas no se enseña nada
   requestAnimationFrame(() => { foco.focus(); if (d.tipo === 'prompt') els.tdValor.select(); });
 }
 function quitaDialogo(id) {
@@ -139,14 +156,16 @@ function quitaDialogo(id) {
 }
 function respondeDialogo(ok) {
   const d = dialogoDe(activeTab()); if (!d) return;
-  window.navirisApp.respondeDialogo({ id: d.id, ok, valor: d.tipo === 'prompt' ? els.tdValor.value : null, silenciar: els.tdSilenciar.checked });
+  const elegido = d.tipo === 'certificado' ? els.tdCerts.querySelector('input:checked') : null;
+  if (d.tipo === 'certificado' && ok && !elegido) return;
+  window.navirisApp.respondeDialogo({ id: d.id, ok, valor: elegido ? elegido.value : d.tipo === 'prompt' ? els.tdValor.value : null, silenciar: els.tdSilenciar.checked });
   quitaDialogo(d.id);
   try { activeWv()?.focus(); } catch { /* nada */ }
 }
 window.navirisApp.onDialogo((d) => {
   const tab = pestanaDeWebContents(d.wc);
   if (!tab) { window.navirisApp.respondeDialogo({ id: d.id, ok: false }); return; }
-  if (d.tipo !== 'externo') tab.avisos = (tab.avisos || 0) + 1;
+  if (d.tipo !== 'externo' && d.tipo !== 'certificado') tab.avisos = (tab.avisos || 0) + 1;
   (tab.dialogos || (tab.dialogos = [])).push(d);
   if (tab.id === activeId) pintaDialogo();
 });

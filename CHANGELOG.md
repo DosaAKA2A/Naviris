@@ -2,6 +2,10 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.10 · dev · 24 de diciembre de 2026
+
+- **Certificado digital**: cuando una web pide tu certificado (FNMT, DNIe, el de tu empresa), Naviris te pregunta si quieres enseñarlo y cuál. Solo puede pedirlo la web en la que estás, no lo que lleve dentro de otros sitios.
+
 ## 3.0.2-dev.9 · dev · 23 de diciembre de 2026
 
 - **Inicio rediseñado**: los widgets se dibujan con piezas de cristal que encajan entre sí, con una letra nueva (Manrope) y la transparencia que elijas en «Aspecto del hub». Tu composición se queda como estaba.

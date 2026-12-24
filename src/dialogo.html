@@ -58,7 +58,12 @@
     button:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
     button.primario { background: var(--acento); color: var(--acento-fg); }
     button.primario:hover { background: color-mix(in srgb, var(--acento) 88%, var(--fondo)); }
-    .oculto { display: none; }
+    #certs { max-height: 40vh; overflow-y: auto; }
+    #certs label { padding: 9px 10px; border-radius: 9px; font-size: 13px; color: var(--texto); }
+    #certs label:has(input:checked) { background: var(--roce); }
+    #certs b { display: block; font-weight: 560; overflow-wrap: anywhere; } #certs small { color: var(--tenue); font-size: 12px; }
+    button:disabled { opacity: .4; pointer-events: none; }
+    .oculto { display: none !important; }
   </style>
 </head>
 <body>
@@ -67,6 +72,7 @@
     <p id="texto"></p>
     <p id="url" class="oculto"></p>
     <input id="valor" type="text" class="oculto" spellcheck="false" autocomplete="off" />
+    <div id="certs" class="oculto" role="radiogroup" aria-label="Certificados"></div>
     <label id="silencio" class="oculto"><input type="checkbox" id="silenciar" /> No dejar que esta página muestre más avisos</label>
     <div class="acciones"><button id="cancelar" type="button">Cancelar</button><button id="aceptar" type="button" class="primario">Aceptar</button></div>
   </div>

@@ -44,7 +44,7 @@ const els = {};
   'find-bar', 'find-input', 'find-count', 'find-prev', 'find-next', 'find-close',
   'sb-perf', 'hub-dock', 'perf-panel', 'perf-close', 'perf-resumen', 'perf-list', 'perf-nota', 'find-otras',
   'vtabs-col', 'vtabs-slot', 'vtabs-new', 'opt-vtabs', 'div-barra', 'div-salir', 'sb-espacios', 'esp-pop',
-  'opt-buscador', 'opt-preguntar-descargas', 'tab-dialogo', 'td-tit', 'td-texto', 'td-url', 'td-valor', 'td-silencio', 'td-silenciar', 'td-cancelar', 'td-aceptar',
+  'opt-buscador', 'opt-preguntar-descargas', 'tab-dialogo', 'td-tit', 'td-texto', 'td-url', 'td-valor', 'td-certs', 'td-silencio', 'td-silenciar', 'td-cancelar', 'td-aceptar',
   'datos-modal', 'datos-periodo', 'datos-historial', 'datos-cookies', 'datos-cache', 'datos-cancelar', 'datos-borrar'
 ].forEach((id) => { els[id.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = document.getElementById(id); });
 

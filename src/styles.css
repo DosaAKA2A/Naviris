@@ -2818,6 +2818,13 @@ html.vtabs #vtabs-slot .tab .t-cont { margin: 7px 4px 7px 0; }
 #td-tit { overflow-wrap: anywhere; }
 .modal-card #td-texto { color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
 .modal-card #td-url { font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; user-select: text; max-height: 4.5em; overflow: hidden; }
+/* Elegir qué certificado personal se enseña (pintaCertificados) */
+.td-certs { display: flex; flex-direction: column; gap: 2px; max-height: min(40vh, 280px); overflow-y: auto; }
+.td-cert { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border-radius: 9px; cursor: pointer; }
+.td-cert:hover, .td-cert:has(input:checked) { background: var(--roce-2); }
+.td-cert b { display: block; font-size: 13px; font-weight: 560; color: var(--text); overflow-wrap: anywhere; } .td-cert small { font-size: 12px; color: var(--text-dim); }
+.modal-card .td-cert input { width: 15px; height: 15px; padding: 0; margin: 2px 0 0; flex-shrink: 0; box-shadow: none; accent-color: var(--accent); cursor: pointer; }
+.td-card .modal-actions button:disabled { opacity: .4; pointer-events: none; }
 .td-silencio, .datos-op { display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; color: var(--text-dim); cursor: pointer; }
 .modal-card .td-silencio input, .modal-card .datos-op input { width: 15px; height: 15px; padding: 0; margin: 2px 0 0; flex-shrink: 0; box-shadow: none; accent-color: var(--accent); cursor: pointer; }
 

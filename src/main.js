@@ -41,6 +41,7 @@ const { creaHttpsPrimero, creaPregunta } = require('./https-primero'); // http:/
 const lector = require('./lector-main'); // modo lectura: el artículo y sus imágenes (se prueba en test/)
 const olvidar = require('./olvidar-sitio'); // «Olvidar este sitio», ahora o siempre al cerrar (se prueba en test/)
 const { dominioDeUrl, urlEsDe } = require('./sitio');
+const certificados = require('./certificados'); // a quién se le enseña el certificado personal (se prueba en test/)
 const { crearFreno } = require('./freno-recargas');
 const { aplicacionPara } = require('./externos');
 const abrirDesdeFuera = require('./abrir-desde-fuera'); // enlaces y archivos que llegan de Windows (se prueba en test/)
@@ -1056,6 +1057,7 @@ const olvido = olvidar.creaOlvido({
   sesion: (p) => (p === PART_NORMAL || contenedoresGuardados().includes(p) ? session.fromPartition(p) : null)
 });
 const saltosPrincipales = new Map();   // webContentsId -> { de, a }: la última redirección de su página
+const paginaPedida = new Map();        // webContentsId -> la última página que se ha pedido en esa pestaña
 
 /* La página principal de una pestaña, antes de pedirla: se le quitan los
    parámetros de rastreo (enlaces-limpios.js). Solo llega aquí lo que es GET. */
@@ -1180,6 +1182,7 @@ function setupSession(ses) {
     // referrer: con "no-referrer", o desde un iframe de terceros, el referrer
     // no es el sitio y se seguía bloqueando en un sitio que el usuario permitió.
     const pagina = paginaDe(details);
+    if (details.resourceType === 'mainFrame') paginaPedida.set(details.webContentsId, details.url);   // ver certificados.js
     if (details.resourceType === 'mainFrame' && details.method === 'GET') return antesDeNavegar(ses, details, callback);
     if (!settings.adblockEnabled || details.resourceType === 'mainFrame' || isWhitelisted(pagina)) {
       return callback({});
@@ -2492,6 +2495,23 @@ function pideAbrirFuera(wc, url, callback) {
   pregunta(wc, { tipo: 'externo', texto: url, aplicacion }).then((r) => callback(!!r.ok));
 }
 
+/* Una web pide el certificado personal: se pregunta cuál (ver certificados.js).
+   Chromium recuerda la respuesta para ese servidor hasta cerrar. */
+const pidiendoCertificado = new Map();   // pestaña|servidor -> la pregunta que ya está a la vista
+async function eligeCertificado(wc, servidor, lista) {
+  if (!wc || wc.isDestroyed() || !lista.length) return null;
+  const pregunta = preguntaPara(wc);
+  if (!pregunta || !certificados.leToca({ pide: servidor, pedida: paginaPedida.get(wc.id), abierta: wc.getURL() })) return null;
+  const clave = wc.id + '|' + servidor;
+  if (!pidiendoCertificado.has(clave)) pidiendoCertificado.set(clave, pregunta(wc, { tipo: 'certificado', sitio: certificados.hostDe(servidor), certificados: certificados.opciones(lista) }).finally(() => pidiendoCertificado.delete(clave)));
+  const r = await pidiendoCertificado.get(clave);
+  return r.ok && /^\d+$/.test(r.valor || '') ? lista[Number(r.valor)] || null : null;
+}
+app.on('select-client-certificate', (e, wc, servidor, lista, contesta) => {
+  e.preventDefault();
+  eligeCertificado(wc, servidor, lista).catch(() => null).then((c) => (c ? contesta(c) : contesta()));
+});
+
 /* ===== MENÚ DE LOS CAMPOS DE LA INTERFAZ (2026-11-03) =====
    El clic derecho en la barra de direcciones, en buscar en la página o en
    cualquier campo de Naviris no sacaba nada: ni Copiar ni Pegar. Lo pide el
@@ -2716,6 +2736,7 @@ ipcMain.on('emergentes:permitir', soloUI((_e, origen, wc) => {
 }));
 
 app.on('web-contents-created', (_event, contents) => {
+  { const id = contents.id; contents.once('destroyed', () => paginaPedida.delete(id)); }
   if (contents.getType() === 'webview') {
     frenoDeRecargas(contents);
     vigilaNavegaciones(contents);
