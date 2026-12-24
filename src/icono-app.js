@@ -48,4 +48,15 @@ function cambiaAccesos({ shell, carpetas, exe, tema, datos }) {
   return cambiados;
 }
 
-module.exports = { iconoDeTema, rutaIcono, cambiaAccesos };
+/* La identidad con la que la barra de tareas conoce a esta instalación: la que lleva su acceso
+   directo. Se le da también a la ventana de la VPN, que es otro proceso (vpn-espacio.js). */
+function identidad({ shell, carpetas, exe }) {
+  for (const carpeta of carpetas) {
+    let nombres = [];
+    try { nombres = fs.readdirSync(carpeta).filter((n) => /\.lnk$/i.test(n)); } catch { continue; }
+    for (const n of nombres) try { const d = shell.readShortcutLink(path.join(carpeta, n)); if (misma(d.target, exe) && d.appUserModelId) return d.appUserModelId; } catch { /* ilegible */ }
+  }
+  return '';
+}
+
+module.exports = { iconoDeTema, rutaIcono, cambiaAccesos, identidad };

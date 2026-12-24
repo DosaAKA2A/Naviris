@@ -14,7 +14,7 @@ contextBridge.exposeInMainWorld('navirisApp', {
     apaga: () => ipcRenderer.send('vpn:apaga'),
     vuelve: (espacio) => ipcRenderer.send('vpn:vuelve', espacio),
     fuera: (url) => ipcRenderer.send('vpn:fuera', url),
-    alVPN: (cb) => { for (const que of ['estado', 'a-espacio', 'caida', 'entra', 'visible', 'escondida', 'tema']) ipcRenderer.on('vpn:' + que, (_e, x) => cb(que, x)); },
+    alVPN: (cb) => { for (const que of ['estado', 'a-espacio', 'caida', 'entra', 'visible', 'escondida', 'tema', 'paso']) ipcRenderer.on('vpn:' + que, (_e, x) => cb(que, x)); },
     alBloqueo: (cb) => ipcRenderer.on('tor:bloqueo', (_e, x) => cb(x)),
     ruta: () => ipcRenderer.invoke('tor:ruta'),
     alCambiarRuta: (cb) => ipcRenderer.on('tor:ruta-cambia', () => cb()),

@@ -1,21 +1,16 @@
 /* ===== La VPN en la interfaz (2026-12-24) =====
    Se entra y se sale de ella como de un espacio más (vpn-espacio.js cuenta cómo), y lo que la
-   distingue, elegido por Dosa: el interruptor del menú, el candado con un aro en el sitio del
+   distingue, elegido por Dosa: el interruptor del menú, el globo con un punto en el sitio del
    icono de Espacios, y el marco de la ventana en el color del tema. Vale para las dos ventanas;
    lo que solo hay dentro de la VPN está en renderer/tor.js.
 
    Las animaciones gastan muy poco: duran un instante, se repiten cada varios segundos, solo
-   mueven transform y opacity, y van a 24 imágenes por segundo y no a las del monitor, que en uno
-   de 180 Hz es siete veces menos trabajo. Con la ventana tapada o «reducir movimiento», ninguna. */
-const VPN_DIBUJO = (() => {
-  const S = (d, w) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  return {
-    globo: S('<circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8M12 3.6c2.6 2.4 3.9 5.2 3.9 8.4s-1.3 6-3.9 8.4c-2.6-2.4-3.9-5.2-3.9-8.4s1.3-6 3.9-8.4z"/>', 1.7),
-    candado: S('<rect width="16" height="10.5" x="4" y="10.5" rx="2.6"/><path d="M7.5 10.5V7.4a4.5 4.5 0 0 1 9 0v3.1"/>', 1.8)
-  };
-})();
+   mueven transform y opacity, y van a 60 imágenes por segundo y no a las del monitor, que en uno
+   de 180 Hz es la tercera parte del trabajo (a 24 se veían a tirones). Con la ventana tapada o
+   «reducir movimiento», ninguna. La barra de arriba no se mueve (Dosa, 2026-12-24). */
+const VPN_DIBUJO = { globo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8M12 3.6c2.6 2.4 3.9 5.2 3.9 8.4s-1.3 6-3.9 8.4c-2.6-2.4-3.9-5.2-3.9-8.4s1.3-6 3.9-8.4z"/></svg>' };
 const vpnQuieto = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const vpnAnima = (x, cuadros, ms, curva = 'cubic-bezier(.45,0,.25,1)') => (x && !vpnQuieto() ? x.animate(cuadros.map((c) => ({ easing: curva, ...c })), { duration: ms, easing: `steps(${Math.round(ms / 1000 * 24)})` }) : null);
+const vpnAnima = (x, cuadros, ms, curva = 'cubic-bezier(.45,0,.25,1)') => (x && !vpnQuieto() ? x.animate(cuadros.map((c) => ({ easing: curva, ...c })), { duration: ms, easing: `steps(${Math.round(ms / 1000 * 60)})` }) : null);
 function vpnLate(hace, cada, ya) { const toca = () => { if (!document.hidden) hace(); }; setTimeout(toca, ya); setInterval(toca, cada * 1000); }
 
 /* ===== El menú: el interruptor ===== */
@@ -32,15 +27,24 @@ function pintaVPN() {
   pintaEspacios();
 }
 function apagaVPN() { window.navirisApp.tor.apaga(); }
+/* El instante en que una ventana le deja el sitio a la otra (vpn-espacio.js): las dos enseñan lo
+   mismo, el marco con el color de la VPN y la hoja vacía, y el cambio no se nota. El marco coge el
+   color desde que se pulsa, para que se vea que ya está en ello. */
+let vpnSuave = null;
+const vpnClase = (c, si) => { const l = document.documentElement.classList; l.add('vpn-suave'); clearTimeout(vpnSuave); vpnSuave = setTimeout(() => l.remove('vpn-suave'), 600); l.toggle(c, si); };
+const vpnTinte = (si) => { if (!IS_TOR) vpnClase('vpn-tinte', si); };
+function vpnPaso(si) { vpnTinte(si); vpnClase('vpn-paso', si); }
 // Entrar (y encenderla si hace falta). Dentro de ella, el mismo atajo vuelve al espacio de antes.
 async function abreVPN() {
   if (IS_TOR) { window.navirisApp.tor.vuelve(); return; }
   if (vpnAbriendo) return;
-  vpnAbriendo = true; pintaVPN(); if (!vpnEstado) toast('Encendiendo la VPN…');
+  vpnAbriendo = true; pintaVPN(); vpnTinte(true);
+  const tarda = setTimeout(() => { if (!vpnEstado) toast('Encendiendo la VPN…'); }, 1200);   // casi siempre está antes, y el marco ya dice que va
   const cuenta = (id) => tabs.filter((t) => (t.espacio || null) === id).length;
   const r = await window.navirisApp.tor.abre({ tema: temaActual(), espacios: [{ id: null, nombre: 'General' }, ...espacios].map((e) => ({ id: e.id, nombre: e.nombre, bloqueado: !!e.bloqueado, n: cuenta(e.id) })) }).catch(() => ({ ok: false }));
-  vpnAbriendo = false; pintaVPN();
+  vpnAbriendo = false; clearTimeout(tarda); pintaVPN();
   if (r && r.ok) return;
+  vpnTinte(false);
   const porque = { 'sin-red': 'No se pudo bajar lo que necesita la VPN. Revisa tu conexión.', 'no-es': 'Lo que se bajó para la VPN no es lo oficial, así que no se ha usado.', borrado: 'Tu antivirus ha quitado el programa de la VPN.', sistema: 'Por ahora la VPN solo está en Windows.' };
   toast(porque[r && r.motivo] || 'No se pudo encender la VPN');
 }
@@ -57,31 +61,29 @@ function vpnFilaEspacio({ nombre, dato, activo = false, icono = '', alPulsar }) 
 }
 const VPN_GLOBO = `<span class="ep-vpn">${VPN_DIBUJO.globo}</span>`;
 // En la ventana de siempre, la última fila de la lista (espacios.js).
-const vpnEnEspacios = () => vpnFilaEspacio({ nombre: 'VPN', icono: VPN_GLOBO, dato: vpnEstado ? vpnPais() || 'encendida' : 'apagada', alPulsar: () => { alternaEspacios(); abreVPN(); } });
+const vpnEnEspacios = () => vpnFilaEspacio({ nombre: 'VPN', icono: VPN_GLOBO, dato: vpnEstado ? vpnPais() || 'Encendida' : 'Apagada', alPulsar: () => { alternaEspacios(); abreVPN(); } });
 // Dentro de la VPN, los espacios de la otra: elegir uno es volver a ella.
 function pintaEspaciosVPN() {
   const a = (id) => () => { alternaEspacios(); window.navirisApp.tor.vuelve(id); }, tit = document.createElement('div'), fin = document.createElement('button');
   tit.className = 'ep-tit'; tit.textContent = 'Espacios'; fin.className = 'ep-nuevo'; fin.type = 'button'; fin.textContent = 'Apagar la VPN'; fin.addEventListener('click', () => { alternaEspacios(); apagaVPN(); });
   els.espPop.replaceChildren(tit, ...(vpnEspacios.length ? vpnEspacios : [{ id: null, nombre: 'General', n: 0 }]).map((e) => vpnFilaEspacio({ nombre: e.nombre, dato: e.n, icono: e.bloqueado ? `<span class="ep-candado">${window.icon('lock-closed')}</span>` : '', alPulsar: a(e.id) })),
-    vpnFilaEspacio({ nombre: 'VPN', icono: VPN_GLOBO, dato: vpnPais() || 'encendida', activo: true, alPulsar: alternaEspacios }), fin);
+    vpnFilaEspacio({ nombre: 'VPN', icono: VPN_GLOBO, dato: vpnPais() || 'Encendida', activo: true, alPulsar: alternaEspacios }), fin);
 }
 
-/* ===== El icono y la barra, dentro de la VPN ===== */
+/* ===== El icono, dentro de la VPN ===== */
 function montaVPN() {
   const cuadros = els.sbEspacios.innerHTML;
-  els.sbEspacios.innerHTML = `<span class="vpn-ico">${VPN_DIBUJO.candado}<i></i></span>`; els.sbEspacios.title = 'Espacios: ahora estás en la VPN';
-  const cielo = document.createElement('div'); cielo.id = 'vpn-cielo'; cielo.append(document.createElement('i')); document.body.prepend(cielo);
-  const ico = els.sbEspacios.firstChild, luz = cielo.firstChild;
-  const gira = () => vpnAnima(ico.lastChild, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], 1700);
-  const pasa = () => { const X = `translateX(${Math.max(60, cielo.clientWidth - 420)}px)`; vpnAnima(luz, [{ transform: 'none' }, { transform: X, offset: .5 }, { transform: 'none' }], 3600, 'ease-in-out'); };
-  vpnLate(gira, 12, 3000); vpnLate(pasa, 15, 9000);
-  // Al entrar, los cuatro cuadrados de siempre se convierten en el candado.
+  els.sbEspacios.innerHTML = `<span class="vpn-ico">${VPN_DIBUJO.globo}<i></i></span>`; els.sbEspacios.title = 'Espacios: ahora estás en la VPN';
+  // El punto da una vuelta al globo y se queda donde estaba.
+  const ico = els.sbEspacios.firstChild, gira = () => vpnAnima(ico.lastChild, [{ transform: 'rotate(38deg)' }, { transform: 'rotate(398deg)' }], 1900);
+  vpnLate(gira, 12, 3000);
+  // Al entrar, los cuatro cuadrados de siempre se convierten en el globo.
   return () => {
     if (vpnQuieto()) return;
     const q = document.createElement('span'); q.className = 'vpn-antes'; q.innerHTML = cuadros; els.sbEspacios.append(q);
     q.animate([{ transform: 'none', opacity: 1 }, { transform: 'rotate(90deg) scale(.45)', opacity: 0 }], { duration: 300, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' }).finished.finally(() => q.remove());
     ico.animate([{ transform: 'rotate(-90deg) scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: 130, easing: 'cubic-bezier(.3,1.35,.5,1)', fill: 'backwards' });
-    setTimeout(gira, 700); setTimeout(pasa, 250);
+    setTimeout(gira, 700);
   };
 }
 let vpnEntra = () => {};
@@ -105,9 +107,10 @@ window.navirisApp.tor.alVPN((que, x) => {
   if (que === 'estado' && !IS_TOR) { vpnEstado = x; pintaVPN(); }
   else if (que === 'a-espacio') cambiaEspacio(x && espacioPorId(x) ? x : null);
   else if (que === 'caida') toast('La VPN se ha cerrado: estás navegando sin ella');
+  else if (que === 'paso') vpnPaso(x);
   else if (que === 'tema') vpnTema(x);
-  else if (que === 'entra') { vpnTema(x.tema); vpnEspacios = x.espacios || []; pintaEspacios(); }
+  else if (que === 'entra') { document.documentElement.classList.add('vpn-paso'); vpnTema(x.tema); vpnEspacios = x.espacios || []; pintaEspacios(); }
   else if (que === 'escondida') vpnCalla(true);
-  else if (que === 'visible') { vpnCalla(false); vpnEntra(); }
+  else if (que === 'visible') { vpnPaso(false); vpnCalla(false); vpnEntra(); }
 });
 if (!IS_TOR) window.navirisApp.tor.vpnEstado().then((x) => { vpnEstado = x; pintaVPN(); }).catch(() => {});

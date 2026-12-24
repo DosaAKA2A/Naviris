@@ -3,40 +3,44 @@
    de siempre cuando se lo piden, y al elegir otro espacio, cerrar o apagar se lo dice a
    ella. Sin canal (las pruebas de test/tor, que la arrancan suelta) se ve como siempre. */
 'use strict';
-const { asoma, suelta } = require('../vpn-espacio');
+const { debajo, suelta } = require('../vpn-espacio');
 
 function monta({ app, win, proceso = process, avisa, pinta, lista }) {
   const di = (m) => { try { proceso.send(m); } catch { /* el otro ya no está */ } };
-  const sitio = () => ({ caja: win.isDestroyed() ? null : win.getNormalBounds(), maxima: !win.isDestroyed() && win.isMaximized() });
   let sale = false;
 
-  async function entra(m) {
-    await lista;
-    if (win.isDestroyed()) return;
-    avisa('vpn:entra', { tema: m.tema, espacios: Array.isArray(m.espacios) ? m.espacios : [] });
-    await asoma(win, m.caja, m.maxima === true, pinta);
-    if (win.isDestroyed()) return;
-    avisa('vpn:visible'); di({ que: 'dentro' });
-  }
-
-  proceso.on('message', (m) => {
+  // Lo que pide la otra ventana, y lo que se le contesta cuando está hecho.
+  const HACE = {
+    hola: async () => { await lista; return 'lista'; },
+    entra: async (m) => {
+      await lista;
+      // La misma identidad que la otra: la barra de tareas las tiene por un solo programa.
+      if (typeof m.identidad === 'string' && m.identidad) win.setAppDetails({ appId: m.identidad });
+      avisa('vpn:entra', { tema: m.tema, espacios: Array.isArray(m.espacios) ? m.espacios : [] });
+      await debajo(win, m.caja, m.maxima === true, pinta); return 'debajo';
+    },
+    sube: () => { win.setAlwaysOnTop(true); avisa('vpn:visible'); return 'arriba'; },
+    foco: () => { suelta(win); },
+    tapa: () => { avisa('vpn:paso', true); win.setAlwaysOnTop(true); return { que: 'tapada', caja: win.getNormalBounds(), maxima: win.isMaximized() }; },
+    baja: () => { win.setAlwaysOnTop(false); return 'bajada'; },
+    esconde: () => { win.setAlwaysOnTop(false); win.hide(); avisa('vpn:escondida'); return 'escondida'; },
+    alfrente: () => { if (win.isMinimized()) win.restore(); win.focus(); }
+  };
+  proceso.on('message', async (m) => {
     if (!m || typeof m !== 'object') return;
-    if (m.que === 'entra') entra(m).catch((e) => console.warn('[Naviris] VPN sin mostrar:', e.message));
-    else if (m.que === 'foco') suelta(win);   // la otra ya se ha escondido: el teclado, aquí
-    else if (m.que === 'esconde') { if (!win.isDestroyed()) { win.setAlwaysOnTop(false); win.hide(); avisa('vpn:escondida'); } di({ que: 'escondida' }); }
-    else if (m.que === 'alfrente') { if (!win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } }
-    else if (m.que === 'adios') { sale = true; app.quit(); }
+    if (m.que === 'adios') { sale = true; app.quit(); return; }
+    if (!Object.hasOwn(HACE, m.que) || win.isDestroyed()) return;
+    try { const ya = await HACE[m.que](m); if (ya) di(typeof ya === 'string' ? { que: ya } : ya); } catch (e) { console.warn('[Naviris] VPN, ' + m.que + ':', e.message); }
   });
   // Si el otro Naviris se cierra o se cae, esta se va con él.
   proceso.on('disconnect', () => { sale = true; app.quit(); });
   // La X cierra «la ventana», que para la persona es una sola: decide la de siempre.
-  win.on('close', (e) => { if (sale) return; e.preventDefault(); const s = sitio(); win.hide(); di({ que: 'cierra', ...s }); });
+  win.on('close', (e) => { if (sale) return; e.preventDefault(); win.hide(); di({ que: 'cierra' }); });
   app.on('before-quit', () => { sale = true; });
-  lista.then(() => di({ que: 'lista' }));
 
   return {
-    vuelve: (espacio, apaga = false) => di({ que: 'vuelve', espacio, apaga, ...sitio() }),
-    fuera: (url) => di({ que: 'fuera', url, ...sitio() }),
+    vuelve: (espacio, apaga = false) => { avisa('vpn:paso', true); di({ que: 'vuelve', espacio, apaga }); },
+    fuera: (url) => { avisa('vpn:paso', true); di({ que: 'fuera', url }); },
     ventana: (privada) => di({ que: 'ventana', privada }),
     tema: (tema) => di({ que: 'tema', tema }),
     estado: (e) => di({ que: 'estado', pais: e.pais || null, listo: e.estado === 'listo' })

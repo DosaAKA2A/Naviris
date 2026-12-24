@@ -35,32 +35,45 @@
 .red-tor #menu-pop [data-action="update"], .red-tor #menu-pop [data-action="novedades"], .red-tor #menu-pop [data-action="permissions"],
 .red-tor #menu-pop [data-action="predeterminado"], .red-tor #menu-pop [data-action="centro"], .red-tor #menu-ir-avanzado { display: none !important; }
 
-/* --- El marco: la ventana, en el color del tema --- */
-:root.red-tor.red-tor { --marco: color-mix(in srgb, var(--vpn) 21%, #050505); --sb-capsule: color-mix(in srgb, var(--vpn) 7%, var(--hoja)); }   /* repetido: gana a la clase del tema */
-:root.red-tor.red-tor:is(.light, .rosa) { --marco: color-mix(in srgb, var(--vpn) 32%, #ffffff); }
-#vpn-cielo { position: absolute; z-index: 0; left: 0; top: 0; right: 0; height: 112px; overflow: hidden; pointer-events: none; }
-#vpn-cielo i { position: absolute; left: -200px; top: -60px; width: 620px; height: 170px; background: radial-gradient(closest-side, color-mix(in srgb, var(--vpn) 78%, transparent), transparent); opacity: .75; }
-/* El logo, en blanco en todos los temas: con su color se perdía sobre el marco (Dosa, 2026-12-24).
-   En Claro y Rosa, esa esquina lleva el color fijo y con cuerpo: la luz se mueve, y al irse lo
-   dejaba sobre un tono casi blanco. En Naviris, cuyo color es el blanco, la luz va más baja. */
-.red-tor .tb-logo .iris-logo stop.i-a { stop-color: #ffffff !important; } .red-tor .tb-logo .iris-logo stop.i-b { stop-color: color-mix(in srgb, #ffffff 92%, var(--marco)) !important; } .red-tor .tb-logo .iris-logo stop.i-c { stop-color: color-mix(in srgb, #ffffff 76%, var(--marco)) !important; }
-.red-tor.mono:not(.rojo) #vpn-cielo i { opacity: .4; }
-.red-tor:is(.light, .rosa) #private-badge { position: relative; }
-.red-tor:is(.light, .rosa) #private-badge::before { content: ""; position: absolute; z-index: -1; left: calc(-20px - var(--sidebar-w)); top: -20px; right: -20px; height: 238px; background: var(--vpn); pointer-events: none;
-  -webkit-mask: linear-gradient(to right, #000 calc(100% - 50px), transparent), linear-gradient(#000 48px, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(to right, #000 calc(100% - 50px), transparent), linear-gradient(#000 48px, transparent); mask-composite: intersect; }   /* hasta donde acaba el distintivo: las pestañas, sobre el marco claro */
-.red-tor body { position: relative; } .red-tor :is(#titlebar, #app-row) { position: relative; z-index: 1; }
+/* --- El marco: la ventana, en el color del tema ---
+   `vpn-tinte`: la ventana de siempre, desde que se enciende la VPN hasta que le deja el sitio
+   (renderer/vpn.js). Las clases van repetidas para ganar a la del tema. */
+:root:is(.red-tor, .vpn-tinte):is(.red-tor, .vpn-tinte) { --marco: color-mix(in srgb, var(--vpn) 21%, #050505); --sb-capsule: color-mix(in srgb, var(--vpn) 7%, var(--hoja)); }
+:root:is(.red-tor, .vpn-tinte):is(.red-tor, .vpn-tinte):is(.light, .rosa) { --marco: var(--vpn-g1); --vpn-t: var(--text); --vpn-tf: var(--text-strong); --vpn-ts: var(--text-dim); }
+/* En Claro y Rosa, un degradado suave a un color cercano, «no a oscuro ni tan claro» (Dosa,
+   2026-12-24): de rojo a coral y de rosa a malva, con tonos medios en los que el blanco se lee de
+   punta a punta (3,2 o más). Lo que va encima, en blanco; la pestaña activa, que es parte de la
+   hoja, con las letras de su tema. */
+:root.light { --vpn-g1: #d73a32; --vpn-g2: #e36a38; } :root.rosa { --vpn-g1: #d04a8a; --vpn-g2: #ad63c4; }
+:root:is(.red-tor, .vpn-tinte):is(.light, .rosa) :is(#titlebar, #vtabs-col) { --text: #ffffff; --text-strong: #ffffff; --text-dim: rgba(255,255,255,.9); --muted: rgba(255,255,255,.9); --tab-hover-fg: #ffffff; --winctl-fg: #ffffff; --winctl-hover: rgba(0,0,0,.14); --winctl-active: rgba(0,0,0,.22); --roce: rgba(0,0,0,.12); --roce-2: rgba(0,0,0,.18); }
+:root:is(.red-tor, .vpn-tinte):is(.light, .rosa) .tab.active { --text: var(--vpn-t); --text-strong: var(--vpn-tf); --text-dim: var(--vpn-ts); --muted: var(--vpn-ts); --roce-2: rgba(0,0,0,.08); }
+/* La luz, solo en la esquina y quieta (Dosa: «no me gusta que esté animada»). En Claro y Rosa, el
+   degradado de todo el marco. `vpn-suave`: mientras aparece o se va, en la ventana de siempre. */
+:root:is(.red-tor, .vpn-tinte, .vpn-suave) body { position: relative; }
+:root:is(.red-tor, .vpn-tinte, .vpn-suave) body::before { content: ""; position: absolute; z-index: 0; left: 0; top: 0; width: 340px; height: 112px; pointer-events: none; opacity: 0; background: radial-gradient(270px 84px at 60px 22px, color-mix(in srgb, var(--vpn) 60%, transparent), transparent); }
+:root:is(.red-tor, .vpn-tinte, .vpn-suave):is(.light, .rosa) body::before { width: 100%; height: 100%; background: linear-gradient(100deg in oklch, var(--vpn-g1), var(--vpn-g2)); }
+:root:is(.red-tor, .vpn-tinte) body::before { opacity: 1; } :root:is(.red-tor, .vpn-tinte).mono:not(.rojo) body::before { opacity: .55; }   /* su color es el blanco, como el del logo */
+:root:is(.red-tor, .vpn-tinte, .vpn-suave) :is(#titlebar, #app-row) { position: relative; z-index: 1; }
+/* El logo, en blanco en todos los temas: con su color se perdía sobre el marco (Dosa, 2026-12-24). */
+:root:is(.red-tor, .vpn-tinte) .tb-logo .iris-logo stop.i-a { stop-color: #ffffff !important; } :root:is(.red-tor, .vpn-tinte) .tb-logo .iris-logo stop.i-b { stop-color: color-mix(in srgb, #ffffff 92%, var(--marco)) !important; } :root:is(.red-tor, .vpn-tinte) .tb-logo .iris-logo stop.i-c { stop-color: color-mix(in srgb, #ffffff 76%, var(--marco)) !important; }
+/* El instante del cambio de ventana: en las dos, el marco y la hoja vacía, píxel a píxel. */
+.vpn-paso #main-col { border-radius: 14px !important; }
+.vpn-paso :is(#tabstrip, #newtab-btn, #private-badge, #agent-badge, #sidebar > *, #main-col > *) { opacity: 0 !important; }
+.vpn-suave :is(#tabstrip, #newtab-btn, #private-badge, #sidebar > *, #main-col > *) { transition: opacity .18s ease-out !important; }
+.vpn-suave body, .vpn-suave #sidebar { transition: background-color .3s ease-out; }
+.vpn-suave body::before { transition: opacity .3s ease-out; } .vpn-suave.vpn-tinte body::before { animation: vpn-luz .3s ease-out; } @keyframes vpn-luz { from { opacity: 0; } }
 .red-tor #private-badge { gap: 7px; padding: 4px 12px; border-color: transparent; background: color-mix(in srgb, var(--text-strong) 10%, transparent); color: var(--text-strong); font-size: 12px; font-weight: 500; letter-spacing: .2px; white-space: nowrap; cursor: pointer; }
-.red-tor:is(.light, .rosa) #private-badge { background: rgba(0,0,0,.17); color: #ffffff; } .red-tor:is(.light, .rosa) #private-badge u { background: #ffffff; }
-.red-tor:is(.light, .rosa) #private-badge:hover { background: rgba(0,0,0,.26); }
 .red-tor #private-badge:hover { background: color-mix(in srgb, var(--text-strong) 16%, transparent); }
-#private-badge u { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vpn); }
+.red-tor:is(.light, .rosa) #private-badge { background: rgba(0,0,0,.17); } .red-tor:is(.light, .rosa) #private-badge:hover { background: rgba(0,0,0,.26); }
+#private-badge u { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vpn); } .red-tor:is(.light, .rosa) #private-badge u { background: #ffffff; }
 
-/* --- El icono de Espacios: un candado y un aro que gira de vez en cuando, con la punta redonda --- */
-.vpn-ico { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--vpn); background: color-mix(in srgb, var(--vpn) 20%, transparent); }
-.sb-btn .vpn-ico svg { display: block; width: 16px; height: 16px; }
-.vpn-ico i { position: absolute; inset: 0; }
-.vpn-ico i::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(transparent 10%, var(--vpn) 80%, var(--text-strong)); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2.6px), #000 calc(100% - 2.1px)); mask: radial-gradient(closest-side, transparent calc(100% - 2.6px), #000 calc(100% - 2.1px)); }
-.vpn-ico i::after { content: ""; position: absolute; left: 50%; top: 0; width: 2.4px; height: 2.4px; margin-left: -1.2px; border-radius: 50%; background: var(--text-strong); }
+/* --- El icono de Espacios: el globo, con un punto que le da una vuelta de vez en cuando y se queda ahí --- */
+.vpn-ico { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--vpn); background: color-mix(in srgb, var(--vpn) 17%, transparent); }
+.sb-btn .vpn-ico svg { display: block; width: 18px; height: 18px; }
+.vpn-ico i { position: absolute; inset: 4px; transform: rotate(38deg); pointer-events: none; }
+.vpn-ico i::before { content: ""; position: absolute; left: 50%; top: -.5px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--text-strong); box-shadow: 0 0 0 2px color-mix(in srgb, var(--vpn) 17%, var(--sb-capsule)); }
+/* En Claro y Rosa, el punto lleva el segundo color del marco, coral o malva (Dosa eligió la C de cuatro, 2026-12-24). */
+:root:is(.light, .rosa) .vpn-ico i::before { background: var(--vpn-g2); }
 .vpn-antes { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 
 /* --- El inicio: la ruta --- */
@@ -74,7 +87,7 @@
 :where(#tor-inicio) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 #tor-inicio :is(button, .tor-caja):focus-visible, #private-badge:focus-visible { outline: 2px solid var(--realce); outline-offset: 2px; }
 #tor-inicio .hidden, .tor-et[hidden] { display: none; }
-.tor-mundo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tor-mundo canvas { position: absolute; left: 0; top: 0; } .tor-mundo .tor-puntos { image-rendering: pixelated; }   /* un píxel por punto (tor-ruta.js) */
 .tor-titulo { position: absolute; left: 60px; top: 46px; isolation: isolate; }
 .tor-titulo::before { content: ""; position: absolute; z-index: -1; inset: -70px -90px; background: radial-gradient(closest-side, var(--hoja) 58%, transparent); pointer-events: none; }   /* el mapa se apaga detrás del título */
 #tor-inicio h1 { width: max-content; font: 600 40px/1.15 Manrope, "Inter Var", sans-serif; letter-spacing: -.03em; color: var(--text-strong); }
@@ -107,4 +120,4 @@
 .chica .tor-barra { bottom: 22px; } .chica .tor-que { bottom: auto !important; top: 14px; } .chica .tor-nota { bottom: auto; top: 50px; }
 /* Los países, en dos columnas para que la lista no tape la ventana entera. */
 .ctx-menu.tor-todos { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--filas), auto); min-width: 380px; }
-@media (prefers-reduced-motion: reduce) { .tor-et.ver, #vpn-sw::after, #menu-pop #vpn-sw { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .vpn-suave *, .vpn-suave body::before { transition: none !important; animation: none !important; } .tor-et.ver, #vpn-sw::after, #menu-pop #vpn-sw { transition: none; } }

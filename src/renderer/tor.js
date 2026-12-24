@@ -88,9 +88,9 @@ async function torElige(pais) {
 }
 
 const torEls = {};
-const TOR_HTML = `<div class="tor-mundo" aria-hidden="true"><canvas></canvas><canvas></canvas></div>
+const TOR_HTML = `<div class="tor-mundo" aria-hidden="true"><canvas class="tor-puntos"></canvas><canvas class="tor-puntos"></canvas><canvas></canvas></div>
   <div class="tor-titulo"><h1 aria-live="polite"></h1><p class="tor-texto"></p><button type="button" class="tor-boton hidden">Reintentar</button></div>
-  <div class="tor-saltos" role="list" aria-label="El camino de tu conexión">${[['Tú', 'tu ordenador'], ['', 'primer salto'], ['', 'segundo salto'], ['', 'lo que ve la web']].map(([a, b], i) => `<div class="tor-et${i === 3 ? ' on' : ''}" role="listitem" hidden><b>${a}</b><span>${b}</span></div>`).join('')}</div>
+  <div class="tor-saltos" role="list" aria-label="El camino de tu conexión">${[['Tú', 'Tu ordenador'], ['', 'Primer salto'], ['', 'Segundo salto'], ['', 'Lo que ve la web']].map(([a, b], i) => `<div class="tor-et${i === 3 ? ' on' : ''}" role="listitem" hidden><b>${a}</b><span>${b}</span></div>`).join('')}</div>
   <form class="tor-barra"><div class="tor-caja"><button type="button" class="tor-pais" aria-haspopup="menu"><i></i><span></span></button>
     <input type="text" placeholder="Busca o escribe una dirección" aria-label="Busca o escribe una dirección" spellcheck="false" autocomplete="off" maxlength="4000">
     <button type="button" class="tor-motor" aria-haspopup="menu" title="Buscador"><span></span></button></div><button class="tor-ir" aria-label="Buscar"></button></form>
@@ -112,7 +112,7 @@ function montaTor() {
   torEls.pais.addEventListener('click', () => {
     const r = torEls.pais.getBoundingClientRect(), elegido = torEstado.pais || '';
     const l = torPaises.map((p) => [torPais(p.pais), p.pais, p.pocos]).sort((a, b) => a[0].localeCompare(b[0], 'es')); l.unshift(['Automático', '', false]);
-    showCtxMenu(r.left, r.top - 8, l.map(([n, p, pocos]) => ({ label: n, kbd: pocos ? 'pocos' : '', icon: p === elegido ? 'check' : '', action: () => torElige(p) })), { titulo: 'País por el que sales', foco: torEls.pais, clase: 'tor-todos', filas: Math.ceil(l.length / 2) });
+    showCtxMenu(r.left, r.top - 8, l.map(([n, p, pocos]) => ({ label: n, kbd: pocos ? 'Pocos' : '', icon: p === elegido ? 'check' : '', action: () => torElige(p) })), { titulo: 'País por el que sales', foco: torEls.pais, clase: 'tor-todos', filas: Math.ceil(l.length / 2) });
   });
   // El buscador: los que funcionan por aquí (buscadores.js). Se recuerda para la próxima vez.
   torEls.motor.addEventListener('click', () => {
@@ -129,9 +129,9 @@ function montaTor() {
   // El mapa solo se carga aquí dentro: la ventana de siempre no lo necesita.
   const pon = (src) => new Promise((bien, mal) => { const s = document.createElement('script'); s.src = src; s.onload = bien; s.onerror = mal; document.head.append(s); });
   Promise.all([pon('renderer/tor-mapa.js'), pon('ruta-vpn.js')]).then(() => pon('renderer/tor-ruta.js')).then(() => {
-    const [mapa, trazo] = caja.querySelectorAll('canvas'), rel = (x) => { const b = x.getBoundingClientRect(), c = caja.getBoundingClientRect(); return { x: b.left - c.left, y: b.top - c.top, w: b.width, h: b.height }; };
+    const [puntos, marca, trazo] = caja.querySelectorAll('canvas'), rel = (x) => { const b = x.getBoundingClientRect(), c = caja.getBoundingClientRect(); return { x: b.left - c.left, y: b.top - c.top, w: b.width, h: b.height }; };
     const titulo = () => { const a = rel(torEls.titulo), b = rel(torEls.texto), c = rel(torEls.reintenta); return { x: a.x, y: a.y, w: Math.max(a.w, b.w), h: Math.max(b.y + b.h, c.y + c.h || 0) - a.y }; };
-    torMapa = window.creaMapaVPN({ caja, mapa, trazo, tinte: $$('.tor-tinte'), etiquetas: [...caja.querySelectorAll('.tor-et')], nombre: torPais, titulo: () => { const t = titulo(); return t.y + t.h; }, vetos: () => [titulo(), rel(torEls.barra), rel(que)] });
+    torMapa = window.creaMapaVPN({ caja, puntos, marca, trazo, tinte: $$('.tor-tinte'), etiquetas: [...caja.querySelectorAll('.tor-et')], nombre: torPais, titulo: () => { const t = titulo(); return t.y + t.h; }, vetos: () => [titulo(), rel(torEls.barra), rel(que)] });
     pintaTor();
   }).catch(() => { /* sin mapa, el resto funciona igual */ });
 
@@ -214,6 +214,6 @@ function pintaTor() {
   torEls.pais.querySelector('span').textContent = nombre || 'Automático'; torEls.pais.disabled = !listo || torCambiando || !torPaises.length;
   if (torMapa) torMapa.pon({ tu: e.tu || '', ...(mal ? { modo: 'nada' } : !listo ? { modo: 'conecta', avance: Math.max(.02, Math.min(.98, e.progreso / 100)) } : torCamino && !torCambiando ? { modo: 'ruta', saltos: torCamino.saltos } : e.pais ? { modo: 'pais', pais: e.pais } : { modo: 'conecta', avance: 1 }) });
   els.privateBadge.innerHTML = '<u></u><span></span>';
-  els.privateBadge.lastChild.textContent = 'VPN' + (!listo ? (mal ? ' · sin conexión' : ' · conectando') : torSalida && torSalida.pais ? ' · ' + torPais(torSalida.pais) : e.pais ? ' · ' + nombre : '');
+  els.privateBadge.lastChild.textContent = 'VPN' + (!listo ? (mal ? ' · Sin conexión' : ' · Conectando') : torSalida && torSalida.pais ? ' · ' + torPais(torSalida.pais) : e.pais ? ' · ' + nombre : '');
   pintaVPN();
 }

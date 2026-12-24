@@ -30,6 +30,11 @@ caso('entrar: la VPN sale justo donde estaba la ventana, y la otra se esconde', 
   assert.equal(await v.evalua('IS_TOR && document.title'), 'Naviris'); assert.equal(await v.evalua('temaActual()'), await n.ui.evalua('temaActual()'));
   n.v = v; return ms + ' ms la primera vez, el cursor en ' + await v.evalua("document.activeElement.id||document.activeElement.parentNode.className||document.activeElement.tagName");
 });
+caso('al acabar el cambio, las dos ventanas quedan con todo a la vista', async (n) => {
+  await espera(700); assert.equal(await n.v.evalua("document.documentElement.classList.contains('vpn-paso')"), false); assert.equal(await n.v.evalua("getComputedStyle(document.getElementById('main-col').children[0]).opacity"), '1');
+  assert.equal(await n.ui.evalua("document.documentElement.classList.contains('vpn-paso')&&document.documentElement.classList.contains('vpn-tinte')"), true, 'la de siempre espera vacía y con el color de la VPN');
+  await n.v.evalua("ejecutaComando('new-tor')"); await vuelta(n); await espera(900); assert.equal(await n.ui.evalua("/vpn-(paso|tinte|suave)/.test(document.documentElement.className)"), false); await entra(n);
+});
 caso('la barra del inicio responde de borde a borde', async (n) => {
   const r = JSON.parse(await n.v.evalua("JSON.stringify((({x,y,width,height})=>({x,y,width,height}))(document.querySelector('.tor-caja').getBoundingClientRect()))"));
   for (const [x, y] of [[r.width * .5, 2], [r.width * .5, r.height - 2], [r.width * .3, 3], [r.width - 5, r.height / 2]]) { await n.v.evalua('document.activeElement.blur(),1'); await n.v.clic(Math.round(r.x + x), Math.round(r.y + y)); assert.ok(await n.v.evalua('document.activeElement===torEls.busca'), JSON.stringify([x, y])); }
@@ -54,7 +59,7 @@ caso('elegir otro espacio vuelve a él, y la VPN sigue viva detrás', async (n) 
   await n.ui.evalua("els.menuPop.classList.remove('hidden')"); assert.equal(await n.ui.evalua("document.getElementById('vpn-sub').textContent+'|'+document.getElementById('vpn-sw').getAttribute('aria-checked')+'|'+!!document.querySelector('.vpn-viva')"), 'Encendida, solo en su espacio|true|true');
 });
 caso('volver a entrar es al momento y con sus pestañas', async (n) => {
-  const { ms } = await entra(n); assert.ok(ms < 1500, ms + ' ms'); assert.equal(await n.v.evalua('activeTab().title'), 'Example Domain'); return ms + ' ms';
+  const { ms } = await entra(n); assert.ok(ms < 900, ms + ' ms'); assert.equal(await n.v.evalua('activeTab().title'), 'Example Domain'); return ms + ' ms';
 });
 caso('Alt+Mayús+N desde la VPN vuelve al espacio en el que se estaba', async (n) => {
   await n.v.evalua("ejecutaComando('new-tor')"); await vuelta(n); assert.equal(await n.ui.evalua('espacioPorId(espacioActivo)?.nombre'), 'Trabajo'); await entra(n);
@@ -74,7 +79,7 @@ caso('lo que suena en la VPN se calla al irse a otro espacio', async (n) => {
 });
 caso('entrar y salir a toda prisa no esconde las dos', async (n) => {
   for (let i = 0; i < 6; i++) { n.ui.evalua("abreVPN(),1"); await espera(15 * i); n.v.evalua("window.navirisApp.tor.vuelve(),1"); await espera(70 - 10 * i); }
-  await espera(1500); const [a, b] = [await n.ui.evalua('document.hidden'), await n.v.evalua('document.hidden')]; assert.notEqual(a, b, JSON.stringify([a, b])); if (b) await entra(n);
+  await espera(5000); const [a, b] = [await n.ui.evalua('document.hidden'), await n.v.evalua('document.hidden')]; assert.notEqual(a, b, JSON.stringify([a, b])); if (b) await entra(n);
 });
 caso('si la de siempre se asoma sola, la VPN se aparta', async (n) => {
   await n.ui.evalua('window.navirisApp.tor.apaga ? 1 : 0'); const p = spawn(EXE, [...PUNTO, MUDO, '--user-data-dir=' + n.perfil], { cwd: R, stdio: 'ignore', env: process.env }); await new Promise((r) => p.once('exit', r)); await espera(400);

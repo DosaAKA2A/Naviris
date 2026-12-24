@@ -18,6 +18,7 @@ if (process.env.NAVIRIS_SEGUNDO_PLANO === '1') {
   P.showInactive = P.show;
   for (const m of ['focus', 'maximize', 'moveTop', 'restore', 'flashFrame', 'setAlwaysOnTop']) P[m] = function () {};
 }
+if (process.defaultApp) app.setAppUserModelId('naviris.pruebas');   // en desarrollo, para que la barra de tareas junte la ventana de siempre y la de la VPN
 const path = require('path');
 const fs = require('fs');
 /* La ventana con Tor es otro Naviris (ver tor/modo.js): aquí se cierra todo antes de
@@ -1719,16 +1720,13 @@ function rutaIconoApp() {
   try { return iconoApp.rutaIcono(settings.temaIcono, app.getPath('userData')); }
   catch (e) { console.log('[Naviris] Icono del tema no disponible:', e && e.message); return undefined; }
 }
+function carpetasDeAccesos() {
+  const roaming = app.getPath('appData');
+  return [path.join(roaming, 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar'), path.join(roaming, 'Microsoft', 'Windows', 'Start Menu', 'Programs'), app.getPath('desktop')];
+}
 function iconoAccesos() {
   if (MODO_TOR || process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return;   // los accesos los lleva el Naviris de siempre
-  const roaming = app.getPath('appData');
-  try {
-    iconoApp.cambiaAccesos({
-      shell, exe: process.execPath, tema: settings.temaIcono, datos: app.getPath('userData'),
-      carpetas: [app.getPath('desktop'), path.join(roaming, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
-        path.join(roaming, 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar')]
-    });
-  } catch (e) { console.log('[Naviris] Accesos directos sin cambiar:', e && e.message); }
+  try { iconoApp.cambiaAccesos({ shell, exe: process.execPath, tema: settings.temaIcono, datos: app.getPath('userData'), carpetas: carpetasDeAccesos() }); } catch (e) { console.log('[Naviris] Accesos directos sin cambiar:', e && e.message); }
 }
 
 const PART_SPLASH = 'naviris-splash';
@@ -2951,7 +2949,8 @@ ipcMain.handle('tor:abre', soloUI(async (e, d) => {
   let dicho = 0;
   const host = e.sender, win = winOf(e), avisa = (v) => { if (!host.isDestroyed() && v - dicho >= 0.05) { dicho = v; host.send('tor:avance', v); } };
   const espacios = (Array.isArray(d && d.espacios) ? d.espacios : []).slice(0, 60).map((x) => ({ id: x.id == null ? null : String(x.id).slice(0, 24), nombre: String(x.nombre || '').slice(0, 40), n: Number(x.n) || 0, bloqueado: !!x.bloqueado }));
-  try { await vpn.entra(win, { tema: /^[a-z]{1,12}$/.test((d && d.tema) || '') ? d.tema : '', espacios }, avisa); return { ok: true }; }
+  const identidad = process.defaultApp ? '' : iconoApp.identidad({ shell, exe: process.execPath, carpetas: carpetasDeAccesos() });
+  try { await vpn.entra(win, { tema: /^[a-z]{1,12}$/.test((d && d.tema) || '') ? d.tema : '', espacios, identidad }, avisa); return { ok: true }; }
   catch (err) { console.warn('[Naviris] VPN:', err.message); return { ok: false, motivo: err.motivo || 'no-arranca' }; }
 }));
 ipcMain.handle('vpn:estado', soloUI(() => (vpn ? vpn.estado() : null)));
