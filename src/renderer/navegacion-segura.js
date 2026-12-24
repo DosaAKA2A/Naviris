@@ -9,6 +9,17 @@ optLimpios.addEventListener('change', async () => {
 });
 /* Copiar la barra (Ctrl+C o el menú): solo si se copia ENTERA. Un trozo elegido
    a mano es justo lo que se quería copiar. */
+/* Con Tor, lo que se copia de la propia interfaz pasa por main, que lo marca para que no entre en
+   ningún historial (ver cierraElectron en tor/modo.js). Lo que copia una web ya va marcado. */
+if (IS_TOR) for (const que of ['copy', 'cut']) document.addEventListener(que, (e) => {
+  const a = document.activeElement, campo = a && a.selectionStart != null ? a : null;
+  const t = campo ? campo.value.slice(campo.selectionStart, campo.selectionEnd) : String(getSelection());
+  if (!t) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  window.navirisApp.clipWrite(campo === els.urlbar && t === campo.value ? enlaceParaCopiar(t) : t);
+  if (que === 'cut' && campo && !campo.readOnly) { campo.setRangeText('', campo.selectionStart, campo.selectionEnd, 'end'); campo.dispatchEvent(new Event('input', { bubbles: true })); }
+}, true);
+const copiaTexto = (t) => (IS_TOR ? window.navirisApp.clipWrite(t).then((ok) => { if (!ok) throw new Error('no'); }) : navigator.clipboard.writeText(t));
 els.urlbar.addEventListener('copy', (e) => {
   const v = els.urlbar.value;
   if (els.urlbar.selectionStart !== 0 || els.urlbar.selectionEnd !== v.length) return;

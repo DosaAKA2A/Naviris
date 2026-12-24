@@ -22,9 +22,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ESQUEMA = 'naviris';
+let ESQUEMA = 'naviris';
 const HOST = 'app';
-const ORIGEN = `${ESQUEMA}://${HOST}`;
+let ORIGEN = `${ESQUEMA}://${HOST}`;
+// La ventana con Tor le pone un nombre al azar antes de registrarlo (ver main.js).
+function usaEsquema(nombre) { if (/^[a-z][a-z0-9]{3,30}$/.test(nombre)) { ESQUEMA = nombre; ORIGEN = `${ESQUEMA}://${HOST}`; } }
 /* standard: rutas relativas, origen propio y su localStorage. secure: contexto
    seguro, como file://. supportFetchAPI: los sonidos y fetch('...') de la propia
    interfaz. stream: audio sin descargarlo entero. codeCache: V8 guarda el código
@@ -33,8 +35,8 @@ const PRIVILEGIOS = { standard: true, secure: true, supportFetchAPI: true, strea
 
 // Lo que la interfaz, el splash y el aviso de las ventanitas cargan. Si se añade un script a index.html, va aquí (lo vigila test/protocolo.test.js).
 const ARCHIVOS_APP = new Set(['index.html', 'splash.html', 'styles.css', 'enlace.css', 'icons.js', 'brands.js', 'sonidos.js', 'rat.js',
-  'hub-escala.js', 'atajos.js', 'buscadores.js', 'migra-claves.js', 'centro-rendimiento.js', 'splash.js', 'dialogo.html', 'dialogo.js',
-  'funciones.css', 'formas.css', 'paleta.js', 'enlaces-limpios.js', 'lector.js', 'sitio.js']);
+  'hub-escala.js', 'atajos.js', 'buscadores.js', 'ruta-vpn.js', 'migra-claves.js', 'centro-rendimiento.js', 'splash.js', 'dialogo.html', 'dialogo.js',
+  'funciones.css', 'formas.css', 'tor.css', 'paleta.js', 'enlaces-limpios.js', 'lector.js', 'sitio.js']);
 const CARPETAS_APP = ['renderer', 'fonts', 'sonidos', 'temas', 'fondos'];
 const CARPETAS_DATOS = ['fondos', 'imagenes'];
 
@@ -113,4 +115,4 @@ function manejador(dirs) {
   };
 }
 
-module.exports = { ESQUEMA, ORIGEN, PRIVILEGIOS, IMAGENES, url, urlDeDatos, esInterfaz, archivoDe, manejador };
+module.exports = { get ESQUEMA() { return ESQUEMA; }, get ORIGEN() { return ORIGEN; }, usaEsquema, PRIVILEGIOS, IMAGENES, url, urlDeDatos, esInterfaz, archivoDe, manejador };

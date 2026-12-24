@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="enlace.css" />
   <link rel="stylesheet" href="funciones.css" />
   <link rel="stylesheet" href="formas.css" />
+  <link rel="stylesheet" href="tor.css" />
 </head>
 <body>
 
@@ -392,6 +393,8 @@
          con lo de todos los días y «Ajustes avanzados» con el resto. Cada
          ajuste conserva su id: menu-principal.js no cambia. -->
     <div id="menu-vista-principal" class="menu-vista">
+      <!-- La VPN (renderer/vpn.js): la fila entra en ella; el interruptor la enciende y la apaga -->
+      <div id="vpn-fila" title="Alt+Mayús+N"><button type="button" class="vpn-entra" data-action="vpn"><span class="vpn-aro"><i></i></span><span><b>VPN</b><em id="vpn-sub">Navega desde otro país</em></span></button><button type="button" id="vpn-sw" data-action="vpn-sw" role="switch" aria-checked="false" aria-label="VPN"></button></div>
       <button data-action="newtab">Nueva pestaña <span class="kbd">Ctrl+T</span></button>
       <button data-action="newwindow">Nueva ventana <span class="kbd">Ctrl+N</span></button>
       <button data-action="private">Nueva ventana privada <span class="kbd">Ctrl+Shift+N</span></button>
@@ -784,6 +787,8 @@
   <script src="renderer/paleta.js" defer></script>
   <script src="renderer/atajos-teclado.js" defer></script>
   <script src="renderer/enlace-panel.js" defer></script>
+  <script src="renderer/tor.js" defer></script>
+  <script src="renderer/vpn.js" defer></script>
   <script src="renderer/arranque.js" defer></script>
   <script src="renderer/scroll.js" defer></script>
 </body>

@@ -28,11 +28,13 @@ window.addEventListener('blur', () => closeCtxMenu(false));
 window.addEventListener('resize', () => closeCtxMenu(false));
 /* items: { label, icon, kbd, disabled, danger, action } o { sep: true }.
    op.teclado: abierto con el teclado (sin animación y con la primera opción
-   marcada). op.foco: adónde vuelve el foco si se cierra sin elegir. */
+   marcada). op.foco: adónde vuelve el foco si se cierra sin elegir. op.clase y
+   op.filas: para repartirlo en columnas (los países de la ventana con Tor). */
 function showCtxMenu(x, y, items, op = {}) {
   closeCtxMenu(false);
   ctxFocoPrevio = op.foco || (document.activeElement !== document.body ? document.activeElement : null);
-  const m = document.createElement('div'); m.className = 'ctx-menu'; m.tabIndex = -1;
+  const m = document.createElement('div'); m.className = 'ctx-menu' + (op.clase ? ' ' + op.clase : ''); m.tabIndex = -1;
+  if (op.filas) m.style.setProperty('--filas', op.filas);
   m.setAttribute('role', 'menu'); m.setAttribute('aria-label', op.titulo || 'Menú contextual');
   for (const it of items) {
     if (it.sep) {

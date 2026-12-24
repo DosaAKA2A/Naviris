@@ -96,7 +96,7 @@
      ella. Campos sin borde, un solo gris de hover y menús propios. Cada tema
      pone sus valores; aquí, los del oscuro (Acid). */
   --marco: var(--bg); --hoja: var(--bg-2);
-  --campo: rgba(255,255,255,.055); --campo-hover: rgba(255,255,255,.08);
+  --campo: rgba(255,255,255,.055); --campo-hover: rgba(255,255,255,.115);
   --roce: rgba(255,255,255,.055); --roce-2: rgba(255,255,255,.085); --hilo: rgba(255,255,255,.07);
   --menu-fondo: #1c1f1d; --menu-aro: rgba(255,255,255,.07); --sombra-pop: 0 14px 36px rgba(0,0,0,.55);
   /* Las dos curvas del arranque nuevo: «frena» para lo que entra y «acelera»
@@ -144,7 +144,7 @@
   --wx-ic: #8a4a6b;
   --fav-filter: grayscale(1) brightness(.45);
   --marco: #f1e6f3; --hoja: #fdfafe;
-  --campo: rgba(120,40,84,.06); --campo-hover: rgba(120,40,84,.09);
+  --campo: rgba(120,40,84,.06); --campo-hover: rgba(120,40,84,.125);
   --roce: rgba(120,40,84,.055); --roce-2: rgba(120,40,84,.09); --hilo: rgba(120,40,84,.10);
   --menu-fondo: #ffffff; --menu-aro: rgba(120,40,84,.10); --sombra-pop: 0 14px 36px rgba(120,40,84,.16);
   color-scheme: light;
@@ -211,7 +211,7 @@
   --grad-medida: linear-gradient(90deg, #f7a53a 0%, #ea6a2c 55%, #b52d1f 100%);
   --grad-fg: #ffffff;
   --marco: #e1e3e8; --hoja: #f4f5f7;
-  --campo: rgba(20,22,28,.055); --campo-hover: rgba(20,22,28,.08);
+  --campo: rgba(20,22,28,.055); --campo-hover: rgba(20,22,28,.11);
   --roce: rgba(20,22,28,.05); --roce-2: rgba(20,22,28,.08); --hilo: rgba(18,20,26,.09);
   --menu-fondo: #ffffff; --menu-aro: rgba(18,20,26,.09); --sombra-pop: 0 14px 36px rgba(24,28,36,.16);
   color-scheme: light;
@@ -795,7 +795,7 @@ html.vtabs #vtabs-slot .tab-hueco { flex: none; width: 100%; height: 34px; margi
 /* El anillo es del campo: el candado (un botón) también toma el foco y no debe encenderlo */
 #urlbox:has(#urlbar:focus)::before, #urlbox:has(#urlbar:focus)::after { opacity: 1; }
 #url-secure { color: var(--text-dim); }
-#urlbar { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--text); font-size: 13.5px; transition: opacity 120ms ease; }
+#urlbar { flex: 1; align-self: stretch; min-width: 0; padding: 0; border: none; outline: none; background: transparent; color: var(--text); font-size: 13.5px; transition: opacity 120ms ease; }
 #urlbar::placeholder { color: var(--text-dim); }
 #urlbar::selection { background: color-mix(in srgb, var(--text) 22%, transparent); color: var(--text-strong); }
 #url-vista { position: absolute; left: 37px; right: 12px; top: 0; bottom: 0; display: flex; align-items: center; min-width: 0; font-size: 13.5px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 120ms ease; }
@@ -896,7 +896,7 @@ html.vtabs #vtabs-slot .tab-hueco { flex: none; width: 100%; height: 34px; margi
 .stp-go svg { width: 13px; height: 13px; }
 .stp-act { border: 1px solid var(--line-3); background: var(--btn); color: var(--text); font-size: 11.5px; padding: 4px 10px; border-radius: 7px; cursor: pointer; font-family: inherit; }
 .stp-act:hover { background: var(--btn-hover); }
-#url-secure { cursor: pointer; border-radius: 6px; padding: 2px; border: none; background: none; }
+#url-secure { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 -5px; padding: 0; cursor: pointer; border-radius: 7px; border: none; background: none; }   /* se acierta sin apuntar, y ocupa lo mismo que antes */
 #url-secure:hover { background: var(--roce-2); }
 .sp-head { display: flex; justify-content: space-between; align-items: center; }
 .sp-title { font-size: 13.5px; font-weight: 600; }
@@ -1323,6 +1323,7 @@ html.vtabs #vtabs-slot .tab-hueco { flex: none; width: 100%; height: 34px; margi
 #hub-search { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; padding: 0 14px; background: transparent; border: none; }
 #hub-search kbd { font-family: var(--mono, ui-monospace, monospace); font-size: max(11px, var(--min-letra, 0px)); padding: 2px 7px; border-radius: 6px; background: var(--chip); color: var(--text-dim); }
 #hub-search .g-ico { color: var(--text-dim); }
+#hub:not(.editing) #hub-search { cursor: text; }
 #hub-search input { flex: 1; height: 100%; border: none; outline: none; background: transparent; color: var(--text); font-size: max(14.5px, var(--min-letra, 0px)); }
 /* --text-dim, no --dim: el gris apagado daba 2.8:1 medido sobre el propio
    vidrio de la barra, y sobre una foto encima competia con la textura. */

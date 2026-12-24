@@ -2,6 +2,15 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.11 · dev · 24 de diciembre de 2026
+
+- **VPN gratis y sin cuenta**: se enciende en el menú, en Espacios o con Alt+Mayús+N, y se abre como un espacio más de la misma ventana. Las webs ven otra IP y tu operador no ve qué visitas. Al apagarla no queda nada.
+- **Sabes que estás en ella**: el marco de la ventana y el icono de Espacios cambian mientras la usas.
+- **Tu ruta en el mapa**: el inicio enseña los tres saltos de tu conexión y el país que ve la web. Puedes elegir entre unos 30 países; los que tienen pocos servidores van más lentos.
+- **Si una web no deja entrar con VPN**, Naviris te avisa y la abre fuera de ella con un clic. YouTube, por ejemplo, casi nunca deja ver videos.
+- **Otra IP para esta web**: en el distintivo de arriba, junto a las pestañas.
+- **Las barras responden enteras**: la de direcciones y la de búsqueda del inicio se activan al hacer clic en cualquier punto, también en los bordes, y se iluminan al pasar el ratón.
+- **Arreglado en la ventana privada**: al cerrarla seguían abiertas tus cuentas para la siguiente privada, y en el disco quedaba el nombre de las webs visitadas, guardado con su icono, que además se le pedía a Google.
 ## 3.0.2-dev.10 · dev · 24 de diciembre de 2026
 
 - **Certificado digital**: cuando una web pide tu certificado (FNMT, DNIe, el de tu empresa), Naviris te pregunta si quieres enseñarlo y cuál. Solo puede pedirlo la web en la que estás, no lo que lleve dentro de otros sitios.

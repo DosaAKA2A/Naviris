@@ -15,7 +15,7 @@ function upsertDownload(m) {
   row.classList.toggle('done', done); row.classList.toggle('error', error);
   row.querySelector('.dl-kind').innerHTML = window.icon(m.kind === 'audio' ? 'musical-note' : m.kind === 'video' ? 'film' : done ? 'check' : 'arrow-down-tray');
   row.querySelector('.dl-name').textContent = m.name;
-  row.querySelector('.dl-sub').textContent = done ? 'Completado · ' + fmtBytes(m.received) + ' · clic para abrir' : error ? (m.state === 'cancelled' ? 'Cancelada' : (m.error ? 'Error: ' + m.error : 'Error')) : RETENIDA[m.retenida] || ((m.cortada ? 'Conexión cortada · ' : m.paused ? 'En pausa · ' : '') + pct + '%' + (m.total ? ` · ${fmtBytes(m.received)} / ${fmtBytes(m.total)}` : ''));
+  row.querySelector('.dl-sub').textContent = done ? 'Completado · ' + fmtBytes(m.received) + (IS_TOR ? ' · clic para verlo en su carpeta' : ' · clic para abrir') : error ? (m.state === 'cancelled' ? 'Cancelada' : (m.error ? 'Error: ' + m.error : 'Error')) : RETENIDA[m.retenida] || ((m.cortada ? 'Conexión cortada · ' : m.paused ? 'En pausa · ' : '') + pct + '%' + (m.total ? ` · ${fmtBytes(m.received)} / ${fmtBytes(m.total)}` : ''));
   row.querySelector('.dl-sub').title = m.error || '';
   row.querySelector('.dl-bar > i').style.transform = `scaleX(${pct / 100})`;
   // La página de descargas, si está abierta, sigue el progreso en vivo
@@ -55,6 +55,7 @@ function accionDescarga(b, m) {
 }
 async function openDownloadInBrowser(id) {
   const m = dlMeta.get(id); if (!m || m.state !== 'completed') return;
+  if (IS_TOR) { window.navirisApp.revealDownload(id); toast(TOR_NO_ABRE); return; }
   const p = await window.navirisApp.downloadPath(id); if (!p) return;
   if (VIEWABLE.test(p)) createTab('file:///' + p.replace(/\\/g, '/')); else window.navirisApp.openDownload(id);
 }
@@ -200,7 +201,7 @@ function renderDownloadsPage() {
     row.innerHTML = `<div class="dlp-ic">${dlpIcono(f.name)}</div><div class="dlp-info"><div class="dlp-name"></div><div class="dlp-sub">${fmtBytes(f.size)} · ${when}</div></div><div class="dlp-acts"><button class="dlp-reveal" title="Mostrar en carpeta" aria-label="Mostrar en carpeta">${window.icon('folder')}</button></div>`;
     row.querySelector('.dlp-name').textContent = f.name;
     row.querySelector('.dlp-reveal').addEventListener('click', (e) => { e.stopPropagation(); window.navirisApp.revealDownloadFile(f.name); });
-    row.addEventListener('click', () => { if (VIEWABLE.test(f.name)) createTab('file:///' + f.path.replace(/\\/g, '/')); else window.navirisApp.openDownloadFile(f.name); });
+    row.addEventListener('click', () => { if (IS_TOR) { window.navirisApp.revealDownloadFile(f.name); toast(TOR_NO_ABRE); } else if (VIEWABLE.test(f.name)) createTab('file:///' + f.path.replace(/\\/g, '/')); else window.navirisApp.openDownloadFile(f.name); });
     els.dlpList.appendChild(row);
   }
 }

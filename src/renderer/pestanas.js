@@ -34,6 +34,7 @@ function colocaPestana(tab, abridorId) {
   return tab;
 }
 function createTab(url = null, activate = true, contenedor = null, abridor = null) {
+  if (IS_TOR && url && !torSeAbre(url)) url = null;
   /* Lo que se abre DESDE una pestaña se queda en su contenedor y en su
      espacio: un enlace de la cuenta del contenedor no puede salir con la
      cuenta normal, ni uno de un espacio protegido caer en el General. */
@@ -44,10 +45,12 @@ function createTab(url = null, activate = true, contenedor = null, abridor = nul
     const conocido = history.find((h) => h.url === url);
     const tab = crearDormida({ u: url, t: (conocido && conocido.title) || '', e: espacio, c: contenedor }, abridor);
     tab.sinCargar = true;   // dormida por no haberse abierto nunca, no por ahorro
-    getTile(url).then((t) => { if (t?.icon) { tab.favicon = t.icon; renderTabs(); } }).catch(() => {});
+    if (madre && madre.particionTor) tab.particionTor = madre.particionTor;
+    if (!IS_PRIVATE) getTile(url).then((t) => { if (t?.icon) { tab.favicon = t.icon; renderTabs(); } }).catch(() => {});
     renderTabs(); saveSession(); return tab;
   }
   const tab = { id: nextId++, kind: url ? 'web' : 'hub', url: url || '', title: url ? 'Cargando…' : 'Nueva pestaña', webview: null, favicon: null, asleep: false, sleptUrl: null, lastActive: Date.now(), contenedor: contenedor || null, espacio };
+  if (madre && madre.particionTor) tab.particionTor = madre.particionTor;   // con Tor, lo que abre una pestaña se queda en su sesión
   colocaPestana(tab, abridor);
   if (url) attachWebview(tab, url); if (activate) activateTab(tab.id); renderTabs(); saveSession(); return tab;
 }
@@ -133,6 +136,7 @@ function motivoFallo(f) {
     if (f.caida === 'killed') return ['Esta pestaña se cerró', 'Windows o un programa del equipo cerró la página. Recárgala para seguir.'];
     return ['Esta pestaña dejó de funcionar', 'La página se cerró de forma inesperada. Recárgala para seguir.'];
   }
+  if (IS_TOR) return torMotivo(h, c);
   if (!navigator.onLine || c === -106 || c === -21) return ['No hay conexión a internet', 'Revisa tu conexión y vuelve a intentarlo.'];
   if (c === -105 || c === -137) return ['No se puede acceder a este sitio', 'No se encontró la dirección de ' + h + '. Revisa que esté bien escrita.'];
   if (c === -102) return ['No se puede acceder a este sitio', h + ' rechazó la conexión.'];
@@ -183,6 +187,7 @@ function pintaFallo() {
 }
 document.getElementById('fallo-reintentar')?.addEventListener('click', () => {
   const tab = activeTab();
+  if (IS_TOR && tab && tab.fallo && torReintenta(tab)) return;
   if (tab && tab.fallo && tab.webview) recargaWv(tab.webview);
 });
 /* main cortó una web peligrosa en esta pestaña. La pestaña sigue en la página
@@ -239,6 +244,7 @@ function burbujaEnlace(tab, url) {
 
 let mediaTimer = null;
 function attachWebview(tab, url) {
+  if (IS_TOR && !torDaSesion(tab, url)) return;
   const wv = document.createElement('webview');
   wv.setAttribute('allowpopups', '');
   // Contenedor o espacio bloqueado: cada uno navega en SU sesión, no en la normal.
@@ -270,7 +276,8 @@ function attachWebview(tab, url) {
        pedir el del dominio aqui le ponia a una app el icono de la portada y
        `page-favicon-updated` ya no volvia a avisar para corregirlo. */
     const mismaPagina = e.type === 'did-navigate-in-page' && tab.favicon;
-    tab.url = e.url; if (!mismaPagina) getTile(e.url).then((t) => { tab.favicon = t?.icon || null; renderTabs(); });
+    tab.url = e.url; if (IS_TOR) { torMiraVideo(tab); if (!mismaPagina) { torSalida = null; torMiraSalida(); } }
+    if (IS_PRIVATE) { if (!mismaPagina) tab.favicon = null; } else if (!mismaPagina) getTile(e.url).then((t) => { tab.favicon = t?.icon || null; renderTabs(); });
     /* El historial se apunta AL NAVEGAR, que es cuando de verdad se visita
        algo. Antes solo se apuntaba en `page-title-updated`, o sea que una
        pagina SIN <title> no entraba en el historial NUNCA — y una en segundo
@@ -314,7 +321,7 @@ function attachWebview(tab, url) {
     if (tab.asleep) return;
     const mejor = mejorIcono(e.favicons);
     if (!mejor) return;
-    getTile(tab.url, mejor).then((f) => {
+    getTile(tab.url, mejor, particionDeTab(tab)).then((f) => {
       if (f && f.icon && f.icon !== tab.favicon) { tab.favicon = f.icon; renderTabs(); }
     }).catch(() => {});
   });
@@ -335,7 +342,7 @@ function attachWebview(tab, url) {
     if (!e.isMainFrame || e.errorCode === -3) return;
     let actual = ''; try { actual = wv.getURL(); } catch { /* nada */ }
     if (actual !== e.validatedURL) return;
-    tab.fallo = { url: e.validatedURL, codigo: e.errorCode, desc: e.errorDescription || '' };
+    tab.fallo = { url: e.validatedURL, codigo: e.errorCode, desc: e.errorDescription || '', sinTor: IS_TOR && torSinSalida() };
     tab.url = e.validatedURL;
     tab.title = hostOf(e.validatedURL) || e.validatedURL;   // y deja de decir "Cargando…"
     renderTabs(); saveSession();
@@ -404,6 +411,7 @@ function activateTab(id) {
   if (tab.kind === 'hub') { els.urlbar.value = ''; focusUrlbar(); }
   else els.urlbar.blur();   // lo que se estuviera escribiendo era para la pestaña de antes
   renderTabs(); syncNavUI(); applyResponsive(); updateLootUI();
+  if (IS_TOR) { torSalida = null; torMiraSalida(); torAvisaCierre(activeTab()); }   // el distintivo, el de esta pestaña
   if (!els.mediaPanel.classList.contains('hidden')) collectMedia();
   pintaFallo();
   pintaLector();
@@ -440,7 +448,8 @@ function closeTab(id, olvidar) {
   if (divId !== null && id === divId) { divId = null; els.content.classList.remove('dividido'); els.divBarra.classList.add('hidden'); }
   const idx = tabs.findIndex((t) => t.id === id); if (idx === -1) return;
   if (!olvidar) recordarCerrada(tabs[idx]);   // para reabrirla con Ctrl+Shift+T
-  tabs[idx].webview?.remove(); tabs.splice(idx, 1);
+  tabs[idx].webview?.remove(); const [cerrada] = tabs.splice(idx, 1);
+  if (IS_TOR) torSueltaSesion(cerrada);
   if (!tabs.length) { createTab(); return; }
   if (activeId === id) {
     // La sustituta sale del MISMO espacio; si no queda ninguna, se abre una
@@ -464,7 +473,7 @@ function setPinned(tab, pin) {
 }
 function copiarDireccion(tab) {
   const u = tab.sleptUrl || tab.url; if (!u) return;
-  navigator.clipboard.writeText(enlaceParaCopiar(u)).then(() => toast('Dirección copiada'), () => toast('No se pudo copiar'));
+  copiaTexto(enlaceParaCopiar(u)).then(() => toast('Dirección copiada'), () => toast('No se pudo copiar'));
 }
 function duplicarTab(tab) {
   const nueva = createTab(tab.sleptUrl || tab.url, false, tab.contenedor, tab.id);   // mismo contenedor y espacio
@@ -509,7 +518,7 @@ function menuDePestana(e, tab) {
     { sep: true },
     ...(web ? [{ label: 'Duplicar pestaña', icon: 'square-2-stack', action: () => duplicarTab(tab) }] : []),
     { label: tab.pinned ? 'Soltar pestaña' : 'Fijar pestaña', icon: 'pin', action: () => setPinned(tab, !tab.pinned) },
-    ...(web ? [{ label: 'Guardar en marcadores', icon: 'folder-plus', action: () => { if (tab.id !== activeId) activateTab(tab.id); if (!findBookmark(tab.url)) els.navStar.click(); else toast('Ya está en marcadores'); } }] : []),
+    ...(web && !IS_TOR ? [{ label: 'Guardar en marcadores', icon: 'folder-plus', action: () => { if (tab.id !== activeId) activateTab(tab.id); if (!findBookmark(tab.url)) els.navStar.click(); else toast('Ya está en marcadores'); } }] : []),
     { sep: true },
     ...(web && hostOf(tab.url) ? [{ label: (settings.noDormir || []).includes(hostOf(tab.url)) ? 'Dejar que este sitio se duerma' : 'No dormir nunca este sitio', icon: 'moon-zzz', action: () => alternaNoDormir(tab) }] : []),
     ...(web ? [{ label: tab.muted ? 'Activar sonido de la pestaña' : 'Silenciar pestaña', icon: tab.muted ? 'speaker-wave' : 'speaker-x-mark', action: () => toggleMute(tab) }] : []),

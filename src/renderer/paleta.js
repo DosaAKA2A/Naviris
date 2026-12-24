@@ -23,7 +23,9 @@ function accionesPaleta() {
   const acciones = [
     a('Nueva pestaña', 'plus', () => createTab(), { kbd: 'Ctrl+T', claves: 'abrir' }),
     a('Nueva ventana', 'app-window', () => window.navirisApp.newWindow(), { kbd: 'Ctrl+N' }),
-    a('Nueva ventana privada', 'venetian-mask', () => window.navirisApp.newPrivateWindow(), { kbd: 'Ctrl+Mayús+N', claves: 'incógnito' }),
+    a('Nueva ventana privada', 'venetian-mask', () => window.navirisApp.newPrivateWindow(), { si: !IS_TOR, kbd: 'Ctrl+Mayús+N', claves: 'incógnito' }),
+    a(IS_TOR ? 'Volver al espacio de antes' : 'VPN: navegar desde otro país', IS_TOR ? 'squares-2x2' : 'eye-slash', abreVPN, { kbd: 'Alt+Mayús+N', claves: 'ip pais vpn espacio' }),
+    a('Apagar la VPN', 'x-mark', apagaVPN, { si: IS_TOR || !!vpnEstado, claves: 'cerrar vpn' }),
     a('Reabrir la última pestaña cerrada', 'rotate-ccw', reabrirCerrada, { si: cerradas.length > 0, kbd: 'Ctrl+Mayús+T', claves: 'recuperar' }),
     a('Dividir la pantalla con «' + ((paraDividir && paraDividir.title) || '').slice(0, 40) + '»', 'columns-2', () => dividirCon(paraDividir), { si: web && !divId && !!paraDividir, claves: 'pantalla dividida dos páginas' }),
     a('Salir de la pantalla dividida', 'columns-2', salirDivision, { si: !!divId }),
@@ -36,7 +38,7 @@ function accionesPaleta() {
     a('Duplicar esta pestaña', 'square-2-stack', () => duplicarTab(tab), { si: web, claves: 'copia' }),
     a(tab && tab.pinned ? 'Soltar esta pestaña' : 'Fijar esta pestaña', 'pin', () => setPinned(tab, !tab.pinned), { si: web, claves: 'anclar pin' }),
     a('Copiar la dirección de esta página', 'link', () => copiarDireccion(tab), { si: web, claves: 'enlace url link' }),
-    a('Guardar en marcadores', 'folder-plus', () => els.navStar.click(), { si: web, kbd: 'Ctrl+D', claves: 'favorito estrella' }),
+    a('Guardar en marcadores', 'folder-plus', () => els.navStar.click(), { si: web && !IS_TOR, kbd: 'Ctrl+D', claves: 'favorito estrella' }),
     a('Modo lectura', 'book-open', alternaLector, { si: web && (!!tab.articulo || !!tab.lector), kbd: 'F9', claves: 'leer artículo voz alta limpio' }),
     a('Buscar en esta página', 'magnifying-glass', abrirBuscar, { si: web, kbd: 'Ctrl+F' }),
     a('Recargar', 'arrow-path', () => recargar(false), { si: web, kbd: 'F5', claves: 'actualizar refrescar' }),
@@ -48,22 +50,22 @@ function accionesPaleta() {
     a('Ver el código fuente', 'code', () => ejecutaComando('view-source'), { si: web, kbd: 'Ctrl+U', claves: 'html' }),
     a('Herramientas de desarrollo', 'code', alternarDevtools, { si: web, kbd: 'F12', claves: 'devtools consola inspeccionar' }),
     a('Descargas', 'download', () => toggleDownloadsPage(), { kbd: 'Ctrl+J', claves: 'archivos bajados' }),
-    a('Historial', 'clock', () => toggleHistory(true), { kbd: 'Ctrl+H' }),
-    a('Marcadores', 'bookmark', () => showBookmarkPage(), { claves: 'favoritos' }),
-    a('Contraseñas', 'key', () => els.sbPasswords.click(), { claves: 'claves tarjetas direcciones' }),
+    a('Historial', 'clock', () => toggleHistory(true), { si: !IS_TOR, kbd: 'Ctrl+H' }),
+    a('Marcadores', 'bookmark', () => showBookmarkPage(), { si: !IS_TOR, claves: 'favoritos' }),
+    a('Contraseñas', 'key', () => els.sbPasswords.click(), { si: !IS_TOR, claves: 'claves tarjetas direcciones' }),
     a('Rendimiento de las pestañas', 'gauge', () => togglePerf(true), { claves: 'memoria ram cpu gasto' }),
     ...(IS_PRIVATE ? [] : [a('Mis aparatos', 'monitor-smartphone', () => toggleEnlace(true), { claves: 'movil telefono conectar enlazar qr enviar mando' })]),
-    a('Centro de rendimiento', 'gauge', abreCentro, { claves: 'pruebas medir velocidad' }),
-    a('Rat Tool: descargar video o audio', 'mouse', () => els.sbRat.click(), { claves: 'bajar mp3 mp4' }),
-    a('Addons', 'puzzle-piece', () => document.getElementById('hub-addons').click(), { claves: 'extensiones complementos' }),
-    a('Permisos de sitios', 'lock-closed', () => showPermManager(), { claves: 'ajustes cámara micrófono ubicación notificaciones' }),
+    a('Centro de rendimiento', 'gauge', abreCentro, { si: !IS_TOR, claves: 'pruebas medir velocidad' }),
+    a('Rat Tool: descargar video o audio', 'mouse', () => els.sbRat.click(), { si: !IS_TOR, claves: 'bajar mp3 mp4' }),
+    a('Addons', 'puzzle-piece', () => document.getElementById('hub-addons').click(), { si: !IS_TOR, claves: 'extensiones complementos' }),
+    a('Permisos de sitios', 'lock-closed', () => showPermManager(), { si: !IS_TOR, claves: 'ajustes cámara micrófono ubicación notificaciones' }),
     a('Olvidar este sitio', 'trash', pideOlvidar, { si: web, claves: 'borrar cookies datos permisos cerrar sesión' }),
     a('Borrar datos de navegación', 'trash', abreBorrarDatos, { kbd: 'Ctrl+Mayús+Supr', claves: 'limpiar cookies caché historial' }),
     a('Pantalla completa', 'arrows-pointing-out', () => window.navirisApp.toggleFullscreen(), { kbd: 'F11' }),
     a('Acerca de Naviris', 'swatch', showAbout, { claves: 'versión actualizar' })
   ];
   for (const t of TEMAS) if (t !== temaActual()) acciones.push(a('Tema ' + NOMBRES[t], esTemaClaro(t) ? 'sun' : 'moon', () => document.querySelector(`.tema-op[data-tema="${t}"]`).click(), { claves: 'cambiar color aspecto ' + (esTemaClaro(t) ? 'claro' : 'oscuro') }));
-  for (const [id, b] of Object.entries(window.naviBuscadores.BUSCADORES)) if (id !== settings.buscador) acciones.push(a('Buscar siempre con ' + b.nombre, 'magnifying-glass', () => { els.optBuscador.value = id; els.optBuscador.dispatchEvent(new Event('change')); }, { claves: 'ajustes buscador motor' }));
+  for (const [id, b] of window.naviBuscadores.lista(IS_TOR)) if (id !== settings.buscador) acciones.push(a('Buscar siempre con ' + b.nombre, 'magnifying-glass', () => { els.optBuscador.value = id; els.optBuscador.dispatchEvent(new Event('change')); }, { claves: 'ajustes buscador motor' }));
   if (espacioActivo) acciones.push(a('Ir al espacio General', 'squares-2x2', () => cambiaEspacio(null), { claves: 'cambiar' }));
   for (const e of espacios) if (e.id !== espacioActivo) acciones.push(a('Ir al espacio ' + e.nombre, 'squares-2x2', () => cambiaEspacio(e.id), { claves: 'cambiar' }));
   return acciones.filter((x) => x.si !== false).concat(ajustesPaleta());
@@ -73,7 +75,8 @@ function accionesPaleta() {
    la paleta con un Intro: se abre el menú por ellos. */
 const AJUSTES_REINICIAN = ['opt-gpu', 'opt-agent'];
 function ajustesPaleta() {
-  return [...els.menuPop.querySelectorAll('.menu-toggle input[type=checkbox]')].map((casilla) => {
+  // Con Tor, solo los que se ven en su menú: los avanzados ahí no cambian nada o dirían algo falso.
+  return [...els.menuPop.querySelectorAll((IS_TOR ? '#menu-vista-principal ' : '') + '.menu-toggle input[type=checkbox]')].map((casilla) => {
     const span = casilla.closest('label').querySelector('span');
     const nombre = [...span.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
     const claves = 'ajustes ' + (span.querySelector('small')?.textContent || '');

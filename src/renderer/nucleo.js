@@ -4,6 +4,8 @@ const $ = (s) => document.querySelector(s);
 const IS_PRIVATE = new URLSearchParams(location.search).get('private') === '1';
 // La sesión de las webs. Main solo la pasa si este arranque sigue en la vieja
 // porque no se pudo pasar al nombre nuevo (ver migraNombre en migraciones.js).
+// La ventana con Tor es un Naviris aparte (tor/modo.js). También es privada: lo que vale para una vale para la otra.
+const IS_TOR = new URLSearchParams(location.search).get('tor') === '1';
 const PARTITION = IS_PRIVATE ? 'naviris-private' : (new URLSearchParams(location.search).get('particion') || 'persist:naviris');
 // Ventana abierta al sacar una pestaña de la barra: trae solo esa pestaña.
 const SACADA = new URLSearchParams(location.search).get('sacada') === '1';
@@ -12,11 +14,15 @@ document.querySelectorAll('[data-ico]').forEach((el) => { el.innerHTML = window.
 document.querySelectorAll('[data-brand]').forEach((el) => { el.innerHTML = (window.brandIcon(el.dataset.brand) || '') + el.innerHTML; });
 document.querySelectorAll('.iris-slot').forEach((el) => { el.innerHTML = window.irisLogo(+el.dataset.iris); });
 
+// Con Tor, en memoria: Ctrl+D o una nota dejaban en el disco el nombre de la web hasta volver a abrir Naviris.
+const cajon = IS_TOR ? new Map() : null;
+const almacen = cajon ? { getItem: (k) => (cajon.has(k) ? cajon.get(k) : null), setItem: (k, v) => { cajon.set(k, v); }, removeItem: (k) => { cajon.delete(k); } } : localStorage;
 const store = {
-  get(k, f) { try { const v = localStorage.getItem(k); return v == null ? f : JSON.parse(v); } catch { return f; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
-  del(k) { try { localStorage.removeItem(k); return true; } catch { return false; } }
+  get(k, f) { try { const v = almacen.getItem(k); return v == null ? f : JSON.parse(v); } catch { return f; } },
+  set(k, v) { try { almacen.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  del(k) { try { almacen.removeItem(k); return true; } catch { return false; } }
 };
+if (IS_TOR) { const t = new URLSearchParams(location.search).get('tema'); if (t) { store.set('naviris.tema', t); store.set('naviris.lightMode', t === 'claro' || t === 'rosa'); } }
 // Lo que la interfaz guardaba cuando se cargaba por file:// pasa a su origen de ahora, y
 // después las claves con el nombre viejo pasan a naviris.*, antes de leer ninguna (ver migra-claves.js).
 try { window.navirisApp.almacenMigrado(window.naviMigraClaves.migraOrigen(localStorage, window.navirisApp.almacenViejo)); } catch (e) { console.warn('[Naviris] Datos de la versión anterior pendientes:', e && e.message); }
@@ -144,7 +150,7 @@ const toUrl = (input) => {
   const conPuerto = /^[\w.-]+:\d+(?=[/?#]|$)/.test(t);
   const hasScheme = !conPuerto && /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(t);
   const looksUrl = !t.includes(' ') && (hasScheme || conPuerto || t.includes('.') || /^localhost(?=[/?#]|$)/i.test(t));
-  return looksUrl ? (hasScheme ? t : (ES_LOCAL.test(t) ? 'http://' : 'https://') + t) : window.naviBuscadores.urlDeBusqueda(settings.buscador, t);
+  return looksUrl ? (hasScheme ? t : (ES_LOCAL.test(t) ? 'http://' : 'https://') + t) : window.naviBuscadores.urlDeBusqueda(settings.buscador, t, IS_TOR && torEstado.pais);
 };
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 // El dominio que se enseña de una pestaña; si su dirección no es válida, la dirección tal cual.
@@ -169,6 +175,17 @@ function toast(msg, accion = null) {
     t.onmouseleave = () => { clearTimeout(toastTimer); toastTimer = setTimeout(quita, 2500); };
   } else t.textContent = msg;
   t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(quita, accion ? 10000 : 3200);
+}
+
+/* Una barra de escribir responde en toda su superficie, y no solo en la franja del texto: sus bordes,
+   el hueco junto al icono, lo de arriba y lo de abajo (Dosa, 2026-12-24: «solo al presionar
+   exactamente en el centro»). Los botones y las listas de dentro siguen con su propio clic. */
+function barraEntera(caja, campo) {
+  caja.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || e.target === campo || e.target.closest('button, a, select, #suggest') || caja.closest('#hub.editing')) return;
+    e.preventDefault();
+    if (document.activeElement === campo) campo.setSelectionRange(campo.value.length, campo.value.length); else campo.focus();
+  });
 }
 
 /* Sonidos de Naviris (src/sonidos.js): suenan solo si el ajuste está activo */

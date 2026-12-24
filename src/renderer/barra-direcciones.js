@@ -1,10 +1,11 @@
 /* Navegación y barra de direcciones: ir a una dirección, vista del dominio, estrella, autocompletado, recargar, atrás y adelante, zoom y reabrir pestañas. */
 
 function navigateActive(input) {
-  const url = toUrl(input); if (!url) return; hideBookmarkPage(); hideAddonsPage(); hideDownloadsPage(); cierraCentro(true);
+  const url = toUrl(input); if (!url || (IS_TOR && !torSeAbre(url))) return; hideBookmarkPage(); hideAddonsPage(); hideDownloadsPage(); cierraCentro(true);
   const tab = activeTab() || createTab();
   if (tab.kind === 'hub') { attachWebview(tab, url); tab.title = 'Cargando…'; activateTab(tab.id); }
   else {
+    if (!tab.webview) { if (IS_TOR) torDaSesion(tab, url); return; }   // aún sin sesión: cargará esta
     // La misma dirección con # no recarga sola (Chromium solo salta al ancla): se pide, como hace Chrome.
     if (url.includes('#') && url === tab.url) recargaWv(tab.webview);
     else { avisaNavUsuario(tab.webview); tab.webview.src = url; }
@@ -44,6 +45,7 @@ function pintaVistaUrl() {
   urlVista.dom.textContent = u.hostname;
   urlVista.ruta.textContent = resto === '/' ? '' : resto;
 }
+barraEntera(urlVista.box, els.urlbar);
 els.urlbar.addEventListener('focus', pintaVistaUrl);
 els.urlbar.addEventListener('blur', pintaVistaUrl);
 /* ============ Autocompletado ============ */

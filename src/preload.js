@@ -6,6 +6,31 @@ contextBridge.exposeInMainWorld('navirisApp', {
   close: () => ipcRenderer.send('win:close'),
   newPrivateWindow: () => ipcRenderer.send('win:new-private'),
   newWindow: () => ipcRenderer.send('win:nueva'),
+  // La ventana con Tor: `abre` desde la de siempre; lo demás, dentro de ella (tor/ventana.js)
+  tor: {
+    abre: (d) => ipcRenderer.invoke('tor:abre', d),
+    // La VPN como un espacio más (vpn-espacio.js): en la de siempre, cómo va; en la de la VPN, salir de ella
+    vpnEstado: () => ipcRenderer.invoke('vpn:estado'),
+    apaga: () => ipcRenderer.send('vpn:apaga'),
+    vuelve: (espacio) => ipcRenderer.send('vpn:vuelve', espacio),
+    fuera: (url) => ipcRenderer.send('vpn:fuera', url),
+    alVPN: (cb) => { for (const que of ['estado', 'a-espacio', 'caida', 'entra', 'visible', 'escondida', 'tema']) ipcRenderer.on('vpn:' + que, (_e, x) => cb(que, x)); },
+    alBloqueo: (cb) => ipcRenderer.on('tor:bloqueo', (_e, x) => cb(x)),
+    ruta: () => ipcRenderer.invoke('tor:ruta'),
+    alCambiarRuta: (cb) => ipcRenderer.on('tor:ruta-cambia', () => cb()),
+    alAvanzar: (cb) => ipcRenderer.on('tor:avance', (_e, v) => cb(v)),
+    estado: () => ipcRenderer.invoke('tor:estado'),
+    alCambiar: (cb) => ipcRenderer.on('tor:estado', (_e, x) => cb(x)),
+    alSalir: (cb) => ipcRenderer.on('tor:salida', () => cb()),
+    alCaptcha: (cb) => ipcRenderer.on('tor:captcha', (_e, x) => cb(x)),
+    nueva: () => ipcRenderer.invoke('tor:nueva'),
+    suelta: (p) => ipcRenderer.send('tor:suelta', p),
+    reintenta: () => ipcRenderer.send('tor:reintenta'),
+    paises: () => ipcRenderer.invoke('tor:paises'),
+    ponPais: (p) => ipcRenderer.invoke('tor:pon-pais', p),
+    salida: (p, url) => ipcRenderer.invoke('tor:salida', p, url),
+    otroCamino: (p, url) => ipcRenderer.send('tor:otro-camino', p, url)
+  },
   // Pestaña en la mano: sacarla a su ventana o llevarla a otra (ver 'arrastre:' en main.js)
   arrastreEmpieza: (d) => ipcRenderer.send('arrastre:empieza', d),
   arrastreMueve: (x, y) => ipcRenderer.send('arrastre:mueve', x, y),
@@ -66,7 +91,7 @@ contextBridge.exposeInMainWorld('navirisApp', {
   adblockSetEnabled: (v) => ipcRenderer.invoke('adblock:set-enabled', v),
   adblockWhitelist: (action, domain) => ipcRenderer.invoke('adblock:whitelist', { action, domain }),
 
-  download: (url, isPrivate) => ipcRenderer.send('download:url', { url, isPrivate }),
+  download: (url, isPrivate, particion) => ipcRenderer.send('download:url', { url, isPrivate, particion }),
   ytDownload: (url, mode, quality) => ipcRenderer.invoke('yt:download', { url, mode, quality }),
   ytFormats: (url) => ipcRenderer.invoke('yt:formats', url),
   ytAvailable: () => ipcRenderer.invoke('yt:available'),
@@ -88,7 +113,7 @@ contextBridge.exposeInMainWorld('navirisApp', {
   onDownloadNew: (cb) => ipcRenderer.on('download:new', (_e, m) => cb(m)),
   onDownloadUpdate: (cb) => ipcRenderer.on('download:update', (_e, m) => cb(m)),
 
-  fetchFavicon: (pageUrl, iconUrl) => ipcRenderer.invoke('favicon:fetch', pageUrl, iconUrl),
+  fetchFavicon: (pageUrl, iconUrl, particion) => ipcRenderer.invoke('favicon:fetch', pageUrl, iconUrl, particion),
 
   toggleFullscreen: () => ipcRenderer.send('win:fullscreen'),
   onShortcut: (cb) => ipcRenderer.on('ui:shortcut', (_e, cmd) => cb(cmd)),

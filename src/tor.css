@@ -1,0 +1,110 @@
+/* ===== La VPN (renderer/vpn.js, renderer/tor.js y renderer/tor-ruta.js) =====
+   Su color es el que más destaca en cada tema: el mismo de los avisos y el foco. */
+:root { --vpn: var(--realce); --vpn-fg: var(--accent-fg); }
+:root.light { --vpn-fg: #ffffff; }
+
+/* --- El interruptor del menú, en las dos ventanas --- */
+#vpn-fila { position: relative; display: flex; align-items: center; margin-bottom: 6px; border-radius: 15px; background: color-mix(in srgb, var(--vpn) 13%, var(--menu-fondo)); transition: background var(--dur-1) var(--ease); }
+#vpn-fila:hover { background: color-mix(in srgb, var(--vpn) 20%, var(--menu-fondo)); }
+#menu-pop #vpn-fila .vpn-entra { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 12px; height: 64px; padding: 0 0 0 14px; border-radius: 15px; background: none; }
+#vpn-fila b { display: block; font: 650 16px/1.2 Manrope, "Inter Var", sans-serif; letter-spacing: -.01em; color: var(--text-strong); }
+#vpn-fila em { display: block; margin-top: 3px; font-style: normal; font-size: 12px; line-height: 1.3; color: var(--muted); white-space: nowrap; }
+.vpn-aro { position: relative; display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--vpn); color: var(--vpn-fg); }
+.vpn-aro svg { width: 20px; height: 20px; }
+.vpn-aro i { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--vpn); opacity: 0; pointer-events: none; }
+#menu-pop #vpn-sw { flex: none; position: relative; width: 40px; height: 23px; margin: 0 14px 0 10px; padding: 0; border-radius: 12px; background: color-mix(in srgb, var(--text) 24%, transparent); transition: background .2s; }
+#menu-pop #vpn-sw::before { content: ""; position: absolute; inset: -20px -14px; }   /* se acierta sin apuntar */
+#vpn-sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .22s cubic-bezier(.3,1.3,.5,1); }
+#menu-pop #vpn-fila.si #vpn-sw { background: var(--vpn); }
+#vpn-fila.si #vpn-sw::after { transform: translateX(17px); }
+:root.mono:not(.rojo) #vpn-fila.si #vpn-sw::after { background: #131313; }   /* en el tema Naviris el color es el blanco */
+
+/* --- La lista de Espacios --- */
+.ep-vpn { display: flex; flex: none; color: var(--vpn); } .ep-vpn svg { width: 15px; height: 15px; }
+#sb-espacios { position: relative; }
+.vpn-viva { position: absolute; right: 3px; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--vpn); box-shadow: 0 0 0 2.5px var(--sb-capsule); }
+
+/* ===== Dentro de la VPN =====
+   Fuera todo lo que ahí no existe: cuentas, historial, marcadores, contraseñas, addons y lo que
+   descarga con otros programas. */
+.red-tor #hub > :not(#tor-inicio),
+.red-tor #bookmarks-bar, .red-tor #nav-star, .red-tor #addon-tools,
+.red-tor #sb-spotify, .red-tor #sb-rat, .red-tor #sb-loot, .red-tor #sb-enlace,
+.red-tor #sb-history, .red-tor #sb-bookmarks, .red-tor #sb-passwords,
+.red-tor #menu-pop [data-action="private"], .red-tor #menu-pop [data-action="bookmarks"], .red-tor #menu-pop [data-action="toggle-bookmarks"],
+.red-tor #menu-pop [data-action="update"], .red-tor #menu-pop [data-action="novedades"], .red-tor #menu-pop [data-action="permissions"],
+.red-tor #menu-pop [data-action="predeterminado"], .red-tor #menu-pop [data-action="centro"], .red-tor #menu-ir-avanzado { display: none !important; }
+
+/* --- El marco: la ventana, en el color del tema --- */
+:root.red-tor.red-tor { --marco: color-mix(in srgb, var(--vpn) 21%, #050505); --sb-capsule: color-mix(in srgb, var(--vpn) 7%, var(--hoja)); }   /* repetido: gana a la clase del tema */
+:root.red-tor.red-tor:is(.light, .rosa) { --marco: color-mix(in srgb, var(--vpn) 32%, #ffffff); }
+#vpn-cielo { position: absolute; z-index: 0; left: 0; top: 0; right: 0; height: 112px; overflow: hidden; pointer-events: none; }
+#vpn-cielo i { position: absolute; left: -200px; top: -60px; width: 620px; height: 170px; background: radial-gradient(closest-side, color-mix(in srgb, var(--vpn) 78%, transparent), transparent); opacity: .75; }
+/* El logo, en blanco en todos los temas: con su color se perdía sobre el marco (Dosa, 2026-12-24).
+   En Claro y Rosa, esa esquina lleva el color fijo y con cuerpo: la luz se mueve, y al irse lo
+   dejaba sobre un tono casi blanco. En Naviris, cuyo color es el blanco, la luz va más baja. */
+.red-tor .tb-logo .iris-logo stop.i-a { stop-color: #ffffff !important; } .red-tor .tb-logo .iris-logo stop.i-b { stop-color: color-mix(in srgb, #ffffff 92%, var(--marco)) !important; } .red-tor .tb-logo .iris-logo stop.i-c { stop-color: color-mix(in srgb, #ffffff 76%, var(--marco)) !important; }
+.red-tor.mono:not(.rojo) #vpn-cielo i { opacity: .4; }
+.red-tor:is(.light, .rosa) #private-badge { position: relative; }
+.red-tor:is(.light, .rosa) #private-badge::before { content: ""; position: absolute; z-index: -1; left: calc(-20px - var(--sidebar-w)); top: -20px; right: -20px; height: 238px; background: var(--vpn); pointer-events: none;
+  -webkit-mask: linear-gradient(to right, #000 calc(100% - 50px), transparent), linear-gradient(#000 48px, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(to right, #000 calc(100% - 50px), transparent), linear-gradient(#000 48px, transparent); mask-composite: intersect; }   /* hasta donde acaba el distintivo: las pestañas, sobre el marco claro */
+.red-tor body { position: relative; } .red-tor :is(#titlebar, #app-row) { position: relative; z-index: 1; }
+.red-tor #private-badge { gap: 7px; padding: 4px 12px; border-color: transparent; background: color-mix(in srgb, var(--text-strong) 10%, transparent); color: var(--text-strong); font-size: 12px; font-weight: 500; letter-spacing: .2px; white-space: nowrap; cursor: pointer; }
+.red-tor:is(.light, .rosa) #private-badge { background: rgba(0,0,0,.17); color: #ffffff; } .red-tor:is(.light, .rosa) #private-badge u { background: #ffffff; }
+.red-tor:is(.light, .rosa) #private-badge:hover { background: rgba(0,0,0,.26); }
+.red-tor #private-badge:hover { background: color-mix(in srgb, var(--text-strong) 16%, transparent); }
+#private-badge u { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vpn); }
+
+/* --- El icono de Espacios: un candado y un aro que gira de vez en cuando, con la punta redonda --- */
+.vpn-ico { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--vpn); background: color-mix(in srgb, var(--vpn) 20%, transparent); }
+.sb-btn .vpn-ico svg { display: block; width: 16px; height: 16px; }
+.vpn-ico i { position: absolute; inset: 0; }
+.vpn-ico i::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(transparent 10%, var(--vpn) 80%, var(--text-strong)); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2.6px), #000 calc(100% - 2.1px)); mask: radial-gradient(closest-side, transparent calc(100% - 2.6px), #000 calc(100% - 2.1px)); }
+.vpn-ico i::after { content: ""; position: absolute; left: 50%; top: 0; width: 2.4px; height: 2.4px; margin-left: -1.2px; border-radius: 50%; background: var(--text-strong); }
+.vpn-antes { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+
+/* --- El inicio: la ruta --- */
+#tor-inicio {
+  --tm-fondo: var(--hoja); --tm-tierra: color-mix(in srgb, var(--text) 11%, var(--hoja)); --tm-luz: color-mix(in srgb, var(--text) 40%, var(--hoja));
+  --tor-1: color-mix(in srgb, var(--text) 6%, var(--hoja)); --tor-2: color-mix(in srgb, var(--text) 13%, var(--hoja));
+  position: absolute; inset: 0; background: var(--hoja); color: var(--text); overflow: hidden;
+}
+:root:is(.light, .rosa) #tor-inicio { --tm-tierra: color-mix(in srgb, var(--text) 15%, var(--hoja)); }
+:where(#tor-inicio) :is(p, h1) { margin: 0; }
+:where(#tor-inicio) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+#tor-inicio :is(button, .tor-caja):focus-visible, #private-badge:focus-visible { outline: 2px solid var(--realce); outline-offset: 2px; }
+#tor-inicio .hidden, .tor-et[hidden] { display: none; }
+.tor-mundo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tor-titulo { position: absolute; left: 60px; top: 46px; isolation: isolate; }
+.tor-titulo::before { content: ""; position: absolute; z-index: -1; inset: -70px -90px; background: radial-gradient(closest-side, var(--hoja) 58%, transparent); pointer-events: none; }   /* el mapa se apaga detrás del título */
+#tor-inicio h1 { width: max-content; font: 600 40px/1.15 Manrope, "Inter Var", sans-serif; letter-spacing: -.03em; color: var(--text-strong); }
+.tor-texto { width: 300px; margin: 8px 0 0 2px !important; font-size: 15px; line-height: 1.5; color: var(--muted); }
+#tor-inicio .tor-boton { margin-top: 18px; height: 38px; padding: 0 20px; border-radius: 19px; background: var(--vpn); color: var(--vpn-fg); font-size: 14px; font-weight: 500; }
+.tor-et { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; padding: 8px 14px 9px; border-radius: 14px; background: var(--tor-2); line-height: 1.3; white-space: nowrap; opacity: 0; pointer-events: none; }
+.tor-et.ver { opacity: 1; transition: opacity .18s ease-out; }
+.tor-et b { font-size: 14.5px; font-weight: 500; color: var(--text-strong); } .tor-et span { font-size: 12.5px; color: var(--muted); }
+.tor-et.on { background: var(--vpn); } .tor-et.on :is(b, span) { color: var(--vpn-fg); }
+.tor-barra { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); display: flex; gap: 8px; width: min(700px, calc(100% - 40px)); }
+.tor-caja { flex: 1; min-width: 0; display: flex; align-items: center; height: 56px; padding: 0 8px 0 6px; border-radius: 28px; background: var(--tor-1); cursor: text; transition: background var(--dur-1) var(--ease); }
+.tor-caja:hover, .tor-caja:focus-within { background: color-mix(in srgb, var(--text) 9%, var(--hoja)); }
+#tor-inicio .tor-pais { flex: none; display: flex; align-items: center; gap: 10px; height: 44px; max-width: 46%; padding: 0 15px 0 17px; border-radius: 22px; background: var(--tor-2); font-size: 14.5px; font-weight: 500; color: var(--text-strong); }
+#tor-inicio .tor-pais:not(:disabled):hover { background: color-mix(in srgb, var(--text) 18%, var(--hoja)); }
+#tor-inicio .tor-pais:disabled { cursor: default; } .tor-pais:disabled :is(span, svg) { opacity: .6; }
+.tor-pais i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--vpn); } .tor-pais span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tor-pais svg, .tor-motor svg { flex: none; width: 13px; height: 13px; opacity: .55; }
+.tor-caja input { flex: 1; min-width: 0; height: 100%; padding: 0 12px 0 16px; border: 0; outline: 0; background: none; color: var(--text-strong); font: 400 15px/1 "Inter Var", system-ui, sans-serif; } .tor-caja input::placeholder { color: var(--muted); opacity: 1; }
+#tor-inicio .tor-motor { flex: none; display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px; border-radius: 20px; font-size: 13.5px; } #tor-inicio .tor-motor:hover { background: var(--tor-2); }
+#tor-inicio .tor-ir { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--vpn); color: var(--vpn-fg); } .tor-ir svg { width: 20px; height: 20px; }
+#tor-inicio .tor-ir:hover { background: color-mix(in srgb, var(--vpn) 86%, var(--text-strong)); }
+#tor-inicio .tor-que { position: absolute; right: 20px; bottom: 16px; padding: 5px 9px; border-radius: 9px; background: var(--hoja); font-size: 12.5px; color: var(--muted); } #tor-inicio .tor-que:hover { background: var(--tor-2); color: var(--text); }
+.tor-nota { position: absolute; right: 20px; bottom: 54px; width: min(380px, calc(100% - 40px)); padding: 18px 20px; border-radius: 18px; background: var(--menu-fondo); box-shadow: var(--elev-pop); font-size: 13.5px; line-height: 1.55; }
+.tor-nota p + p { margin-top: 10px; } .tor-nota .fino { font-size: 12px; color: var(--muted); }
+#tor-inicio .tor-enlace { margin-top: 10px; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
+.tor-tinte { position: absolute; width: 0; height: 0; }
+/* En una ventana pequeña */
+.chica .tor-titulo { left: 32px; top: 28px; } #tor-inicio.chica h1 { font-size: 30px; } .chica .tor-texto { width: 260px; margin-top: 6px !important; font-size: 13.5px; }
+.chica .tor-et { padding: 5px 11px 6px; border-radius: 12px; } .chica .tor-et b { font-size: 13px; } .chica .tor-et span { font-size: 11.5px; }
+.chica .tor-barra { bottom: 22px; } .chica .tor-que { bottom: auto !important; top: 14px; } .chica .tor-nota { bottom: auto; top: 50px; }
+/* Los países, en dos columnas para que la lista no tape la ventana entera. */
+.ctx-menu.tor-todos { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--filas), auto); min-width: 380px; }
+@media (prefers-reduced-motion: reduce) { .tor-et.ver, #vpn-sw::after, #menu-pop #vpn-sw { transition: none; } }

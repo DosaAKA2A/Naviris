@@ -118,7 +118,7 @@ async function muestraTraduccion(texto, x, arriba, abajo, wv, destino = settings
     const copiar = p.querySelector('.trad-copiar');
     copiar.disabled = false;
     copiar.addEventListener('click', () => {
-      navigator.clipboard.writeText(r.texto)
+      copiaTexto(r.texto)
         .then(() => { copiar.querySelector('span').textContent = 'Copiado'; })
         .catch(() => toast('No se pudo copiar'));
     });

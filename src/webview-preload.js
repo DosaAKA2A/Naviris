@@ -2,6 +2,9 @@
 // para capturar contraseñas al iniciar sesión y para autorrellenarlas después.
 // Se comunica con la interfaz de Naviris (host) mediante ipcRenderer.sendToHost.
 const { ipcRenderer, contextBridge, webFrame } = require('electron');
+// En la ventana con Tor los preload corren también en los marcos (tor/pagina-preload.js).
+// Este es solo de la página: en un marco se para aquí.
+if (typeof process === 'object' && process.isMainFrame === false) throw new Error('preload de la página: en los marcos no corre');
 
 // Los permisos que la página puede consultar, con el nombre que usa la web y el
 // que usa Electron (ver el repaso de piezas de Chromium más abajo).
@@ -372,9 +375,9 @@ try {
         try {
           // Un PermissionStatus de verdad hereda de EventTarget: hay webs que
           // le enganchan onchange y explotarían con un objeto plano.
-          var q = navigator.permissions.query.bind(navigator.permissions);
-          navigator.permissions.query = function (d) {
-            var nombre = d && d.name;
+          // Con un Proxy, y no una función nuestra: su texto sigue siendo «[native code]».
+          navigator.permissions.query = new Proxy(navigator.permissions.query, { apply: function (nativa, yo, args) {
+            var nombre = args[0] && args[0].name;
             if (nombre && Object.prototype.hasOwnProperty.call(permisos, nombre)) {
               var et = new EventTarget();
               et.name = nombre;
@@ -382,8 +385,8 @@ try {
               et.onchange = null;
               return Promise.resolve(et);
             }
-            return q(d);
-          };
+            return Reflect.apply(nativa, navigator.permissions, args);
+          } });
         } catch (e) { /* nada */ }
       } catch (e) { /* si algo falla, se queda como estaba */ }
     },

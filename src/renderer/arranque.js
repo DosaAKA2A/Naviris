@@ -5,6 +5,7 @@ loadToolAddons();
 
 /* Arranque */
 (async function init() {
+  if (IS_TOR) montaTor();
   migraFondoPorTema(); // antes de applyTheme(): el es quien aplica el fondo del tema
   settings = await window.navirisApp.getSettings();
   els.optPowersaver.checked = settings.powerSaver; els.optGpu.checked = settings.hardwareAcceleration; els.optAgent.checked = !!settings.agentMode; els.optUpdauto.checked = settings.updatesAuto !== false;
@@ -44,7 +45,8 @@ loadToolAddons();
   els.optSmartsearch.checked = settings.smartSearch !== false; els.optPasskeys.checked = settings.blockPasskeys !== false; els.optPeligros.checked = settings.avisoPeligros !== false;
   pintaAjustesNavegacion();
   const ab = await window.navirisApp.adblockGet(); els.navShield.classList.toggle('off', !ab.enabled);
-  if (IS_PRIVATE) { els.privateBadge.classList.remove('hidden'); els.privateBadge.innerHTML = window.icon('eye-slash') + '<span>Privado</span>'; }
+  if (IS_TOR) { els.privateBadge.classList.remove('hidden'); pintaTor(); }
+  else if (IS_PRIVATE) { els.privateBadge.classList.remove('hidden'); els.privateBadge.innerHTML = window.icon('eye-slash') + '<span>Privado</span>'; }
   // (el fondo ya lo puso applyTheme: cada tema recuerda el suyo)
   window.navirisApp.version().then((v) => { const el = document.getElementById('hub-version'); if (el) el.textContent = 'Naviris v' + v; });
   els.optRestore.checked = settings.restoreSession !== false;

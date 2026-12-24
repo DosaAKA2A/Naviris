@@ -39,14 +39,14 @@ async function abrirSitePop() {
   else { stp.secureTitle.textContent = 'Página local'; stp.secureSub.textContent = ''; }
   stp.cookieN.textContent = 'Contando…';
   sitePop.classList.remove('hidden');
-  const d = await window.navirisApp.siteData(tab.url, PARTITION);
+  const d = await window.navirisApp.siteData(tab.url, particionDeTab(tab));   // la suya: la de un contenedor, un espacio protegido o la de Tor
   stp.cookieN.textContent = d.ok ? (d.cookies === 1 ? '1 cookie de este sitio' : d.cookies + ' cookies de este sitio') : 'No disponible';
 }
 stp.lock.addEventListener('click', (e) => { e.stopPropagation(); sitePop.classList.contains('hidden') ? abrirSitePop() : cerrarSitePop(); });
 stp.close.addEventListener('click', cerrarSitePop);
 stp.clear.addEventListener('click', async () => {
   const tab = activeTab(); if (!tab || tab.kind !== 'web') return;
-  const r = await window.navirisApp.siteClear(tab.url, PARTITION);
+  const r = await window.navirisApp.siteClear(tab.url, particionDeTab(tab));
   if (r.ok) { toast('Cookies y datos del sitio borrados'); stp.cookieN.textContent = '0 cookies de este sitio'; try { tab.webview?.reload(); } catch { /* nada */ } }
   else toast('No se pudieron borrar los datos');
 });
@@ -87,7 +87,7 @@ document.addEventListener('click', (e) => {
 }, true);   // en captura: los botones que abren otro popover cortan la propagación y quedaban dos abiertos a la vez
 els.menuPop.addEventListener('click', (e) => {
   const a = e.target.closest('button')?.dataset.action; if (!a) return; els.menuPop.classList.add('hidden');
-  if (a === 'newtab') createTab(); if (a === 'newwindow') window.navirisApp.newWindow(); if (a === 'private') window.navirisApp.newPrivateWindow(); if (a === 'bookmarks') showBookmarkPage();
+  if (a === 'newtab') createTab(); if (a === 'newwindow') window.navirisApp.newWindow(); if (a === 'private') window.navirisApp.newPrivateWindow(); if (a === 'vpn' && !IS_TOR) abreVPN(); if (a === 'vpn-sw') { if (IS_TOR || vpnEstado) apagaVPN(); else abreVPN(); } if (a === 'bookmarks') showBookmarkPage();
   if (a === 'paleta') abrePaleta();
   if (a === 'borrar-datos') abreBorrarDatos();
   if (a === 'predeterminado') hacerPredeterminado();
@@ -112,16 +112,18 @@ els.optSmartsearch.addEventListener('change', async () => { settings = await win
 function pintaBuscador() {
   const sel = els.optBuscador, b = window.naviBuscadores;
   if (!sel.options.length) {
-    for (const [id, m] of Object.entries(b.BUSCADORES)) sel.add(new Option(m.nombre, id));
+    for (const [id, m] of b.lista(IS_TOR)) sel.add(new Option(m.nombre, id));
   }
-  sel.value = b.BUSCADORES[settings.buscador] ? settings.buscador : b.POR_DEFECTO;
+  sel.value = b.lista(IS_TOR).some(([id]) => id === settings.buscador) ? settings.buscador : b.POR_DEFECTO;
   els.urlbar.placeholder = 'Busca en ' + b.buscador(settings.buscador).nombre + ' o escribe una dirección';
+  if (IS_TOR) torPintaBuscador();
 }
-els.optBuscador.addEventListener('change', async () => {
-  settings = await window.navirisApp.setSettings({ buscador: els.optBuscador.value });
+async function ponBuscador(id) {
+  settings = await window.navirisApp.setSettings({ buscador: id });
   pintaBuscador();
   toast('Buscador: ' + window.naviBuscadores.buscador(settings.buscador).nombre);
-});
+}
+els.optBuscador.addEventListener('change', () => ponBuscador(els.optBuscador.value));
 els.optPreguntarDescargas.addEventListener('change', async () => {
   settings = await window.navirisApp.setSettings({ preguntarDescargas: els.optPreguntarDescargas.checked });
   toast(els.optPreguntarDescargas.checked ? 'Cada descarga preguntará dónde guardarse' : 'Las descargas van directas a Descargas');

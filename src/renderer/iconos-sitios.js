@@ -23,7 +23,8 @@ function escribeTiles() {
   store.set('naviris.tiles4', guardar);
 }
 let tilesPend = null;
-const saveTiles = () => { clearTimeout(tilesPend); tilesPend = setTimeout(escribeTiles, 1000); };
+// En una privada no se guarda: quedaba en el disco el nombre de cada web visitada (2026-12-24).
+const saveTiles = () => { if (IS_PRIVATE) return; clearTimeout(tilesPend); tilesPend = setTimeout(escribeTiles, 1000); };
 // Limpieza de lo que ya estaba guardado: los iconos enormes se tiran (se piden
 // de nuevo, ya reducidos, al usarlos) y la caché se poda al tope.
 {
@@ -93,14 +94,14 @@ function mejorIcono(lista) {
    icono de la primera que se visito (15/12, Nexo con el icono de IRIOS). */
 const iconoPagina = new Map();
 const raizDe = (url) => { try { return new URL(url).pathname.replace(/\/+$/, '') === ''; } catch { return false; } };
-async function getTile(url, iconUrl) {
+async function getTile(url, iconUrl, particion) {
   const host = hostOf(url); if (!host) return null;
   const c = tileCache[host];
   const fresca = (e) => e && Date.now() - e.ts < 14 * 864e5;
   if (iconUrl) {
     if (iconoPagina.has(iconUrl)) return iconoPagina.get(iconUrl);
     if (fresca(c) && c.propio && c.src === iconUrl) { iconoPagina.set(iconUrl, c); return c; }
-    const icon = await reduceIcono(await window.navirisApp.fetchFavicon(url, iconUrl));
+    const icon = await reduceIcono(await window.navirisApp.fetchFavicon(url, iconUrl, particion));
     if (!icon) return c || null;   // si el de la pagina falla, se deja el que habia
     const entry = { icon, color: await dominantColor(icon), ts: Date.now(), propio: true, src: iconUrl };
     iconoPagina.set(iconUrl, entry);
@@ -110,7 +111,7 @@ async function getTile(url, iconUrl) {
     return entry;
   }
   if (fresca(c)) return c;
-  const icon = await reduceIcono(await window.navirisApp.fetchFavicon(url));
+  const icon = await reduceIcono(await window.navirisApp.fetchFavicon(url, null, particion));
   if (!icon && c) return c;   // se guarda tambien sin icono: asi no se vuelve a pedir en cada visita
   const entry = { icon, color: icon ? await dominantColor(icon) : null, ts: Date.now(), propio: false };
   tileCache[host] = entry; saveTiles(); return entry;

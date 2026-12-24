@@ -38,7 +38,7 @@ function renderMedia() {
     const medida = document.createElement('span'); medida.textContent = m.w && m.h ? m.w + '×' + m.h : '';
     meta.append(tipo, medida);
     const dl = document.createElement('button'); dl.className = 'mi-dl'; dl.title = 'Descargar'; dl.innerHTML = window.icon('arrow-down-tray');
-    dl.addEventListener('click', (e) => { e.stopPropagation(); window.navirisApp.download(m.url, IS_PRIVATE); dl.innerHTML = window.icon('check'); card.classList.add('done'); toast('Descarga iniciada'); toggleDownloads(true); });
+    dl.addEventListener('click', (e) => { e.stopPropagation(); window.navirisApp.download(m.url, IS_PRIVATE, particionDeTab(activeTab() || {})); dl.innerHTML = window.icon('check'); card.classList.add('done'); toast('Descarga iniciada'); toggleDownloads(true); });
     card.append(thumb, meta, dl); card.addEventListener('click', () => createTab(m.url)); els.mpGrid.appendChild(card);
   }
 }
@@ -47,7 +47,7 @@ els.sbMedia.addEventListener('click', () => toggleMediaPanel());
 $('#mp-close').addEventListener('click', () => toggleMediaPanel(false));
 $('#mp-refresh').addEventListener('click', collectMedia);
 document.querySelectorAll('.mp-chip').forEach((chip) => chip.addEventListener('click', () => { document.querySelectorAll('.mp-chip').forEach((c) => c.classList.remove('active')); chip.classList.add('active'); mediaFilter = chip.dataset.filter; renderMedia(); }));
-els.mpAll.addEventListener('click', () => { const items = mediaItems.filter((m) => mediaFilter === 'all' || m.type === mediaFilter); if (!items.length) { toast('No hay recursos que descargar'); return; } items.forEach((m, i) => setTimeout(() => window.navirisApp.download(m.url, IS_PRIVATE), i * 150)); toast(`Descargando ${items.length} recursos…`); toggleDownloads(true); });
+els.mpAll.addEventListener('click', () => { const items = mediaItems.filter((m) => mediaFilter === 'all' || m.type === mediaFilter); if (!items.length) { toast('No hay recursos que descargar'); return; } items.forEach((m, i) => setTimeout(() => window.navirisApp.download(m.url, IS_PRIVATE, particionDeTab(activeTab() || {})), i * 150)); toast(`Descargando ${items.length} recursos…`); toggleDownloads(true); });
 
 /* ============ Panel de rendimiento ============
    Qué gasta CADA pestaña, no un total que no dice nada. Sale de

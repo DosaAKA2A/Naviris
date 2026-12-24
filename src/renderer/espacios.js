@@ -15,6 +15,7 @@ const espacioPorId = (id) => espacios.find((e) => e.id === id) || null;
 const espacioDeTab = (t) => (t && t.espacio ? espacioPorId(t.espacio) : null);
 // Un espacio bloqueado navega en SU sesión: ni cookies ni historial compartidos.
 const particionDeTab = (t) => {
+  if (IS_TOR) return t.particionTor || '';   // cada una la suya (renderer/tor.js)
   if (IS_PRIVATE) return PARTITION;   // la ventana privada no deja nada en disco, ni en un espacio
   if (t.contenedor) return t.contenedor.particion;
   const e = espacioDeTab(t);
@@ -191,6 +192,7 @@ function bloqueaEspacio(id) {
 
 function pintaEspacios() {
   if (!els.espPop || els.espPop.classList.contains('hidden')) return;
+  if (IS_TOR) { pintaEspaciosVPN(); return; }   // renderer/vpn.js
   const cuenta = (id) => tabs.filter((t) => (id === null ? !t.espacio : t.espacio === id)).length;
   els.espPop.innerHTML = '<div class="ep-tit">Espacios</div>';
 
@@ -232,6 +234,7 @@ function pintaEspacios() {
 
   fila(null);
   espacios.forEach(fila);
+  els.espPop.appendChild(vpnEnEspacios());
 
   const nuevoBtn = document.createElement('button');
   nuevoBtn.className = 'ep-nuevo';

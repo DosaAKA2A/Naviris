@@ -10,7 +10,7 @@ test('toda prueba que abre Naviris va en segundo plano y muda', () => {
   let vistas = 0;
   for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.js'))) {
     const js = fs.readFileSync(path.join(dir, f), 'utf8');
-    const lanza = js.split('\n').filter((l) => /spawn(Sync)?\((ELECTRON\w*|electron|exe,|require\('electron'\))/.test(l));
+    const lanza = js.split('\n').filter((l) => /spawn(Sync)?\((exe \|\| )?(ELECTRON\w*|electron|exe,|require\('electron'\))/.test(l));
     if (!lanza.length) continue;
     vistas++;
     assert.ok(js.includes("require('./callado.js')"), `${f}: falta require('./callado.js')`);

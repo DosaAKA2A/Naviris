@@ -59,6 +59,10 @@ test('$redirect= se sirve por el esquema propio y siempre con la misma URL', () 
   assert.match(a.sustituto, /^naviris-sustituto:\/\/r\/[0-9a-f]{18}$/);
   const b = adblock.check(pide('https://cebo.example/ad_status.js?x=1'), 'https://www.youtube.com/');
   assert.equal(b.sustituto, a.sustituto, 'el mismo recurso debe reutilizar su URL');
+  // Pero no entre sesiones ni entre webs: la web la lee con fetch().url y sería un número de serie.
+  const de = (x) => adblock.check(pide('https://cebo.example/ad_status.js'), 'https://www.youtube.com/', x).sustituto, privada = de('s1|uno.com');
+  assert.equal(de('s1|uno.com'), privada); assert.equal(new Set([a.sustituto, privada, de('s2|uno.com'), de('s1|dos.com')]).size, 4);
+  assert.deepEqual(adblock.sustituto(privada), adblock.sustituto(a.sustituto), 'con el mismo contenido');
   const s = adblock.sustituto(a.sustituto);
   assert.equal(s.mime, 'application/javascript');
   assert.ok(s.cuerpo instanceof Uint8Array && s.cuerpo.length > 0);

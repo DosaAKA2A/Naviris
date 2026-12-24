@@ -105,6 +105,7 @@ function ejecutaComando(cmd) {
   else if (cmd === 'new-tab') createTab();
   else if (cmd === 'new-window') window.navirisApp.newWindow();
   else if (cmd === 'new-private') window.navirisApp.newPrivateWindow();
+  else if (cmd === 'new-tor') abreVPN();
   // Ctrl+W y Ctrl+F4 no cierran las fijadas (decisión de Dosa): se cierran desde su menú.
   else if (cmd === 'close-tab') { const t = activeTab(); if (window.naviAtajos.cierraConAtajo(t)) closeTab(t.id); }
   else if (cmd === 'reopen-tab') reabrirCerrada();
@@ -120,8 +121,8 @@ function ejecutaComando(cmd) {
     else buscar(cmd === 'find-next', true);
   }
   else if (cmd === 'downloads') toggleDownloadsPage();
-  else if (cmd === 'history') toggleHistory();
-  else if (cmd === 'bookmark') els.navStar.click();
+  else if (cmd === 'history') { if (!IS_TOR) toggleHistory(); }
+  else if (cmd === 'bookmark') { if (!IS_TOR) els.navStar.click(); }
   else if (cmd === 'print') { try { activeWv()?.print(); } catch { /* nada */ } }
   else if (cmd === 'save-page') { const wv = activeWv(); if (wv) { try { window.navirisApp.guardaPagina(wv.getWebContentsId()); } catch { /* aún sin montar */ } } }
   else if (cmd === 'view-source') { const t = activeTab(); if (t?.kind === 'web' && /^https?:/i.test(t.url)) createTab('view-source:' + t.url, true, t.contenedor, t.id); }

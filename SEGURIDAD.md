@@ -198,3 +198,25 @@ defensa real ahí es no tener el equipo comprometido.
 Escribe a **studio.iris2026@gmail.com**. Si es algo que pueda afectar a datos de
 otras personas, cuéntalo en privado primero y danos margen para publicar el
 arreglo.
+
+## La ventana con la red Tor (2026-12-24)
+
+Regla de Dosa: «NADA se nos puede escapar». Lo que no se pueda demostrar que sale por Tor se queda apagado.
+
+**Es otro Naviris.** `src/tor/lanza.js` arranca una segunda instancia con `--ventana-tor`, en una carpeta de perfil que se borra al cerrar. No comparte nada con el Naviris de siempre: ni historial, ni cuentas, ni contraseñas, ni addons. Brave lo hace en el mismo navegador porque modifica Chromium; en Electron no se puede, y desde fuera se escapan cosas (un `<link rel="dns-prefetch">` pregunta al DNS de casa aunque la sesión lleve proxy).
+
+**Todo cerrado de fábrica** (`src/tor/modo.js`). El proxy del proceso es una dirección en la que no hay nadie, no hay DNS, no hay QUIC, y Node solo puede hablar con Tor y lanzar su `tor.exe`. Lo que se olvide falla; no sale.
+
+**Solo las pestañas salen**, por el puente (`src/tor/puente.js`), y solo después de comprobar que Chromium las manda ahí para cualquier dirección (`src/tor/sesiones.js`). El puente corta lo que no vaya cifrado, la red de casa y todo lo que llegue si Tor no está. Cada pestaña nueva tiene su sesión y su IP.
+
+**Google** (`src/tor/google.js`), el buscador de fábrica, frena a muchos servidores de Tor. En automático, las pestañas que están en Google salen por servidores de Estados Unidos, donde casi no pasa, cada pestaña por uno; con un país elegido, por los de ese país. Si aun así pide captcha se cambia de servidor hasta tres veces, y luego decide la persona. Sigue siendo Tor de principio a fin: solo cambia cuál es el último servidor. Lo que otras webs lleven de Google va con esas webs.
+
+**El país es el que dice.** Al elegir uno, `src/tor/comprueba.js` pregunta por Tor a una web pública (ifconfig.co o iplocate.io) desde dónde se ven varias salidas, y solo se usan las que coinciden. La consulta no lleva nada de la persona ni comparte camino con sus pestañas. `node test/tor/paises.js` lo revisa entero.
+
+**El programa de Tor** (`src/tor/instala.js`) se baja de torproject.org y solo se ejecuta si su huella es la escrita en el código. Al cambiar de versión hay que comprobar la firma del Proyecto Tor.
+
+**Antes de publicar, siempre:** `npm run test:tor`. Abre una página trampa con 22 formas de saltarse el proxy y lo mira desde Chromium, desde Windows y desde fuera; y mata Tor a mitad de una navegación. Con una sola fuga, no se publica.
+
+**Lo que no promete:** anonimato total. Quien entre en una cuenta se identifica ante esa web, el operador ve que se usa Tor, y otros navegadores no igualan las protecciones del navegador oficial de Tor.
+
+**La ventana privada de siempre** se arregló a la vez: guardaba en el disco el nombre de cada web visitada (caché de iconos), se lo preguntaba a Google desde la sesión normal, y las cuentas abiertas seguían vivas hasta cerrar Naviris. Lo vigila `test/e2e/privada.e2e.js`.

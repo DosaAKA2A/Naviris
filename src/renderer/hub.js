@@ -48,6 +48,7 @@ function remideListas() {
   }
 }
 function renderHub() {
+  if (IS_TOR) { pintaTor(); return; }   // ahí no hay widgets: pedirían cosas por fuera de Tor
   renderDock();
   els.widgetGrid.innerHTML = '';
   // Las pastillas de la esquina DUPLICAN widgets: con el widget presente en el
@@ -337,6 +338,7 @@ function buildSearch() {
   const form = document.createElement('form'); form.id = 'hub-search';
   form.innerHTML = `<span class="g-ico">${window.icon('magnifying-glass')}</span><input id="hub-search-input" type="text" spellcheck="false" placeholder="Buscar en Google" /><kbd title="Presiona / para buscar">/</kbd>`;
   form.addEventListener('submit', (e) => { e.preventDefault(); const inp = form.querySelector('input'); navigateActive(inp.value); inp.value = ''; });
+  barraEntera(form, form.querySelector('input'));
   return form;
 }
 // "/" enfoca el buscador del hub (como en GitHub o YouTube), si no estás escribiendo
@@ -365,7 +367,7 @@ let relojTimer = setInterval(tickClock, 10000);   // se apaga con el hub oculto 
    Ahora solo existen con el hub a la vista: se apagan al cambiar a una página
    o a otra pestaña y al minimizar, y vuelven con una lectura inmediata. Se
    vigila la clase del propio #hub (no hay que tocar cada sitio que lo enseña). */
-function hubSeVe() { return els.hub.classList.contains('active') && !document.hidden; }
+function hubSeVe() { return !IS_TOR && els.hub.classList.contains('active') && !document.hidden; }
 function relojHub(t, fn, ms) { clearInterval(t); return hubSeVe() ? setInterval(fn, ms) : null; }
 let hubVisto = null;
 function vigilaHub() {

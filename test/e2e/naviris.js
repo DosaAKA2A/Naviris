@@ -69,10 +69,11 @@ async function conecta(urlWs) {
 // `de`: el perfil de otra prueba, cerrada con cierra(true), para volver a abrirlo.
 async function arranca(extra = [], antes = [], de = null) {
   const perfil = de || fs.mkdtempSync(path.join(os.tmpdir(), 'naviris-e2e-'));
-  const proc = spawn(require('electron'), [...antes, '.', `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, SIN_X, MUDO, ...extra], { cwd: RAIZ, stdio: 'ignore', env: { ...process.env, NAVIRIS_SIN_LISTAS: '1' } });
+  const exe = process.env.NAVIRIS_EXE;   // para probar el empaquetado: NAVIRIS_EXE=…/win-unpacked/Naviris.exe
+  const proc = spawn(exe || require('electron'), [...antes, ...(exe ? [] : ['.']), `--remote-debugging-port=${PUERTO}`, `--user-data-dir=${perfil}`, SIN_X, MUDO, ...extra], { cwd: RAIZ, stdio: 'ignore', env: { ...process.env, NAVIRIS_SIN_LISTAS: '1' } });
   const t = await hasta(async () => (await lista()).find((x) => x.type === 'page' && /index\.html/.test(x.url)), 40000);
   const ui = await conecta(t.webSocketDebuggerUrl);
-  await hasta(() => ui.evalua('typeof createTab === "function" && Array.isArray(tabs)'));
+  await hasta(() => ui.evalua('typeof createTab === "function" && Array.isArray(tabs) && tabs.length > 0'));   // con su primera pestaña: antes, el inicio se ponía delante de lo que abriera la prueba
 
   // Abre una pestaña con la página de prueba servida en `url`. `rutas` es una lista
   // [patrón de URL, () => { cuerpo, tipo }]: todo lo que pida la página y case con

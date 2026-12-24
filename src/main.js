@@ -16,10 +16,21 @@ if (process.env.NAVIRIS_SEGUNDO_PLANO === '1') {
   let n = 0;
   P.show = function () { this.setSkipTaskbar(true); this.setPosition(-30000, -30000 + 1500 * (n++ % 12)); muestra.call(this); };
   P.showInactive = P.show;
-  for (const m of ['focus', 'maximize', 'moveTop', 'restore', 'flashFrame']) P[m] = function () {};
+  for (const m of ['focus', 'maximize', 'moveTop', 'restore', 'flashFrame', 'setAlwaysOnTop']) P[m] = function () {};
 }
 const path = require('path');
 const fs = require('fs');
+/* La ventana con Tor es otro Naviris (ver tor/modo.js): aquí se cierra todo antes de
+   cargar nada más. Con MODO_TOR a null, este archivo es el Naviris de siempre. */
+const torModo = require('./tor/modo');
+const MODO_TOR = torModo.leeModo(require('./abrir-desde-fuera').opcionesPropias(process.argv, process.defaultApp));
+const torCierre = MODO_TOR && torModo.cierraNode({ programa: path.join(require('./tor/instala').carpetaDe(MODO_TOR.base), 'tor.exe') });
+if (MODO_TOR) {
+  torModo.cierraChromium(app);
+  torModo.cierraElectron({ shell, net, clipboard, ClipboardItem: require('electron').ClipboardItem });
+  process.env.NAVIRIS_SIN_LISTAS = '1';
+}
+let ventanaTor = null;   // las piezas de dentro (tor/ventana.js), cuando la app está lista
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const braveAdblock = require('./adblock');
@@ -62,9 +73,14 @@ const http = require('http');
 // de addons instalados y activos: un XSS no puede inventarse un script.
 // registerSchemesAsPrivileged tiene que ir ANTES de que la app esté lista.
 const ADDON_SCHEME = 'naviris-addon';
+/* Con Tor, ninguno con nombre: una web sabe si un esquema existe (new URL('naviris://x/').origin)
+   y eso la dejaba ver, con una línea, que el navegador es Naviris. El de la interfaz lleva un
+   nombre al azar en cada arranque y los otros dos no se registran (2026-12-24). */
+if (MODO_TOR) protocolo.usaEsquema('n' + require('crypto').randomBytes(8).toString('hex'));
 protocol.registerSchemesAsPrivileged([
   // La interfaz y el splash (ver protocolo.js).
   { scheme: protocolo.ESQUEMA, privileges: protocolo.PRIVILEGIOS },
+  ...(MODO_TOR ? [] : [
   { scheme: ADDON_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
   /* Sustitutos del bloqueador (`$redirect=`), ver adblock.js. Los pide la
      PÁGINA (un <script>, un fetch, un vídeo), así que el esquema necesita lo
@@ -76,10 +92,11 @@ protocol.registerSchemesAsPrivileged([
      mismo que consiguen los recursos de una extensión como uBlock. Lo único
      que sirve este esquema son esos recursos fijos, sin nada de la persona. */
   { scheme: braveAdblock.ESQUEMA_SUSTITUTOS, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, bypassCSP: true } }
+  ])
 ]);
 
 // El perfil de la v1, con el nombre viejo, pasa a ser el de Naviris (ver migraciones.js).
-try { migraCarpetaV1(app.getPath('appData')); } catch (e) { console.log('[Naviris] No se pudo migrar el perfil:', e.message); }
+if (!MODO_TOR) try { migraCarpetaV1(app.getPath('appData')); } catch (e) { console.log('[Naviris] No se pudo migrar el perfil:', e.message); }
 
 // ---------- Rutas de binarios (yt-dlp / ffmpeg / deno) ----------
 // Desde v2.2.3 los binarios NO van en el instalador (~100 MB menos): se
@@ -512,6 +529,7 @@ function escribeSeguro(ruta, texto) {
 }
 
 function saveSettings(s) {
+  if (MODO_TOR) return;   // ahí los ajustes valen en memoria: «No dormir nunca wikipedia.org» escribía el nombre de la web
   try {
     fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
     escribeSeguro(settingsPath(), JSON.stringify(s, null, 2));
@@ -580,7 +598,7 @@ if (!settings.hardwareAcceleration) app.disableHardwareAcceleration();
 // ---------- Modo agente: Chrome DevTools Protocol en localhost ----------
 // NAVIRIS_CDP_PORT solo sirve para las builds de prueba: con el Naviris del
 // usuario en modo agente ocupando el 9223, otra instancia no podía escuchar.
-if (settings.agentMode) app.commandLine.appendSwitch('remote-debugging-port', process.env.NAVIRIS_CDP_PORT || '9223');
+if (settings.agentMode && !MODO_TOR) app.commandLine.appendSwitch('remote-debugging-port', process.env.NAVIRIS_CDP_PORT || '9223');
 
 // ---------- Rendimiento y seguridad ----------
 // (Se quitó renderer-process-limit: limitaba procesos y debilitaba el aislamiento
@@ -591,12 +609,12 @@ if (settings.agentMode) app.commandLine.appendSwitch('remote-debugging-port', pr
 // FluentScrollbar+FluentOverlayScrollbar: scrollbars finos estilo Windows 11 que se
 //  ocultan solos y se adaptan al tema de la página, en la UI y en todas las webs
 //  (los sitios con scrollbar propio por CSS conservan el suyo).
-app.commandLine.appendSwitch('enable-features', 'BackForwardCache,ReduceUserAgent,MemoryPurgeOnFreeze,FluentScrollbar,FluentOverlayScrollbar');
+app.commandLine.appendSwitch('enable-features', ['BackForwardCache', 'ReduceUserAgent', 'MemoryPurgeOnFreeze', 'FluentScrollbar', 'FluentOverlayScrollbar', ...(MODO_TOR ? torModo.RASGOS.enciende : [])].join(','));
 // FedCm: Chromium en Electron expone la API FedCM pero sin la interfaz del diálogo,
 //  así que navigator.credentials.get({identity}) ("Iniciar sesión con Google" en
 //  webs de terceros) fallaba siempre con "Error retrieving a token". Apagada, los
 //  proveedores caen al flujo de ventana emergente/redirección, que sí funciona.
-app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,FedCm');
+app.commandLine.appendSwitch('disable-features', ['CalculateNativeWinOcclusion', 'FedCm', ...(MODO_TOR ? torModo.RASGOS.apaga : [])].join(','));
 // AutoLoot: evita que Chromium suspenda el vídeo/temporizadores de pestañas en segundo
 // plano, para que el tiempo de drops siga contando aunque la pestaña no esté visible.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -624,11 +642,17 @@ const AD_HOSTS = [
 let blockedCount = 0;
 const hostMatches = (host, domain) => host === domain || host.endsWith('.' + domain);
 
-function isWhitelisted(referrer) {
+/* Lo que se permite desde una ventana privada (anuncios o emergentes de una web) vale
+   mientras haya una abierta y no se escribe: en los ajustes quedaba para siempre el nombre
+   de la web, y la lista del bloqueador además viaja con la cuenta (2026-12-24). */
+const soloPrivada = { sitios: new Set(), emergentes: new Set() };
+
+// `ses`: la sesión de la página; lo permitido en una privada no cuenta en la normal.
+function isWhitelisted(referrer, ses = null) {
   if (!referrer) return false;
   try {
-    const host = new URL(referrer).hostname;
-    return settings.adblockWhitelist.some((d) => hostMatches(host, d));
+    const host = new URL(referrer).hostname, casa = (d) => hostMatches(host, d);
+    return settings.adblockWhitelist.some(casa) || (!!ses && !ses.isPersistent() && [...soloPrivada.sitios].some(casa));
   } catch { return false; }
 }
 
@@ -639,7 +663,9 @@ function paginaDe(details) {
 }
 
 function broadcast(channel, payload) {
-  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(channel, payload);
+  // Las descargas de una privada, solo a las privadas: la normal enseñaba su nombre y de dónde venían.
+  const discreta = !!payload && payload.privada === true;
+  for (const w of BrowserWindow.getAllWindows()) if (!discreta || esVentanaPrivada(w.webContents)) w.webContents.send(channel, payload);
 }
 
 // ---------- Descargas ----------
@@ -808,7 +834,8 @@ function registerDownloadItem(item, sourceUrl, enHistorial = true, ses = null, w
     state: 'progressing',
     paused: espera,
     kind: 'file',
-    source: sourceUrl || item.getURL()
+    source: sourceUrl || item.getURL(),
+    privada: !!ses && !ses.isPersistent()
   };
   // 'varias': espera el permiso del sitio; 'peligrosa': espera que la conserves.
   // `wc`: la pestaña que la bajó, para avisar en su ventana.
@@ -898,6 +925,7 @@ const YT_AD_PATHS = ['/pagead/', '/api/stats/ads', '/ptracking'];
    abajo), y accounts.youtube.com es inicio de sesión, así que se queda fuera. */
 const UA_ELECTRON = app.userAgentFallback;
 const esDeYouTube = (url) => {
+  if (MODO_TOR) return false;   // ahí nadie se llama Naviris: el mismo navegador para todas las webs
   let h = '';
   try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) return false; h = u.hostname.toLowerCase(); } catch { return false; }
   if (h === 'accounts.youtube.com') return false;
@@ -1013,7 +1041,7 @@ ipcMain.on('preload:arranque', (e, permisos) => {
     const guardado = origen ? settings.permissions[origen + '|' + permiso] : undefined;
     estados[permiso] = guardado === 'allow' ? 'allow' : guardado === 'block' ? 'block' : 'prompt';
   }
-  const bloqueo = !!settings.adblockEnabled && /^https?:/i.test(url) && !isWhitelisted(url);
+  const bloqueo = !!settings.adblockEnabled && /^https?:/i.test(url) && !isWhitelisted(url, e.sender.session);
   const { scriptlets, genericos } = bloqueo ? braveAdblock.arranqueDe(url) : { scriptlets: '', genericos: false };
   e.returnValue = { hints: UA_CH, idiomas: idiomasLista(), passkeys: !!settings.blockPasskeys, permisos: estados, bloqueo, scriptlets, genericos };
 });
@@ -1026,7 +1054,7 @@ ipcMain.on('preload:arranque', (e, permisos) => {
 ipcMain.handle('adblock:genericos', (e, clases, ids) => {
   let url = '';
   try { url = e.senderFrame.url || ''; } catch { /* nada */ }
-  if (!settings.adblockEnabled || !/^https?:/i.test(url) || isWhitelisted(url)) return [];
+  if (!settings.adblockEnabled || !/^https?:/i.test(url) || isWhitelisted(url, e.sender.session)) return [];
   const limpia = (a) => (Array.isArray(a) ? a : []).filter((x) => typeof x === 'string' && x.length && x.length < 200).slice(0, 5000);
   return braveAdblock.genericosPara(url, limpia(clases), limpia(ids));
 });
@@ -1076,13 +1104,14 @@ function httpsDe(ses) {
 function antesDeNavegar(ses, details, callback) {
   const limpia = settings.limpiaEnlaces !== false ? limpiaAlNavegar(details.webContentsId, details.url) : null;
   const sigue = (url) => { if (olvido.hay()) olvido.apunta(particionDeSesion(ses), url || details.url); callback(url ? { redirectURL: url } : {}); };
-  if (settings.httpsPrimero === false) return sigue(limpia);
+  if (settings.httpsPrimero === false || MODO_TOR) return sigue(limpia);   // con Tor ya va siempre por https
   const r = httpsDe(ses).sube(limpia || details.url, { pestana: details.webContentsId, salto: saltosPrincipales.get(details.webContentsId), pedida: details.url });
   if (r && r.then) r.then((url) => sigue(url || limpia), () => sigue(limpia)); else sigue(r || limpia);
 }
 const paraCopiar = (url) => (settings.limpiaEnlaces !== false ? enlacesLimpios.limpia(url) : url);
 
-function setupSession(ses) {
+// `particionTor`: la sesión es de una pestaña de la ventana con Tor.
+function setupSession(ses, particionTor = null) {
   // UA de Chrome puro para navegar: el UA por defecto lleva los tokens
   // "Naviris/x" y "Electron/x", y los sitios que husmean el navegador no lo
   // reconocen: Spotify, por ejemplo, servía su reproductor degradado de móvil
@@ -1147,7 +1176,8 @@ function setupSession(ses) {
   // origen pasa a 'null' y hay peticiones que viajan con credenciales; con un
   // '*' a secas el fetch/XHR fallaría y la web vería el hueco. El contenido son
   // recursos fijos (noop.js, un gif de 1x1...), nada que proteger.
-  try {
+  const sello = crypto.randomBytes(6).toString('hex') + '|';   // ver urlDeSustituto en adblock.js
+  if (!particionTor) try {
     ses.protocol.handle(braveAdblock.ESQUEMA_SUSTITUTOS, (req) => {
       const s = braveAdblock.sustituto(req.url);
       if (!s) return new Response('', { status: 404 });
@@ -1158,6 +1188,12 @@ function setupSession(ses) {
     });
   } catch (e) { console.log('[Naviris] Sin esquema de sustitutos en esta sesión:', e.message); }
   ses.webRequest.onBeforeRequest((details, callback) => {
+    // En la ventana con Tor, lo primero: solo https, y se apunta de qué web es (tor/sesiones.js).
+    if (particionTor) {
+      const r = ventanaTor ? ventanaTor.filtra(particionTor, details) : { cancel: true };
+      if (r && r.then) return r.then((x) => callback(x || {}), () => callback({ cancel: true }));
+      if (r) return callback(r);
+    }
     // Va antes que nada: no depende del bloqueador (ver archivos-locales.js).
     if (archivosLocales.corta(details)) return callback({ cancel: true });
     /* Webs peligrosas (ver peligros.js): tampoco dependen del bloqueador. La
@@ -1184,7 +1220,7 @@ function setupSession(ses) {
     const pagina = paginaDe(details);
     if (details.resourceType === 'mainFrame') paginaPedida.set(details.webContentsId, details.url);   // ver certificados.js
     if (details.resourceType === 'mainFrame' && details.method === 'GET') return antesDeNavegar(ses, details, callback);
-    if (!settings.adblockEnabled || details.resourceType === 'mainFrame' || isWhitelisted(pagina)) {
+    if (!settings.adblockEnabled || details.resourceType === 'mainFrame' || isWhitelisted(pagina, ses)) {
       return callback({});
     }
     const u = details.url;
@@ -1239,7 +1275,7 @@ function setupSession(ses) {
        y para ese script hay decenas de reglas `$redirect=noopjs` en las webs que
        comprueban si cargó: cortarlo a pelo es justo lo que les delata el
        bloqueador. Si el motor aún no está listo, decide el respaldo de abajo. */
-    const brave = braveAdblock.check(details, pagina);
+    const brave = braveAdblock.check(details, pagina, sello + dominioDeUrl(pagina));
     if (brave !== null) {
       if (brave.bloquear) {
         blockedCount++;
@@ -1251,7 +1287,8 @@ function setupSession(ses) {
            bloqueador (a un usuario le paró la reproducción con su cuenta).
            La redirección va al esquema propio de los sustitutos y no a un
            data: URL, que Electron no sigue (ver adblock.js). */
-        if (brave.sustituto) return callback({ redirectURL: brave.sustituto });
+        // Con Tor se corta sin más: la web leía ahí el nombre del esquema, y con él que esto es Naviris.
+        if (brave.sustituto && !particionTor) return callback({ redirectURL: brave.sustituto });
         return callback({ cancel: true });
       }
       // `$removeparam`: la misma petición sin los parámetros de rastreo.
@@ -1303,6 +1340,7 @@ function setupSession(ses) {
         && details.webContentsId && esMuroWaf(details)) {
       rompeBucleWaf(details).catch(() => { /* nada */ });
     }
+    if (particionTor && ventanaTor) ventanaTor.respuesta(particionTor, details);   // ¿no deja entrar por la VPN? (tor/bloqueo.js)
     if (!CORS_OPEN.some((d) => hostMatches(host, d))) return cb({});
     const headers = { ...details.responseHeaders };
     for (const k of Object.keys(headers)) if (/^access-control-allow-(origin|methods|headers)$/i.test(k)) delete headers[k];
@@ -1407,7 +1445,7 @@ function setupSession(ses) {
      donde acababas de entrar. Se fuerza el volcado cada pocos minutos y al
      salir, que es barato y evita justo ese susto. */
   const vuelca = () => { try { ses.cookies.flushStore(); } catch { /* nada */ } };
-  setInterval(vuelca, 3 * 60 * 1000);
+  if (!particionTor) setInterval(vuelca, 3 * 60 * 1000);
 
   /* Sesiones que sobreviven al cierre: ver sesiones.js. Solo con "Continuar
      donde lo dejaste", que es su significado. */
@@ -1421,8 +1459,8 @@ function setupSession(ses) {
   }
   // Lo espera el único before-quit (ver alSalir). La privada vive en memoria:
   // convertir sus cookies no serviría de nada.
-  alSalir.push(async () => { vuelca(); if (ses.isPersistent()) await conservaSesiones(); });
-  ses.cookies.on('changed', (() => {
+  if (!particionTor) alSalir.push(async () => { vuelca(); if (ses.isPersistent()) await conservaSesiones(); });
+  if (!particionTor) ses.cookies.on('changed', (() => {
     let t = null;
     return () => { clearTimeout(t); t = setTimeout(vuelca, 20000); };   // agrupado: no en cada cookie
   })());
@@ -1442,7 +1480,7 @@ function originOf(url) { try { return new URL(url).origin; } catch { return ''; 
 // Pregunta en la barra de permisos; con «Recordar», la respuesta queda en 'origen|permiso'.
 function preguntaPermiso(wc, origin, permission, callback, mediaTypes = []) {
   const id = 'perm' + (++permSeq);
-  permPending.set(id, { callback, key: origin + '|' + permission });
+  permPending.set(id, { callback, key: origin + '|' + permission, privada: !!wc && !wc.isDestroyed() && !wc.session.isPersistent() });
   // Si la pestaña se cierra sin contestar, la petición no se queda colgada.
   wc?.once('destroyed', () => { const p = permPending.get(id); if (p) { permPending.delete(id); p.callback(false); } });
   // Solo a la ventana de la pestaña que pregunta: antes salía en todas, también
@@ -1484,7 +1522,8 @@ ipcMain.on('perm:respond', soloUI((_e, r) => {
   if (!pend) return;
   permPending.delete(id);
   const allow = decision === 'allow';
-  if (remember) { settings.permissions[pend.key] = allow ? 'allow' : 'block'; saveSettings(settings); }
+  // Desde una privada no se recuerda: quedaría escrito en qué web se estuvo.
+  if (remember && !pend.privada) { settings.permissions[pend.key] = allow ? 'allow' : 'block'; saveSettings(settings); }
   pend.callback(allow);
 }));
 ipcMain.handle('perm:list', soloUI(() => settings.permissions));
@@ -1681,7 +1720,7 @@ function rutaIconoApp() {
   catch (e) { console.log('[Naviris] Icono del tema no disponible:', e && e.message); return undefined; }
 }
 function iconoAccesos() {
-  if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return;
+  if (MODO_TOR || process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return;   // los accesos los lleva el Naviris de siempre
   const roaming = app.getPath('appData');
   try {
     iconoApp.cambiaAccesos({
@@ -1795,6 +1834,7 @@ function abreDestinos(destinos) {
   }
   if (uiMontada.has(win.id)) for (const url of destinos) win.webContents.send('tab:open-url', { url, background: false });
   else urlPendiente.set(win.id, [...(urlPendiente.get(win.id) || []), ...destinos.map((url) => ({ url, contenedor: null }))]);
+  if (vpn && vpn.tapa(win)) { vpn.vuelve(); return; }   // estaba en la VPN: el enlace se abre fuera de ella
   // Durante el splash la ventana aún no se ve: se enseñará ella sola al montarse.
   if (win.isVisible()) { if (win.isMinimized()) win.restore(); win.focus(); }
 }
@@ -1812,11 +1852,13 @@ app.on('second-instance', (_e, _argv, _cwd, datos) => {
   // abierta; si solo quedan privadas, abre una normal.
   const win = [...normales].pop();
   if (!win) createWindow();
+  else if (vpn && vpn.tapa(win)) vpn.alFrente();
   else if (win.isVisible()) { if (win.isMinimized()) win.restore(); win.focus(); }
 });
 /* Enlace: el móvil y los demás ordenadores de la cuenta (ver enlace-escritorio.js) */
 let enlaceMontado = null;
 app.whenReady().then(() => {
+  if (MODO_TOR) return;
   enlaceMontado = require('./enlace-escritorio').monta({
     app, ipcMain, soloUI, winOf, safeStorage, webContents, dialog, Notification: require('electron').Notification, powerMonitor: require('electron').powerMonitor,
     archivo: path.join(app.getPath('userData'), ARCHIVOS + 'enlace.json'), escribe: escribeSeguro,
@@ -1833,7 +1875,7 @@ ipcMain.on('ui:listo', soloUI((e) => {
   // o lo que llegó de fuera mientras arrancaba.
   const suya = BrowserWindow.fromWebContents(e.sender);
   if (suya) {
-    uiMontada.add(suya.id);
+    uiMontada.add(suya.id); suya.emit('ui-lista');
     for (const { url, contenedor } of urlPendiente.get(suya.id) || []) e.sender.send('tab:open-url', { url, background: false, contenedor });
     urlPendiente.delete(suya.id);
   }
@@ -1848,11 +1890,21 @@ ipcMain.on('ui:listo', soloUI((e) => {
 // Las únicas sesiones en las que puede vivir una web dentro de Naviris.
 const esParticionDeNaviris = (p) => p === PART_NORMAL || p === PART_PRIVATE || /^persist:(cont|esp)-[a-z0-9]{1,24}$/.test(String(p || ''));
 
+const privadas = new Set();
+async function olvidaPrivada() {
+  soloPrivada.sitios.clear(); soloPrivada.emergentes.clear();
+  for (const [id, d] of downloads) if (d.meta.privada) { if (d.meta.state === 'progressing' && d.item) { try { d.item.cancel(); } catch { /* ya acabó */ } } downloads.delete(id); }
+  const ses = session.fromPartition(PART_PRIVATE);
+  for (const f of ['closeAllConnections', 'clearStorageData', 'clearCache', 'clearAuthCache', 'clearHostResolverCache', 'clearSharedDictionaryCache']) await ses[f]().catch(() => { /* nada que borrar */ });
+  await ses.clearCodeCaches({}).catch(() => { /* nada */ });
+}
 function createWindow(isPrivate = false, conSplash = false, sacada = false) {
+  // Con Tor hay UNA: con dos, el país de una pisaba el de la otra y al cerrar una seguían vivas sus cuentas.
+  if (MODO_TOR) { isPrivate = true; const ya = [...ordenVentanas].find((w) => !w.isDestroyed()); if (ya) { if (ya.isMinimized()) ya.restore(); ya.show(); ya.focus(); return ya; } }
   const win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 900, minHeight: 560,
     frame: false, show: false, backgroundColor: '#0a0a0c',
-    title: isPrivate ? 'Naviris — Privado' : 'Naviris', icon: rutaIconoApp(),
+    title: MODO_TOR ? 'Naviris' : isPrivate ? 'Naviris — Privado' : 'Naviris', icon: rutaIconoApp(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       webviewTag: true, contextIsolation: true, nodeIntegration: false, spellcheck: false
@@ -1862,7 +1914,7 @@ function createWindow(isPrivate = false, conSplash = false, sacada = false) {
   win.webContents.on('will-attach-webview', (e, webPreferences, params) => {
     // Un <webview> sin partición de Naviris caería en la sesión por defecto (la de
     // la interfaz), sin bloqueador ni control de permisos: no se monta.
-    if (!esParticionDeNaviris(params.partition)) { e.preventDefault(); return; }
+    if (MODO_TOR ? !(ventanaTor && ventanaTor.sesiones.lista(params.partition)) : !esParticionDeNaviris(params.partition)) { e.preventDefault(); return; }
     preparaBloqueo();   // antes de su primera petición, por si la web llega antes que el arranque
     // Las webs nunca se cargan sin la política del mismo origen, diga lo que diga el elemento.
     webPreferences.webSecurity = true;
@@ -1870,7 +1922,7 @@ function createWindow(isPrivate = false, conSplash = false, sacada = false) {
     webPreferences.sandbox = true;
     webPreferences.contextIsolation = true;
     webPreferences.nodeIntegration = false;
-    webPreferences.nodeIntegrationInSubFrames = false;
+    webPreferences.nodeIntegrationInSubFrames = !!MODO_TOR;   // no es Node (sandbox): es que el preload de Tor corra también en los marcos
     // Ni en los workers de la página (GHSA-9qh4-3jw8-366w: hasta Electron 42.9.2 un
     // <webview> podía pedirlo aunque la interfaz no lo tuviera).
     webPreferences.nodeIntegrationInWorker = false;
@@ -1921,6 +1973,7 @@ function createWindow(isPrivate = false, conSplash = false, sacada = false) {
   // (NAV-IA-09); el renderer la reconoce por la URL, igual que private=1.
   const query = {};
   if (isPrivate) query.private = '1';
+  if (MODO_TOR) { query.tor = '1'; if (MODO_TOR.tema) query.tema = MODO_TOR.tema; }
   if (sacada) query.sacada = '1';
   if (!isPrivate && PART_NORMAL !== PART_NAVIRIS) query.particion = PART_NORMAL;
   win.loadURL(protocolo.url('index.html', query));
@@ -1951,13 +2004,17 @@ function createWindow(isPrivate = false, conSplash = false, sacada = false) {
     ventanaEsperandoUI = win;
     win.webContents.once('did-finish-load', () => splashProgreso(85));
     setTimeout(() => { if (ventanaEsperandoUI === win) { ventanaEsperandoUI = null; cerrarSplash(win); } }, 8000);
-  } else {
+  } else if (!(MODO_TOR && process.send)) {   // la VPN no se enseña sola: se pone en el sitio de la otra (tor/espacio.js)
     win.once('ready-to-show', () => win.show());
   }
   const id = win.id, wcId = win.webContents.id;
   win.once('closed', () => { uiMontada.delete(id); urlPendiente.delete(id); normales.delete(win); menusAbiertos.delete(wcId); });
   ordenVentanas.add(win); win.on('focus', () => { ordenVentanas.delete(win); ordenVentanas.add(win); });
   win.once('closed', () => { ordenVentanas.delete(win); if (arrastrePestana && arrastrePestana.origen === win) cancelaArrastre(); });
+  /* La privada vive en memoria, pero esa memoria duraba hasta cerrar Naviris: al abrir
+     otra privada seguían las cuentas de la anterior (2026-12-24). Al cerrar la última
+     se vacía, como en Chrome. */
+  if (isPrivate && !MODO_TOR) { privadas.add(win); win.once('closed', () => { privadas.delete(win); if (!privadas.size) olvidaPrivada(); }); }
   if (!isPrivate) { normales.add(win); win.on('focus', () => { normales.delete(win); normales.add(win); }); }
   win.on('maximize', () => win.webContents.send('win:maximized', true));
   win.on('unmaximize', () => win.webContents.send('win:maximized', false));
@@ -2129,8 +2186,8 @@ function menuContextual(contents, host = contents.hostWebContents, ventanita = n
       if (web) {
         const privada = host ? esVentanaPrivada(host) : false;
         items.push({ label: 'Abrir el enlace en una pestaña nueva', icon: 'plus', click: () => host?.send('tab:open-url', { url: p.linkURL, background: true, origen: contents.id }) });
-        items.push({ label: 'Abrir el enlace en una ventana nueva', icon: 'app-window', click: () => ventanaConUrl(p.linkURL, privada, contenedorDe(contents)) });
-        if (!privada) items.push({ label: 'Abrir el enlace en una ventana privada', icon: 'venetian-mask', click: () => ventanaConUrl(p.linkURL, true) });
+        if (!MODO_TOR) items.push({ label: 'Abrir el enlace en una ventana nueva', icon: 'app-window', click: () => ventanaConUrl(p.linkURL, privada, contenedorDe(contents)) });
+        if (!privada && !MODO_TOR) items.push({ label: 'Abrir el enlace en una ventana privada', icon: 'venetian-mask', click: () => ventanaConUrl(p.linkURL, true) });
         sep();
       }
       if (web && host && !esVentanaPrivada(host) && enlaceMontado) for (const a of enlaceMontado.resumen().aparatos.slice(0, 4)) {
@@ -2145,7 +2202,7 @@ function menuContextual(contents, host = contents.hostWebContents, ventanita = n
     if (p.mediaType === 'image' && p.srcURL) {
       // Se sube la imagen a Lens (ver el handler lens:buscar). Las blob: se
       // quedan fuera: viven solo dentro de la página y aquí no se pueden leer.
-      if (/^(https?|data):/i.test(p.srcURL)) {
+      if (!MODO_TOR && /^(https?|data):/i.test(p.srcURL)) {
         items.push({
           label: 'Buscar la imagen con Google Lens', icon: 'scan-search',
           click: () => aRenderer('lens', { src: p.srcURL, pagina: contents.getURL() })
@@ -2157,12 +2214,12 @@ function menuContextual(contents, host = contents.hostWebContents, ventanita = n
       items.push({ label: 'Copiar la dirección de la imagen', icon: 'link', click: () => clipboard.writeText(p.srcURL) });
       items.push({ label: 'Guardar la imagen como…', icon: 'download', click: () => descargaPreguntando(contents, p.srcURL) });
       // Directa a Descargas, sin preguntar (las data: también: se guardan como archivo).
-      items.push({ label: 'Descargar la imagen con Rat Tool', icon: 'mouse', click: () => { descargaPedida((u) => contents.downloadURL(u), p.srcURL, false); aRenderer('rat-imagen'); } });
+      if (!MODO_TOR) items.push({ label: 'Descargar la imagen con Rat Tool', icon: 'mouse', click: () => { descargaPedida((u) => contents.downloadURL(u), p.srcURL, false); aRenderer('rat-imagen'); } });
       sep();
     }
     if (p.mediaType === 'video' || p.mediaType === 'audio') {
       const esVideo = p.mediaType === 'video';
-      items.push({
+      if (!MODO_TOR) items.push({
         label: 'Descargar ' + (esVideo ? 'el video' : 'el audio') + ' con Rat Tool', icon: 'mouse', abrePanel: true,
         click: () => aRenderer('rat', { pagina: enlace || contents.getURL(), src: p.srcURL || '' })
       });
@@ -2180,8 +2237,8 @@ function menuContextual(contents, host = contents.hostWebContents, ventanita = n
     items.push({ label: 'Adelante', icon: 'arrow-right', accelerator: 'Alt+Right', enabled: puedeAdelante(contents), click: () => irAdelante(contents) });
     items.push({ label: 'Recargar', icon: 'arrow-path', accelerator: 'F5', click: () => { navegacionDelUsuario(contents); contents.reload(); } });
     sep();
-    items.push({ label: 'Añadir al acceso rápido', icon: 'square-plus', click: () => aRenderer('acceso', { url: contents.getURL(), titulo: contents.getTitle() }) });
-    items.push({ label: 'Añadir a marcadores', icon: 'folder-plus', accelerator: 'Ctrl+D', click: () => aRenderer('marcador', { url: contents.getURL(), titulo: contents.getTitle() }) });
+    if (!MODO_TOR) items.push({ label: 'Añadir al acceso rápido', icon: 'square-plus', click: () => aRenderer('acceso', { url: contents.getURL(), titulo: contents.getTitle() }) });
+    if (!MODO_TOR) items.push({ label: 'Añadir a marcadores', icon: 'folder-plus', accelerator: 'Ctrl+D', click: () => aRenderer('marcador', { url: contents.getURL(), titulo: contents.getTitle() }) });
     sep();
     if (!ventanita) items.push({ label: 'Pantalla completa', icon: 'arrows-pointing-out', accelerator: 'F11', click: () => aRenderer('pantalla-completa') });
     items.push({ label: 'Copiar la dirección de la página', icon: 'link', click: () => clipboard.writeText(paraCopiar(contents.getURL())) });
@@ -2496,10 +2553,10 @@ function pideAbrirFuera(wc, url, callback) {
 }
 
 /* Una web pide el certificado personal: se pregunta cuál (ver certificados.js).
-   Chromium recuerda la respuesta para ese servidor hasta cerrar. */
+   Chromium recuerda la respuesta para ese servidor hasta cerrar. En la VPN ni se pregunta: diría quién eres. */
 const pidiendoCertificado = new Map();   // pestaña|servidor -> la pregunta que ya está a la vista
 async function eligeCertificado(wc, servidor, lista) {
-  if (!wc || wc.isDestroyed() || !lista.length) return null;
+  if (MODO_TOR || !wc || wc.isDestroyed() || !lista.length) return null;
   const pregunta = preguntaPara(wc);
   if (!pregunta || !certificados.leToca({ pide: servidor, pedida: paginaPedida.get(wc.id), abierta: wc.getURL() })) return null;
   const clave = wc.id + '|' + servidor;
@@ -2589,7 +2646,8 @@ function ventanasDe(contents, host, pestana = contents.id) {
   contents.setWindowOpenHandler((detalles) => {
     const { url, disposition } = detalles;
     const sitio = contents.getURL();
-    if (settings.permissions[emergentes.clavePermiso(sitio)] !== 'allow' && !gestos.gasta()) {
+    const suya = emergentes.clavePermiso(sitio), deja = settings.permissions[suya] === 'allow' || (soloPrivada.emergentes.has(suya) && !contents.session.isPersistent());
+    if (!deja && !gestos.gasta()) {
       let origen = ''; try { origen = new URL(sitio).origin; } catch { /* nada */ }
       if (origen && host && !host.isDestroyed()) {
         emergPendientes.apunta(pestana, id, origen, detalles);
@@ -2605,7 +2663,7 @@ function ventanasDe(contents, host, pestana = contents.id) {
           ...emergentes.opcionesDeVentana(detalles.features, (punto) => zonaUtil(host, punto)),
           webPreferences: {
             preload: path.join(__dirname, 'webview-preload.js'),
-            sandbox: true, contextIsolation: true, nodeIntegration: false, nodeIntegrationInSubFrames: false,
+            sandbox: true, contextIsolation: true, nodeIntegration: false, nodeIntegrationInSubFrames: !!MODO_TOR,
             webSecurity: true, allowRunningInsecureContent: false, disableDialogs: true
           }
         }
@@ -2724,11 +2782,11 @@ ipcMain.on('ventanita:dialogo-respuesta', (e, r) => {
    en orden, repitiendo su window.open en la página que lo pidió (ver
    codigoAbrir). El mundo aislado es uno propio, no el del preload (999). */
 const MUNDO_EMERGENTES = 1031;
-ipcMain.on('emergentes:permitir', soloUI((_e, origen, wc) => {
+ipcMain.on('emergentes:permitir', soloUI((e, origen, wc) => {
   const clave = emergentes.clavePermiso(origen);
   if (!clave) return;
-  settings.permissions[clave] = 'allow';
-  saveSettings(settings);
+  if (esVentanaPrivada(e.sender)) soloPrivada.emergentes.add(clave);
+  else { settings.permissions[clave] = 'allow'; saveSettings(settings); }
   for (const p of emergPendientes.saca(Number(wc), origen)) {
     const desde = webContents.fromId(p.desde);
     if (desde && !desde.isDestroyed()) desde.executeJavaScriptInIsolatedWorld(MUNDO_EMERGENTES, [{ code: emergentes.codigoAbrir(p) }], true).catch(() => {});
@@ -2736,6 +2794,8 @@ ipcMain.on('emergentes:permitir', soloUI((_e, origen, wc) => {
 }));
 
 app.on('web-contents-created', (_event, contents) => {
+  if (MODO_TOR && contents.getType() === 'webview') contents.on('did-navigate', (_e, url) => { if (ventanaTor) ventanaTor.sesiones.enPagina(contents.session, url); });
+  if (MODO_TOR) contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
   { const id = contents.id; contents.once('destroyed', () => paginaPedida.delete(id)); }
   if (contents.getType() === 'webview') {
     frenoDeRecargas(contents);
@@ -2778,7 +2838,7 @@ app.on('web-contents-created', (_event, contents) => {
        NO se tocan: la lista que los cerraba ya no se baja (LISTAS_FUERA en
        adblock.js). */
     contents.on('did-frame-navigate', (_e, url, _codigo, _estado, principal, proceso, ruta) => {
-      if (principal || !settings.adblockEnabled || !/^https?:/i.test(url) || isWhitelisted(contents.getURL())) return;
+      if (principal || !settings.adblockEnabled || !/^https?:/i.test(url) || isWhitelisted(contents.getURL(), contents.session)) return;
       const { scriptlets } = braveAdblock.arranqueDe(url);
       if (!scriptlets) return;
       try { webFrameMain.fromId(proceso, ruta)?.executeJavaScript(scriptlets).catch(() => {}); } catch { /* el marco ya no está */ }
@@ -2797,7 +2857,7 @@ app.on('web-contents-created', (_event, contents) => {
       let host = '';
       try { host = new URL(contents.getURL()).hostname; } catch { return; }
       // El interruptor del bloqueador Y la lista blanca, como en la red y en el preload.
-      const bloquea = settings.adblockEnabled && !isWhitelisted(contents.getURL());
+      const bloquea = settings.adblockEnabled && !isWhitelisted(contents.getURL(), contents.session);
       // Ocultado cosmético de las listas de Brave. Los scriptlets de esas listas
       // NO van aquí: los pone el preload al empezar el documento (ver
       // 'preload:arranque'). Aquí llegaban tarde, y dejarlos TAMBIÉN aquí los
@@ -2866,7 +2926,38 @@ ipcMain.on('win:maximize', soloUI((e) => { const w = winOf(e); if (w) w.isMaximi
 ipcMain.on('win:close', soloUI((e) => winOf(e)?.close()));
 // F11: pantalla completa de la VENTANA (distinto del fullscreen del vídeo)
 ipcMain.on('win:fullscreen', soloUI((e) => { const w = winOf(e); if (w) w.setFullScreen(!w.isFullScreen()); }));
-ipcMain.on('win:new-private', soloUI(() => createWindow(true)));
+ipcMain.on('win:new-private', soloUI(() => (espacioVPN ? espacioVPN.ventana(true) : createWindow(true))));
+/* La VPN: otro Naviris (ver tor/lanza.js) que se turna con la ventana desde la que se
+   enciende (vpn-espacio.js). La primera vez baja el programa oficial de Tor; `tor:avance` lo
+   cuenta en esa ventana. */
+let espacioVPN = null;   // dentro de la VPN, cómo hablar con el Naviris de siempre (tor/espacio.js)
+const haPintado = (w) => Promise.race([w.webContents.executeJavaScript('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))').catch(() => {}), new Promise((r) => setTimeout(r, 200))]);
+const { creaVPN, suelta: sueltaVentana } = require('./vpn-espacio');
+const vpn = MODO_TOR ? null : creaVPN({
+  avisa: broadcast, pinta: haPintado,
+  lanza: (d, avisa) => require('./tor/lanza').abre({
+    base: app.getPath('userData'), ajustes: settings, tema: d.tema, version: app.getVersion(), ajustesArchivo: ARCHIVOS + 'settings.json', canal: true,
+    ejecutable: process.execPath, delante: process.defaultApp ? [app.getAppPath()] : [], descarga: downloadTo, avisa,
+    detras: process.env.NAVIRIS_SEGUNDO_PLANO === '1' && /^\d+$/.test(process.env.NAVIRIS_VPN_PUERTO || '') ? ['--remote-debugging-port=' + process.env.NAVIRIS_VPN_PUERTO] : []   // solo en las pruebas
+  }),
+  abre: (url, w) => { const win = w && !w.isDestroyed() ? w : [...normales].pop(); if (win) win.webContents.send('tab:open-url', { url, background: false }); else ventanaConUrl(url, false); },
+  // Pedida desde la VPN, que es otro programa: sin esto Windows la dejaba detrás.
+  ventana: (privada) => { const w = privada ? createWindow(true) : ventanaConUrl(null, false); if (w) w.once('show', () => { w.setAlwaysOnTop(true); sueltaVentana(w); }); }
+});
+if (vpn) alSalir.push(() => vpn.apaga(5000));
+ipcMain.handle('tor:abre', soloUI(async (e, d) => {
+  if (MODO_TOR) return { ok: true };
+  if (process.platform !== 'win32') return { ok: false, motivo: 'sistema' };
+  let dicho = 0;
+  const host = e.sender, win = winOf(e), avisa = (v) => { if (!host.isDestroyed() && v - dicho >= 0.05) { dicho = v; host.send('tor:avance', v); } };
+  const espacios = (Array.isArray(d && d.espacios) ? d.espacios : []).slice(0, 60).map((x) => ({ id: x.id == null ? null : String(x.id).slice(0, 24), nombre: String(x.nombre || '').slice(0, 40), n: Number(x.n) || 0, bloqueado: !!x.bloqueado }));
+  try { await vpn.entra(win, { tema: /^[a-z]{1,12}$/.test((d && d.tema) || '') ? d.tema : '', espacios }, avisa); return { ok: true }; }
+  catch (err) { console.warn('[Naviris] VPN:', err.message); return { ok: false, motivo: err.motivo || 'no-arranca' }; }
+}));
+ipcMain.handle('vpn:estado', soloUI(() => (vpn ? vpn.estado() : null)));
+ipcMain.on('vpn:apaga', soloUI(() => { if (vpn) vpn.vuelve().then(() => vpn.apaga()); else if (espacioVPN) espacioVPN.vuelve(undefined, true); }));
+ipcMain.on('vpn:vuelve', soloUI((_e, espacio) => { if (espacioVPN) espacioVPN.vuelve(espacio); }));
+ipcMain.on('vpn:fuera', soloUI((_e, url) => { if (espacioVPN && typeof url === 'string') espacioVPN.fuera(url); }));
 /* Sacar una pestaña de la barra abre una ventana nueva con esa direccion.
    La ventana tarda en montar su interfaz, asi que la URL se guarda y se le
    manda cuando ella avisa de que ya esta lista ('ui:listo'). Con url null la
@@ -2898,6 +2989,7 @@ function cancelaArrastre() {
 }
 ipcMain.on('arrastre:empieza', soloUI((e, d) => {
   cancelaArrastre();
+  if (MODO_TOR) return;   // solo hay una ventana: la pestaña vuelve a su sitio
   const origen = winOf(e);
   if (!origen || !d || (d.url !== null && (typeof d.url !== 'string' || !/^(https?|file):/i.test(d.url)))) return;
   // La pestaña sale con su contenedor (su id; la otra ventana lo busca en los ajustes).
@@ -2955,7 +3047,7 @@ ipcMain.handle('arrastre:suelta', soloUI((e) => {
 }));
 // Ctrl+N y «Nueva ventana» del menú: una ventana normal con el hub, como Chrome
 // (también desde una privada).
-ipcMain.on('win:nueva', soloUI(() => ventanaConUrl(null, false)));
+ipcMain.on('win:nueva', soloUI(() => (espacioVPN ? espacioVPN.ventana(false) : ventanaConUrl(null, false))));
 
 ipcMain.handle('settings:get', soloUI(() => settings));
 
@@ -3159,8 +3251,9 @@ ipcMain.handle('gmail:feed', soloUI(async () => {
    Bajar la imagen sí tiene que ser aquí: con la sesión del navegador van las
    cookies del sitio y el referer, así funcionan también las imágenes que solo
    se sirven con sesión iniciada, y no hay CORS que valga. */
-ipcMain.handle('lens:imagen', soloUI(async (_e, { src, pagina } = {}) => {
+ipcMain.handle('lens:imagen', soloUI(async (e, { src, pagina } = {}) => {
   try {
+    if (MODO_TOR) return { ok: false, error: 'no disponible en esta ventana' };
     if (!src) return { ok: false, error: 'sin imagen' };
     let bytes, tipo = 'image/jpeg';
     if (/^data:/i.test(src)) {
@@ -3169,7 +3262,8 @@ ipcMain.handle('lens:imagen', soloUI(async (_e, { src, pagina } = {}) => {
       tipo = m[1] || tipo;
       bytes = Buffer.from(decodeURIComponent(m[2]), /;base64/i.test(src) ? 'base64' : 'utf8');
     } else {
-      const ses = session.fromPartition(PART_NORMAL);
+      // Desde una privada, con la suya: con la normal iban las cookies de las cuentas de siempre.
+      const ses = session.fromPartition(esVentanaPrivada(e.sender) ? PART_PRIVATE : PART_NORMAL);
       const pide = (headers) => ses.fetch(src, { credentials: 'include', headers });
       let img;
       try { img = await pide(pagina ? { Referer: pagina } : {}); }
@@ -3409,7 +3503,7 @@ ipcMain.handle('sitio:siempre', soloUI((_e, { url, partition, si, urls } = {}) =
    espacio. Electron no deja borrar cookies ni caché por fechas, así que eso
    es siempre todo; el periodo lo aplica la interfaz al historial. */
 ipcMain.handle('datos:borra', soloUI(async (e, { cookies, cache } = {}) => {
-  const particiones = esVentanaPrivada(e.sender) ? [PART_PRIVATE] : [PART_NORMAL, ...contenedoresGuardados()];
+  const particiones = MODO_TOR ? ventanaTor.sesiones.todas() : esVentanaPrivada(e.sender) ? [PART_PRIVATE] : [PART_NORMAL, ...contenedoresGuardados()];
   for (const p of particiones) {
     const ses = session.fromPartition(p);
     if (cookies) {
@@ -3425,9 +3519,13 @@ ipcMain.handle('datos:borra', soloUI(async (e, { cookies, cache } = {}) => {
 }));
 
 ipcMain.handle('settings:set', soloUI((_e, patch) => {
+  // Con Tor no: el Modo agente abre un puerto desde el que otro programa ve lo que se visita, y los demás piden reiniciar o salir a la red.
+  if (MODO_TOR) { patch = { ...patch }; for (const k of ['agentMode', 'hardwareAcceleration', 'updatesAuto', 'httpsPrimero', 'permissions', 'adblockWhitelist']) delete patch[k]; }
   settings = { ...settings, ...patch }; saveSettings(settings);
+  if (MODO_TOR && 'buscador' in patch) require('./tor/lanza').recuerda(MODO_TOR.base, settings);
   // Cambiar el modo claro retematiza también las webs abiertas (prefers-color-scheme)
   if ('lightMode' in patch) nativeTheme.themeSource = settings.lightMode ? 'light' : 'dark';
+  if (espacioVPN && typeof patch.temaIcono === 'string') espacioVPN.tema(patch.temaIcono);   // el color es el mismo en todos los espacios
   if ('temaIcono' in patch) {
     const icono = rutaIconoApp();
     if (icono) for (const w of BrowserWindow.getAllWindows()) w.setIcon(icono);
@@ -3516,7 +3614,7 @@ ipcMain.handle('moovin:identidad', async (e) => {
 });
 // Con app.quit() y no app.exit(): exit se saltaba el before-quit y el reinicio
 // de Ajustes (aceleración por hardware, modo agente) perdía las cookies de sesión.
-ipcMain.on('app:restart', soloUI(() => { app.relaunch(); app.quit(); }));
+ipcMain.on('app:restart', soloUI(() => { if (MODO_TOR) return; app.relaunch(); app.quit(); }));
 ipcMain.handle('app:version', soloUI(() => app.getVersion()));
 /* Navegador predeterminado. Windows 10 y 11 no dejan que un programa se ponga
    solo: el instalador (build/installer.nsh) registra Naviris como navegador y
@@ -3592,6 +3690,7 @@ function unSalto(url) {
 }
 let sesionEnlaces = null;
 async function destinoDeEnlace(url) {
+  if (MODO_TOR) return null;   // seguirlo sería pedirlo por fuera de la pestaña
   const peligroDe = (u) => (settings.avisoPeligros !== false ? peligros.revisa(u) : null);
   const p0 = peligroDe(url);
   if (p0) return { destino: url, peligro: p0.tipo, host: p0.host, saltos: 0 };
@@ -4076,10 +4175,12 @@ ipcMain.handle('totp:reveal', soloUI(async (_e, id) => {
   } catch { return { ok: false, error: 'no se pudo descifrar' }; }
 }));
 
-ipcMain.handle('adblock:get', soloUI(() => ({ enabled: settings.adblockEnabled, whitelist: settings.adblockWhitelist, blocked: blockedCount, brave: braveAdblock.status() })));
+const sitiosDe = (wc) => (esVentanaPrivada(wc) ? [...new Set([...settings.adblockWhitelist, ...soloPrivada.sitios])] : settings.adblockWhitelist);
+ipcMain.handle('adblock:get', soloUI((e) => ({ enabled: settings.adblockEnabled, whitelist: sitiosDe(e.sender), blocked: blockedCount, brave: braveAdblock.status() })));
 ipcMain.handle('adblock:set-enabled', soloUI((_e, enabled) => { settings.adblockEnabled = !!enabled; saveSettings(settings); return settings.adblockEnabled; }));
-ipcMain.handle('adblock:whitelist', soloUI((_e, { action, domain } = {}) => {
+ipcMain.handle('adblock:whitelist', soloUI((e, { action, domain } = {}) => {
   const d = String(domain || '').toLowerCase().replace(/^www\./, '');
+  if (d && esVentanaPrivada(e.sender) && (action === 'add' || soloPrivada.sitios.has(d))) { soloPrivada.sitios[action === 'add' ? 'add' : 'delete'](d); return sitiosDe(e.sender); }
   if (action === 'add' && d && !settings.adblockWhitelist.includes(d)) settings.adblockWhitelist.push(d);
   if (action === 'remove') settings.adblockWhitelist = settings.adblockWhitelist.filter((x) => x !== d);
   saveSettings(settings);
@@ -4088,20 +4189,22 @@ ipcMain.handle('adblock:whitelist', soloUI((_e, { action, domain } = {}) => {
 
 // Descargas
 ipcMain.on('download:url', soloUI((_e, d) => {
-  const { url, isPrivate } = d || {};
+  const { url, isPrivate, particion } = d || {};
   if (typeof url !== 'string' || !/^https?:/.test(url)) return;
+  if (MODO_TOR) { const ses = ventanaTor && ventanaTor.sesiones.sesion(particion); if (ses) descargaPedida((u) => ses.downloadURL(u), url); return; }
   descargaPedida((u) => session.fromPartition(isPrivate ? PART_PRIVATE : PART_NORMAL).downloadURL(u), url);
 }));
 // La URL acaba en la línea de órdenes de yt-dlp: solo direcciones web, nunca
 // algo que empiece por "-" y se lea como una opción.
 ipcMain.handle('yt:download', soloUI(async (_e, opts) => {
+  if (MODO_TOR) return null;   // yt-dlp es otro programa: saldría con la IP de verdad
   if (!opts || typeof opts.url !== 'string' || !/^https?:\/\//i.test(opts.url)) return null;
   await ensureBins();
   return ytDownload(opts);
 }));
 // Siempre disponible: si faltan los binarios se descargan solos al abrir el
 // Rat Tool (ensureBins muestra el progreso en el panel de descargas)
-ipcMain.handle('yt:available', soloUI(() => { ensureBins(); return true; }));
+ipcMain.handle('yt:available', soloUI(() => { if (MODO_TOR) return false; ensureBins(); return true; }));
 
 // ---------- Importar marcadores de otros navegadores ----------
 // Chromium guarda un JSON "Bookmarks"; Firefox comprime su backup en .jsonlz4 (LZ4 + cabecera Mozilla).
@@ -4276,7 +4379,7 @@ ipcMain.on('download:cancel', soloUI((_e, id) => {
   }
 }));
 // Abrir un archivo lo ejecuta si es un programa: solo a petición de la interfaz.
-ipcMain.on('download:open', soloUI((_e, id) => { const d = downloads.get(id); if (d) shell.openPath(d.meta.path); }));
+ipcMain.on('download:open', soloUI((_e, id) => { const d = downloads.get(id); if (d) { if (MODO_TOR) shell.showItemInFolder(d.meta.path); else shell.openPath(d.meta.path); } }));
 ipcMain.on('download:reveal', soloUI((_e, id) => { const d = downloads.get(id); if (d) shell.showItemInFolder(d.meta.path); }));
 ipcMain.handle('download:path', soloUI((_e, id) => { const d = downloads.get(id); return d ? d.meta.path : null; }));
 ipcMain.on('download:clear', soloUI(() => { for (const [id, d] of downloads) if (d.meta.state !== 'progressing') downloads.delete(id); }));
@@ -4285,7 +4388,9 @@ ipcMain.on('download:clear', soloUI(() => { for (const [id, d] of downloads) if 
    comprobando que el archivo siga existiendo en disco. */
 ipcMain.handle('downloads:files', soloUI(async () => {
   const out = [];
-  for (const h of loadDlHistory()) {
+  // Con Tor, las de ahora: están en memoria y no se apunta ninguna.
+  const suyas = MODO_TOR ? [...downloads.values()].filter((d) => d.meta.state === 'completed').map((d) => ({ path: d.meta.path })) : loadDlHistory();
+  for (const h of suyas) {
     try {
       const st = await fs.promises.stat(h.path);
       if (st.isFile()) out.push({ name: path.basename(h.path), path: h.path, size: st.size, mtime: h.time || st.mtimeMs });
@@ -4300,16 +4405,27 @@ function downloadsFilePath(name) {
   const p = path.join(dir, String(name));
   return path.dirname(p) === dir ? p : null;
 }
-ipcMain.on('downloads:open-file', soloUI((_e, name) => { const p = downloadsFilePath(name); if (p) shell.openPath(p); }));
+ipcMain.on('downloads:open-file', soloUI((_e, name) => { const p = downloadsFilePath(name); if (p) { if (MODO_TOR) shell.showItemInFolder(p); else shell.openPath(p); } }));
 ipcMain.on('downloads:reveal-file', soloUI((_e, name) => { const p = downloadsFilePath(name); if (p) shell.showItemInFolder(p); }));
-ipcMain.on('downloads:open-folder', soloUI(() => shell.openPath(app.getPath('downloads'))));
+ipcMain.on('downloads:open-folder', soloUI(() => {
+  if (!MODO_TOR) return shell.openPath(app.getPath('downloads'));
+  const d = [...downloads.values()].reverse().find((x) => x.meta.state === 'completed');   // abrir programas está cerrado; enseñar en la carpeta, no
+  shell.showItemInFolder(d ? d.meta.path : app.getPath('downloads'));
+}));
 
 // Favicon como dataURL
 /* `iconUrl` es el que declara la propia pagina (page-favicon-updated). Se
    prueba PRIMERO porque es el bueno: el servicio de Google devuelve lo que
    tiene cacheado, que para sitios poco populares es un icono generico o de
    16 px, y ahi es donde se veian pixelados. */
-ipcMain.handle('favicon:fetch', soloUI(async (_e, pageUrl, iconUrl) => {
+/* En una ventana privada (2026-12-24) se pedía igual: desde la sesión normal y
+   preguntando antes a Google por el dominio, así que Google sabía qué se visitaba y
+   la web veía dos conexiones. Ahora sale por la sesión de esa pestaña, y solo el
+   icono que declara la página o el de su propio dominio. */
+ipcMain.handle('favicon:fetch', soloUI(async (e, pageUrl, iconUrl, particion) => {
+  const discreta = esVentanaPrivada(e.sender);
+  const suya = !discreta ? null : MODO_TOR ? ventanaTor && ventanaTor.sesiones.sesion(particion) : session.fromPartition(PART_PRIVATE);
+  if (discreta && !suya) return null;
   let host = '';
   try { host = new URL(pageUrl).hostname; } catch { return null; }
   /* El content-type lo decide el SITIO y acaba dentro de un data: que la
@@ -4320,7 +4436,7 @@ ipcMain.handle('favicon:fetch', soloUI(async (_e, pageUrl, iconUrl) => {
   const TIPOS_OK = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/svg+xml', 'image/x-icon', 'image/vnd.microsoft.icon']);
   const TOPE_ICONO = 512 * 1024;
   const tryFetch = async (url) => {
-    const res = await net.fetch(url);
+    const res = await (suya ? suya.fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) }) : net.fetch(url));
     if (!res.ok) throw new Error('http ' + res.status);
     const type = (res.headers.get('content-type') || 'image/png').split(';')[0].trim().toLowerCase();
     if (!TIPOS_OK.has(type)) throw new Error('tipo no permitido: ' + type);
@@ -4329,9 +4445,12 @@ ipcMain.handle('favicon:fetch', soloUI(async (_e, pageUrl, iconUrl) => {
     if (buf.length > TOPE_ICONO) throw new Error('icono demasiado grande');
     return `data:${type};base64,${buf.toString('base64')}`;
   };
+  // Con Tor, un icono que está en otro sitio (gstatic…) va por un camino nuevo: por el mismo, ese sitio veía la misma IP en todas las webs.
+  if (MODO_TOR && iconUrl) { const de = dominioDeUrl(iconUrl); if (de && de !== dominioDeUrl(pageUrl)) { ventanaTor.puente.nuevoCamino(particion, de); await new Promise((r) => setTimeout(r, 60)); } }
   if (iconUrl && /^https?:/i.test(iconUrl)) {
     try { return await tryFetch(iconUrl); } catch { /* a por el siguiente */ }
   }
+  if (suya) { try { return await tryFetch(`https://${host}/favicon.ico`); } catch { return null; } }
   try { return await tryFetch(`https://www.google.com/s2/favicons?sz=128&domain=${host}`); }
   catch {
     try { return await tryFetch(`https://${host}/favicon.ico`); }
@@ -4493,7 +4612,8 @@ async function traduce(texto, destino) {
   texto = String(texto || '').trim().slice(0, 5000);
   if (!texto) throw new Error('vacío');
   if (!TRADUCTOR_IDIOMAS.includes(destino)) destino = 'es';
-  sesionTraductor ||= session.fromPartition('naviris-traductor', { cache: false });
+  // Con Tor, por una sesión propia que también sale por Tor (y por otro camino que las pestañas).
+  sesionTraductor ||= MODO_TOR ? await ventanaTor.particionPara('tor-traductor0000000') : session.fromPartition('naviris-traductor', { cache: false });
   const pide = async (tl) => {
     const r = await sesionTraductor.fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl=' + encodeURIComponent(tl), {
       method: 'POST',
@@ -4511,8 +4631,21 @@ async function traduce(texto, destino) {
   if (!res.texto) throw new Error('sin texto');
   return res;
 }
+/* Con Tor, cada texto va por un camino nuevo: por el mismo, Google podía juntar lo que se
+   traduce en pestañas distintas. De uno en uno, y con otro intento si ese servidor falla. */
+let turnoTraductor = Promise.resolve();
+const traduceConTor = (texto, destino) => {
+  const v = turnoTraductor.then(async () => {
+    for (let i = 0; ; i++) {
+      if (sesionTraductor) { ventanaTor.puente.nuevoCamino('tor-traductor0000000', 'googleapis.com'); await new Promise((r) => setTimeout(r, 60)); }
+      try { return await traduce(texto, destino); } catch (e) { if (i >= 2 || /vacío/.test(e.message)) throw e; }
+    }
+  });
+  turnoTraductor = v.catch(() => {});
+  return v;
+};
 ipcMain.handle('traducir', soloUI(async (_e, texto, destino) => {
-  try { return { ok: true, ...(await traduce(texto, destino || settings.traducirA)) }; }
+  try { return { ok: true, ...(await (MODO_TOR ? traduceConTor : traduce)(texto, destino || settings.traducirA)) }; }
   catch (err) { console.log('[Naviris] traducir:', err.message); return { ok: false }; }
 }));
 
@@ -4855,12 +4988,43 @@ let bloqueoListo = false;
 function preparaBloqueo() {
   if (bloqueoListo) return;
   bloqueoListo = true;
-  braveAdblock.init();
-  peligros.init(app.getPath('userData'), async (url) => {
+  braveAdblock.init(MODO_TOR ? { carpeta: path.join(MODO_TOR.base, 'adblock') } : {});
+  peligros.init(MODO_TOR ? MODO_TOR.base : app.getPath('userData'), async (url) => {
     const r = await net.fetch(url, { signal: AbortSignal.timeout(30000) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.text();
   });
+}
+
+/* El arranque del Naviris de la ventana con Tor: la interfaz, las piezas de Tor y nada
+   más. Ni sesión normal, ni Widevine, ni actualizaciones, ni cuenta, ni addons. */
+async function arrancaVentanaTor() {
+  app.configureHostResolver({ secureDnsMode: 'off', enableBuiltInResolver: false });
+  // La sesión de la interfaz también tiene que ir al agujero: si no, no se abre nada.
+  const va = await session.defaultSession.resolveProxy('https://example.com/');
+  if (va !== 'SOCKS5 127.0.0.1:1') { console.error('[Naviris] La ventana con Tor no arranca: hay una salida abierta (' + va + ')'); app.exit(1); return; }
+  ventanaTor = require('./tor/ventana').monta({
+    session, ipcMain, soloUI, base: MODO_TOR.base, cierre: torCierre, avisa: broadcast, tu: /^[a-z]{2}$/i.test(app.getLocaleCountryCode()) ? app.getLocaleCountryCode().toLowerCase() : '',
+    montaSesion: (ses, particion) => setupSession(ses, particion),
+    alPreparar: (p) => PARTICIONES_VALIDAS.add(p), alCerrar: (p) => PARTICIONES_VALIDAS.delete(p)
+  });
+  /* Si se cae el servicio de red de Chromium vuelve solo, pero las sesiones se quedan con el proxy
+     de fábrica (el que no lleva a ningún sitio): no se escapa nada, y tampoco carga nada más. */
+  app.on('child-process-gone', (_e, d) => { if (d.serviceName === 'network.mojom.NetworkService') ventanaTor.sesiones.repara().then((mal) => { if (mal) broadcast('tor:averia', mal); }); });
+  alSalir.push(async () => {
+    // Antes que Tor: si no, lo que se estaba bajando quedaba cortado en Descargas con su nombre bueno.
+    for (const d of downloads.values()) if (d.item && d.meta.state === 'progressing') { try { d.item.cancel(); } catch { /* ya acabó */ } }
+    // Chromium pone la dirección de la página junto a lo que se copia: se deja solo el texto.
+    if (await clipboard.has(formatoWindows('Chromium internal source URL')) && await copiaExcluida()) await clipboard.writeText(await clipboard.readText());
+    await ventanaTor.para();
+  });
+  Menu.setApplicationMenu(null);
+  const win = createWindow(true);
+  if (process.send) {
+    espacioVPN = require('./tor/espacio').monta({ app, win, avisa: broadcast, pinta: haPintado, lista: new Promise((r) => win.once('ui-lista', r)) });
+    ventanaTor.tor.on('estado', () => espacioVPN.estado(ventanaTor.tor));
+  }
+  paraLaPrimera = null;
 }
 
 app.whenReady().then(async () => {
@@ -4870,6 +5034,7 @@ app.whenReady().then(async () => {
   const sirveApp = protocolo.manejador({ app: __dirname, datos: app.getPath('userData') });
   protocol.handle(protocolo.ESQUEMA, sirveApp);
   session.fromPartition(PART_SPLASH).protocol.handle(protocolo.ESQUEMA, sirveApp);
+  if (MODO_TOR) return arrancaVentanaTor();
   // Lo PRIMERO que ocurre: el cuadrado ya está en pantalla mientras el resto
   // del arranque (que es lo que tarda) sigue su curso por detrás. Solo en el
   // primer arranque de una versión nueva (ver sonidoArranquePendiente).
@@ -4909,6 +5074,7 @@ app.whenReady().then(async () => {
   revisaVersionInstalada();
   iconoAccesos(); // una actualización deja los accesos con el icono del ejecutable
   limpiaRestosRat();
+  require('./tor/lanza').limpiaRestos(app.getPath('userData'));   // si la ventana con Tor se cerró después que Naviris
   splashProgreso(62);
   // naviris-addon://tool/<id>.js — el código de un addon INSTALADO Y ACTIVO.
   // El id se valida contra la lista de instalados y se limita a [a-z0-9-], así

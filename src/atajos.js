@@ -19,6 +19,7 @@
   const ctrl = (i) => i.control && !i.shift && !i.alt;
   const ctrlMayus = (i) => i.control && i.shift && !i.alt;
   const alt = (i) => i.alt && !i.control && !i.shift;
+  const altMayus = (i) => i.alt && i.shift && !i.control;
   const sola = (i) => !i.control && !i.shift && !i.alt;
   const mayus = (i) => i.shift && !i.control && !i.alt;
   // Zoom: en el teclado inglés el + necesita Mayús, así que Mayús no importa.
@@ -36,6 +37,7 @@
     { k: ['w', 'F4'], mod: ctrl, cmd: 'close-tab', reservado: true },
     { k: ['n'], mod: ctrl, cmd: 'new-window', reservado: true },
     { k: ['n'], mod: ctrlMayus, cmd: 'new-private' },
+    { k: ['n'], mod: altMayus, cmd: 'new-tor' },   // el mismo que Brave
     { k: ['Tab'], mod: ctrl, cmd: 'next-tab', reservado: true },
     { k: ['Tab'], mod: ctrlMayus, cmd: 'prev-tab', reservado: true },
     { k: ['PageDown'], mod: ctrl, cmd: 'next-tab' },

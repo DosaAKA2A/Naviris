@@ -39,7 +39,9 @@ const REFRESH_MS = 24 * 3600 * 1000; // cadencia de actualización de listas y r
 // Si no da tiempo, se sigue con los que ya había: mejor viejos que a medias.
 const RECURSOS_TOPE_MS = 120 * 1000;
 
-const dir = () => path.join(app.getPath('userData'), 'adblock');
+// La ventana con Tor lee las del perfil de siempre y no baja ni escribe nada (init).
+let prestada = null;
+const dir = () => prestada || path.join(app.getPath('userData'), 'adblock');
 /* Las reglas se guardan separadas por su máscara de permisos. La de confianza
    (1) conserva el nombre de siempre, brave-rules.txt: lo que hay ahí en un
    perfil antiguo son justo las listas por defecto de Brave, que en su catálogo
@@ -230,7 +232,7 @@ async function montaYGuarda(grupos, recursos, hilo) {
     buildEngine(grupos, recursos);
     try { buf = engine.serialize(); } catch { buf = null; }
   }
-  if (!buf) return;
+  if (!buf || prestada) return;
   try {
     fs.mkdirSync(dir(), { recursive: true });
     fs.writeFileSync(motorFile(), Buffer.from(buf));
@@ -308,8 +310,9 @@ async function refresh(force = false) {
   }
 }
 
-function init() {
+function init({ carpeta = null } = {}) {
   if (!Engine) return;
+  prestada = carpeta;
   // Arranca con la copia en disco (si existe) y refresca en segundo plano
   try {
     meta = JSON.parse(fs.readFileSync(metaFile(), 'utf8'));
@@ -329,6 +332,7 @@ function init() {
       if (grupos.size) { refreshing = true; montaYGuarda(grupos, r && r.lista).finally(() => { refreshing = false; }); }
     }
   } catch (e) { console.log('[Naviris] No se pudo cargar la caché del adblock:', e.message); }
+  if (prestada) return;
   setTimeout(() => refresh(), viejas ? 0 : 15000);  // tras el arranque, sin bloquearlo
   setInterval(() => refresh(), 6 * 3600 * 1000); // y comprueba cada 6 h (aplica si tocan 24 h)
 }
@@ -349,25 +353,34 @@ const TYPE_MAP = {
    y responde con sustituto(url).
    Cada sustituto recibe un identificador aleatorio en vez de su nombre o su
    huella: una web no puede adivinar la dirección para preguntar si existe y
-   así saber que navega con Naviris y su bloqueador. */
+   así saber que navega con Naviris y su bloqueador.
+   Y es distinto para cada `de` (la sesión y la web que lo pide, ver main): una web
+   lee la dirección final con fetch(anuncio).url, y con uno para todo Naviris era un
+   número de serie que unía la ventana privada con la normal (2026-12-24). */
 const ESQUEMA_SUSTITUTOS = 'naviris-sustituto';
-const urlPorData = new Map();   // data: URL del motor -> URL propia
+const recursoPorData = new Map(); // data: URL del motor -> { n, mime, cuerpo }
+const urlPorClave = new Map();    // de|n -> URL propia
 const sustitutoPorId = new Map(); // id -> { mime, cuerpo }
+let numRecurso = 0;
 
-function urlDeSustituto(dataUrl) {
-  const hecha = urlPorData.get(dataUrl);
+function urlDeSustituto(dataUrl, de = '') {
+  let r = recursoPorData.get(dataUrl);
+  if (!r) {
+    const m = /^data:([^;,]+);base64,([\s\S]*)$/.exec(dataUrl);
+    if (!m) return null;
+    // Hay unos pocos cientos de recursos como mucho; el tope solo evita que
+    // crezca sin fin si cambian mucho entre actualizaciones.
+    if (recursoPorData.size >= 500) recursoPorData.clear();
+    // Copia con memoria propia: un Buffer pequeño de Node comparte el bloque de
+    // memoria con otros, y este se entrega una y otra vez como cuerpo de respuesta.
+    r = { n: ++numRecurso, mime: m[1], cuerpo: Uint8Array.from(Buffer.from(m[2], 'base64')) };
+    recursoPorData.set(dataUrl, r);
+  }
+  const clave = de + '|' + r.n, hecha = urlPorClave.get(clave);
   if (hecha) return hecha;
-  const m = /^data:([^;,]+);base64,([\s\S]*)$/.exec(dataUrl);
-  if (!m) return null;
-  // Hay unos pocos cientos de recursos como mucho; el tope solo evita que
-  // crezca sin fin si cambian mucho entre actualizaciones.
-  if (sustitutoPorId.size >= 500) { sustitutoPorId.clear(); urlPorData.clear(); }
-  const id = crypto.randomBytes(9).toString('hex');
-  // Copia con memoria propia: un Buffer pequeño de Node comparte el bloque de
-  // memoria con otros, y este se entrega una y otra vez como cuerpo de respuesta.
-  sustitutoPorId.set(id, { mime: m[1], cuerpo: Uint8Array.from(Buffer.from(m[2], 'base64')) });
-  const url = ESQUEMA_SUSTITUTOS + '://r/' + id;
-  urlPorData.set(dataUrl, url);
+  if (sustitutoPorId.size >= 3000) { sustitutoPorId.clear(); urlPorClave.clear(); }
+  const id = crypto.randomBytes(9).toString('hex'), url = ESQUEMA_SUSTITUTOS + '://r/' + id;
+  sustitutoPorId.set(id, r); urlPorClave.set(clave, url);
   return url;
 }
 
@@ -395,7 +408,7 @@ function sustituto(url) {
    reglas `$third-party` y `$domain=` (también las excepciones) se evaluaban
    contra el host equivocado. Con referrer se sigue usando el referrer, que es
    el documento que pide (el del iframe, si viene de uno), como hace uBlock. */
-function check(details, pagina) {
+function check(details, pagina, de = '') {
   if (!engine) return null;
   try {
     const source = details.referrer || pagina || details.url;
@@ -403,7 +416,7 @@ function check(details, pagina) {
     const bloquear = !!r.should_block;
     return {
       bloquear,
-      sustituto: bloquear && r.redirect ? urlDeSustituto(r.redirect) : null,
+      sustituto: bloquear && r.redirect ? urlDeSustituto(r.redirect, de) : null,
       reescrita: !bloquear && r.rewritten_url ? r.rewritten_url : null
     };
   } catch (e) { return null; }

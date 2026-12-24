@@ -12,6 +12,13 @@ test('Google por defecto y los cuatro de la lista', () => {
   assert.equal(b.urlDeBusqueda('desconocido', 'x'), 'https://www.google.com/search?q=x');
 });
 
+test('en la ventana con Tor, los que contestan por Tor; en las demás no cambia nada', () => {
+  assert.deepEqual(b.lista(true).map(([id]) => id), ['google', 'duckduckgo', 'startpage']);
+  assert.deepEqual(b.lista(false).map(([id]) => id), ['google', 'duckduckgo', 'bing', 'brave']);
+  assert.equal(b.urlDeBusqueda('startpage', 'a b'), 'https://www.startpage.com/sp/search?query=a%20b');
+  assert.ok(b.esBusqueda('startpage', b.urlDeBusqueda('startpage', 'a')));
+});
+
 test('cada buscador arma su dirección y reconoce sus búsquedas', () => {
   assert.equal(b.urlDeBusqueda('duckduckgo', 'café & té'), 'https://duckduckgo.com/?q=caf%C3%A9%20%26%20t%C3%A9');
   assert.equal(b.urlDeBusqueda('bing', 'a'), 'https://www.bing.com/search?q=a');
@@ -30,4 +37,11 @@ test('mailto, tel y magnet se ofrecen; file, javascript y los de Windows peligro
   }
   assert.equal(aplicacionPara('mailto:' + 'a'.repeat(3000)), null);   // sin direcciones gigantes
   assert.equal(esquemaDe('Magnet:?x'), 'magnet');
+});
+
+test('Google por Tor: los resultados, del país elegido; los demás buscadores no cambian', () => {
+  assert.equal(b.urlDeBusqueda('google', 'pan y sal', 'fr'), 'https://www.google.com/search?q=pan%20y%20sal&gl=fr');
+  for (const p of [undefined, null, false, '']) assert.equal(b.urlDeBusqueda('google', 'a', p), 'https://www.google.com/search?q=a');
+  assert.equal(b.urlDeBusqueda('duckduckgo', 'a', 'fr'), 'https://duckduckgo.com/?q=a');
+  assert.ok(b.esBusqueda('google', b.urlDeBusqueda('google', 'a', 'fr')));
 });

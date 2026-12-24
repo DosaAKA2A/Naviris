@@ -16,7 +16,10 @@ const lista = cargados.map((m) => m[1]);
 const lee = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
 
 test('index.html carga todos los módulos, una vez cada uno y sin renderer.js', () => {
-  assert.deepEqual([...lista].sort(), [...enDisco].sort());
+  // El mapa de la VPN lo carga tor.js, y solo dentro de ella: la ventana de siempre no lo necesita.
+  const soloVPN = ['tor-mapa.js', 'tor-ruta.js'], tor = fs.readFileSync(path.join(SRC, 'renderer', 'tor.js'), 'utf8');
+  for (const m of soloVPN) assert.ok(tor.includes(`pon('renderer/${m}')`), m);
+  assert.deepEqual([...lista, ...soloVPN].sort(), [...enDisco].sort());
   assert.equal(new Set(lista).size, lista.length);
   assert.doesNotMatch(html, /src="renderer\.js"/);
   assert.equal(fs.existsSync(path.join(SRC, 'renderer.js')), false);
