@@ -41,39 +41,47 @@ function refreshAgentBadge() {
 // contador del preload, que volvía a cero al recargar la página y se comía los
 // drops que reclama el webview oculto.
 function apuntaReclamo(tab, d) {
-  const seg = (tab.url.split('twitch.tv/')[1] || '').split(/[/?#]/)[0];
+  // Con dos canales de la misma cuenta no se sabe cuál ha dado el drop: al historial va sin canal.
+  const dudoso = d.kind === 'drop' && sesionesClaim().some((t) => t !== tab && particionDeTab(t) === particionDeTab(tab));
+  const seg = dudoso ? '' : canalEnUrl(tab.url);
   tab.twitchClaims = (tab.twitchClaims || 0) + 1; renderTabs();
   recordLoot(d.kind, 'twitch.tv' + (seg ? '/' + seg : ''), { name: d.name, balance: d.balance });
-  toast(d.kind === 'drop' ? (d.name ? 'Drop reclamado: ' + d.name : 'Drop de Twitch reclamado') : `Punto de Twitch reclamado (${tab.twitchClaims})`);
+  toast(d.kind === 'drop' ? (d.name ? 'Drop reclamado: ' + d.name : 'Drop de Twitch reclamado') : `Puntos reclamados en ${canalClaim(tab)} (${tab.twitchClaims})`);
+}
+/* El aviso de un drop es de la cuenta: con dos directos abiertos sale en los dos y cada página pulsa el suyo.
+   Se cuenta una vez. `de`: la pestaña que lo reclamó, o «inventario» si fue la página oculta. */
+let ultimoDrop = null;   // { de, cuenta, t }
+function dropRepetido(de, cuenta) {
+  if (ultimoDrop && ultimoDrop.de !== de && ultimoDrop.cuenta === cuenta && Date.now() - ultimoDrop.t < 20000) return true;
+  ultimoDrop = { de, cuenta, t: Date.now() };
+  return false;
 }
 // Webview OCULTO que reclama los drops pendientes SIN tocar la pestaña que farmea:
 // carga /drops/inventory en la MISMA sesión que esa pestaña (antes iba siempre a la
 // general y, con Twitch abierto en un contenedor o en un espacio protegido, entraba
 // sin cuenta y no reclamaba nada), pulsa el botón real de Twitch (que sí viaja con
 // Client-Integrity) y se autodestruye. El farmeo no se corta.
-let dropClaimer = null;
+// Uno por cuenta cada 45 s como mucho, que es lo que vive el que más tarda: con dos canales avisan los dos.
+const vezDrops = new Map();   // cuenta (su partición) -> cuándo salió el último
 function ensureDropClaimer(sourceTab) {
-  if (dropClaimer) return; // ya hay uno trabajando
+  const cuenta = particionDeTab(sourceTab);
+  if (Date.now() - (vezDrops.get(cuenta) || 0) < 45000) return;
+  vezDrops.set(cuenta, Date.now());
   const wv = document.createElement('webview');
-  wv.setAttribute('partition', particionDeTab(sourceTab));
+  wv.setAttribute('partition', cuenta);
   wv.setAttribute('allowpopups', '');
   wv.classList.add('agent-hidden'); // renderizado pero fuera de pantalla: invisible al usuario
   wv.src = 'https://www.twitch.tv/drops/inventory';
-  const cleanup = () => {
-    if (!dropClaimer) return;
-    try { clearTimeout(dropClaimer.timer); } catch { /* nada */ }
-    try { wv.remove(); } catch { /* nada */ }
-    dropClaimer = null;
-  };
+  const cleanup = () => { clearTimeout(tope); try { wv.remove(); } catch { /* nada */ } };
+  const tope = setTimeout(cleanup, 45000);   // salvavidas si algo falla
   wv.addEventListener('dom-ready', () => { try { wv.send('naviris-claim-inventory'); } catch { /* nada */ } });
   wv.addEventListener('ipc-message', (ev) => {
     if (ev.channel !== 'naviris-twitch') return;
     const d = (ev.args && ev.args[0]) || {};
-    if (d.type === 'claim' && d.kind === 'drop') apuntaReclamo(sourceTab, d);
+    if (d.type === 'claim' && d.kind === 'drop') { ultimoDrop = { de: 'inventario', cuenta, t: Date.now() }; apuntaReclamo(sourceTab, d); }
     else if (d.type === 'claim-done') cleanup();
   });
   els.content.appendChild(wv);
-  dropClaimer = { wv, timer: setTimeout(cleanup, 45000) }; // salvavidas si algo falla
 }
 async function onWebviewMessage(wv, e) {
   const data = (e.args && e.args[0]) || {};
@@ -127,7 +135,7 @@ async function onWebviewMessage(wv, e) {
     const tab = tabs.find((t) => t.webview === wv); if (!tab) return;
     // Hay drops ganados sin reclamar: abre el webview oculto que los reclama sin cortar el farmeo.
     if (data.type === 'drops-pending') ensureDropClaimer(tab);
-    else if (data.type === 'claim') apuntaReclamo(tab, data);
+    else if (data.type === 'claim') { if (data.kind !== 'drop' || !dropRepetido(tab.id, particionDeTab(tab))) apuntaReclamo(tab, data); }
     // Ha subido la calidad a mano en Twitch: lo está viendo.
     else if (data.type === 'viendo' && tab.autoLoot && tab.lowRes) { enModoClaim(tab, 'viendo'); toast('AutoClaim: ya no toca tu calidad ni tu sonido'); }
     return;

@@ -85,3 +85,35 @@ test('AutoClaim: apagado no reclama nada', () => {
   p.avanza(10000); p.corre('interval');
   assert.strictEqual(cofre.clics, 1);
 });
+
+// Con dos directos a la vez, los dos tocan la misma calidad guardada: van por turnos (Web Locks).
+test('AutoClaim: para cambiar la calidad espera su turno, y si mientras tanto cambias de idea no la toca', async () => {
+  const monta = (pide) => {
+    const engranaje = boton('');
+    const p = twitch({ video: { paused: false, videoHeight: 720, play: () => Promise.resolve() }, '[data-a-target="player-settings-button"]': engranaje });
+    Object.assign(p.ctx.document, { createElement: () => ({ remove() {} }) });
+    p.ctx.document.documentElement.appendChild = () => {};
+    p.ctx.AbortSignal = AbortSignal;
+    p.ctx.navigator.locks = { request: (nombre, _opciones, entra) => { assert.strictEqual(nombre, 'naviris-calidad'); return pide(entra); } };
+    p.modo = (lowRes) => p.manejadores['naviris-autoloot']({}, { on: true, lowRes });
+    return { p, engranaje };
+  };
+  let turno;
+  const espera = (entra) => new Promise((ok) => { turno = () => { const suelto = entra(); ok(suelto); return suelto; }; });
+
+  const a = monta(espera);
+  a.p.modo(true);
+  assert.strictEqual(a.engranaje.clics, 0, 'la otra pestaña aún la está cambiando');
+  turno();
+  assert.strictEqual(a.engranaje.clics, 1);
+
+  const b = monta(espera);
+  b.p.modo(true); b.p.modo(false);
+  await turno();   // y suelta el turno enseguida, para la siguiente
+  assert.strictEqual(b.engranaje.clics, 0, 'ya no está de fondo');
+
+  const c = monta(() => Promise.reject(new Error('AbortError')));
+  c.p.modo(true);
+  await new Promise(setImmediate);
+  assert.strictEqual(c.engranaje.clics, 1, 'si el turno no llega, sigue sin él');
+});

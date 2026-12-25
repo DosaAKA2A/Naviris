@@ -2,6 +2,11 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.16 · dev · 25 de diciembre de 2026
+
+- **AutoClaim en dos canales a la vez**: uno que ves y otro de fondo, o los dos como quieras. Cada uno lleva su modo y su cuenta, y si abres un tercero eliges a cuál sustituye. Los drops avanzan en un canal a la vez y puede que Twitch no dé puntos en los dos: eso lo decide Twitch.
+- **Avisos de AutoClaim**: al reclamar puntos dicen en qué canal ha sido.
+
 ## 3.0.2-dev.15 · dev · 25 de diciembre de 2026
 
 - **Dos temas nuevos, Azul carbón y Rosa carbón**: negros como Rojo carbón, con los botones y el logo en azul o en rosa, y cada uno con su icono de la app.

@@ -290,8 +290,8 @@ function renderTabs(forzar) {
   ultimaFirmaTabs = f; ultimaFormaTabs = forma; mandaPestanasEnlace();
   // Con una pestaña en la mano no hay viaje: la barra se rehace debajo de ella.
   const antes = arrastre && arrastre.movido ? null : fotoPestanas();
-  // AutoClaim v2: un solo canal, sin grupo de pestañas acopladas; la pestaña
-  // que farmea se queda en su sitio con su indicador (.farming)
+  // AutoClaim: sin grupo de pestañas acopladas; las que reclaman (dos como mucho)
+  // se quedan en su sitio con su indicador (.farming)
   els.tabstrip.classList.remove('deslizando');
   ponPestanas(tabsVisibles());
   ajustaPestanas();

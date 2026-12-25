@@ -29,7 +29,7 @@ Naviris es un navegador para Windows hecho sobre Chromium. Trae dentro lo que en
 
 ## Qué trae
 
-**AutoClaim.** Deja un canal de Twitch abierto de fondo, sin sonido y a la resolución mínima, y Naviris reclama solo los puntos y los drops.
+**AutoClaim.** Deja un canal de Twitch abierto de fondo, sin sonido y a la resolución mínima, y Naviris reclama solo los puntos y los drops. Puede con dos canales a la vez: uno que ves, con tu sonido y tu calidad, y otro de fondo.
 
 **Rat Tool.** Detecta el video de la página y lo baja en MP4, o solo el audio en MP3, con la calidad que elijas. Funciona con YouTube, Instagram, X, TikTok (sin marca de agua), Twitch y más. La primera vez que lo abres baja yt-dlp, ffmpeg y Deno, que es lo que usa por dentro.
 

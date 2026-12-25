@@ -5,6 +5,7 @@
      data-a-target. Elegir calidad en el menú escribe video-quality en localStorage,
      como hace Twitch. Las funciones __pon* las usa el test para simular a Twitch. -->
 <html><head><meta charset="utf-8"><title>canal - Twitch</title>
+<script>document.title = location.pathname.slice(1) + ' - Twitch';</script>
 <style>
   body { margin: 0; font: 14px sans-serif; }
   .video-player { position: relative; width: 640px; height: 360px; background: #000; }
@@ -34,6 +35,8 @@
   const menu = document.getElementById('menu'), sub = document.getElementById('sub');
   document.querySelector('[data-a-target="player-settings-button"]').addEventListener('click', () => { menu.hidden = !menu.hidden; sub.hidden = true; if (menu.hidden) { menu.removeAttribute('data-a-target'); sub.innerHTML = ''; } else menu.setAttribute('data-a-target', 'player-settings-menu'); });
   let actual = 'Automática';   // la que está puesta: sale marcada en el menú
+  window.__horas = [];   // [cuándo se abrió el menú, cuándo se eligió calidad]
+  document.querySelector('[data-a-target="player-settings-button"]').addEventListener('click', () => { if (!menu.hidden) window.__horas.push([Date.now(), 0]); });
   window.__calidad = () => actual;
   // El submenú de calidades tarda un poco en pintarse, como el de React
   document.querySelector('[data-a-target="player-settings-menu-item-quality"]').addEventListener('click', () => setTimeout(() => {
@@ -45,6 +48,7 @@
       o.querySelector('label').textContent = q;
       o.querySelector('input').checked = q === actual;
       o.querySelector('input').addEventListener('click', () => {
+        if (window.__horas.length) window.__horas.at(-1)[1] = Date.now();
         actual = q; v.src = '/naviris-prueba/' + src + '.webm';
         if (atasca) { atasca = false; parado = true; v.pause(); }
         localStorage.setItem('video-quality', JSON.stringify({ default: q }));
