@@ -1,4 +1,4 @@
-/* Naviris addon: Watch Party v2.9.0
+/* Naviris addon: Watch Party v2.9.1
    Ver video a la vez con amigos en Crunchyroll, Netflix, Disney+, YouTube y
    MOOVIN (moovin.live).
    NO transmite video: cada quien reproduce su propia copia con su propia
@@ -23,6 +23,9 @@
    La identidad de un video de MOOVIN es su ?v= (iris:<url>); la página vacía
    es iris:moovin. Esos identificadores son protocolo compartido: no cambiar.
 
+   v2.9.1 (2026-12-25): si pausabas justo después de una orden del otro (o de
+   un ajuste automático), tu pausa se tomaba por eco: no salía de tu equipo y
+   el video volvía a arrancar solo.
    v2.9.0 (2026-11-11): el anfitrión lo decide el relay, no el addon: antes
    cualquiera con el código podía entrar diciendo ser el anfitrión y mover a
    toda la sala. Quien crea la sala recibe una clave (solo él) y con ella
@@ -79,7 +82,10 @@
 
   /* ---------- Agente que se inyecta en la página (mundo de la página) ---------- */
   var AGENT = '(function(){' +
-    'if(window.__navPartyAgent)return;window.__navPartyAgent=1;var mute=0;' +
+    'if(window.__navPartyAgent)return;window.__navPartyAgent=1;var mute=0,gesto=0;' +
+    // Lo que haces con el ratón o el teclado es tuyo aunque caiga en la ventana
+    // anti-eco: sin esto, pausar justo después de una orden remota se perdía.
+    '["pointerdown","pointerup","keydown"].forEach(function(t){document.addEventListener(t,function(e){if(e.isTrusted)gesto=Date.now()},true)});' +
     // YouTube tiene varios <video> (miniaturas, previsualizaciones): el bueno es
     // el del reproductor principal. Se prefiere ese y se cae al primero que haya.
     'function vid(){var v=document.querySelector("#movie_player video, .html5-video-player video");' +
@@ -135,7 +141,7 @@
     'while(fsBox.children.length>4)fsBox.firstChild.remove();setTimeout(function(){l.remove()},6000);return true};' +
     'document.addEventListener("fullscreenchange",function(){if(!document.fullscreenElement&&fsBox){fsBox.remove();fsBox=null}});' +
     'var wired=null,last={k:"",at:0};' +
-    'function emit(kind){return function(){if(Date.now()<mute)return;' +
+    'function emit(kind){return function(){if(Date.now()<mute&&Date.now()-gesto>400)return;' +
     'if(isYt&&ytAnuncio())return;' + // los play/pause del anuncio no son tuyos: no difundir
     'var now=Date.now();if(last.k===kind&&now-last.at<1200)return;last={k:kind,at:now};' + // dedup de eventos repetidos (stalls del player)
     'console.log("NAVPARTY|"+JSON.stringify({kind:kind,time:(vid()||{currentTime:0}).currentTime}))}}' +

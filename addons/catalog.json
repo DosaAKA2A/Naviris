@@ -23,12 +23,12 @@
     {
       "id": "watch-party",
       "name": "Watch Party",
-      "version": "2.9.0",
+      "version": "2.9.1",
       "kind": "tool",
       "icon": "eye-fill",
       "description": "Crea una sala, comparte el código y vean lo mismo a la vez en Crunchyroll, Netflix, Disney+, YouTube y MOOVIN (moovin.live), el reproductor de Irios Studio. Para unirte basta el código, desde cualquier pestaña: se abre solo el video del anfitrión y desde ahí todo va sincronizado, incluidos los cambios de capítulo. El chat acompaña al video en un panel lateral y narra cada acción, y el anfitrión decide quién controla y quién puede cambiar el video. Nadie transmite nada: cada persona reproduce con su propia cuenta. Requiere Naviris 2.8.0 o superior.",
       "entry": "https://naviris.site/addons/watch-party.js",
-      "sha256": "d64bdffa1db4fceba3e563503b7a1dee434e5868a42366e49c014aef2998a289"
+      "sha256": "716ca6cd0d4faaeecf907f7bc62d825248833b42167fe6ea8505ad242312e139"
     },
     {
       "id": "design-lens",
@@ -49,16 +49,6 @@
       "description": "Muestra el contenido marcado como sensible en X/Twitter sin el aviso de 'este contenido puede ser delicado': Naviris presiona 'Mostrar' por ti en cada publicación tapada. Un clic en el botón del sidebar lo activa o desactiva (encendido = color del tema) y el cambio se aplica al recargar la pestaña de X. Antes vivía en Ajustes; ahora lo instalas solo si lo quieres.",
       "entry": "https://naviris.site/addons/x-sensitive.js",
       "sha256": "5ff191ba5dad0bacb6e7bc87b2f3a4398dc68a3c36faf8a6df8e6252481fc253"
-    },
-    {
-      "id": "blockify",
-      "name": "Blockify",
-      "version": "1.3.1",
-      "kind": "tool",
-      "icon": "musical-note",
-      "description": "Spotify Web sin anuncios de audio: Naviris detecta cada pista de anuncio y la salta al instante; si alguno alcanza a sonar, silencia la pestaña mientras dure y la desmutea al volver la música. También oculta las tarjetas de anuncio y los banners de Premium del reproductor. El botón del sidebar lo activa o lo pausa (encendido = color del tema) y el tooltip lleva la cuenta de anuncios saltados. Port completo de la extensión Blockify de Chrome, sin su telemetría. Requiere Naviris 2.5 o superior.",
-      "entry": "https://naviris.site/addons/blockify.js",
-      "sha256": "87b0ad4ed0afc2063b350f29732a4f5956e9c18bf76ddd71a928e74de4fdc5e0"
     },
     {
       "id": "strainer",
