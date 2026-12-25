@@ -181,3 +181,31 @@ test('la de fábrica de antes se reconoce solo si nadie la tocó', () => {
   assert.equal(he.eraDeFabrica(he.deFabrica('std')), false, 'la de ahora no es la de antes');
   assert.equal(he.eraDeFabrica(null), false);
 });
+
+/* ===== juntar las calles vacías antes de reordenar ===== */
+// Una composición real de 21:9: dos columnas a los lados y el buscador con el reloj abajo en el centro.
+const ANCHA = [[1, 1, 2, 1], [16, 2, 2, 1], [15, 5, 2, 2], [17, 5, 1, 1], [1, 7, 2, 1], [8, 7, 3, 1], [11, 7, 2, 1], [16, 7, 2, 1]].map(([col, row, w, h]) => ({ col, row, w, h }));
+const junto = (ancho, alto, inf = 116, lista = ANCHA) => he.encuadreJunto({ hub: { ancho, alto }, inf, esquina: { ancho: 84, alto: 41 }, cols: 17, filas: 7, lista });
+test('una composición de 21:9 no se reordena en 1080p, media pantalla, portátil ni en vertical', () => {
+  for (const [ancho, alto, inf] of [[3376, 1284, 116], [1856, 924, 116], [1656, 1284, 116], [1302, 628, 90], [1016, 1764, 174]]) {
+    const m = junto(ancho, alto, inf), donde = `${ancho}×${alto}`;
+    assert.equal(m.modo, 'maqueta', donde); assert.ok(m.s >= 0.55, `${donde}: escala ${m.s}`);
+    const p = ANCHA.map((g) => ({ ...g, col: he.enJunta(g.col, m.quitadas.col), row: he.enJunta(g.row, m.quitadas.row) }));
+    const celdas = p.flatMap((g) => Array.from({ length: g.w * g.h }, (_, i) => (g.col + i % g.w) + ':' + (g.row + Math.floor(i / g.w))));
+    assert.equal(new Set(celdas).size, celdas.length, `${donde}: dos widgets se pisan`);
+    p.forEach((a, i) => p.forEach((b, j) => {
+      assert.equal(Math.sign(a.col - b.col), Math.sign(ANCHA[i].col - ANCHA[j].col), `${donde}: cambia el orden a lo ancho`);
+      assert.equal(Math.sign(a.row - b.row), Math.sign(ANCHA[i].row - ANCHA[j].row), `${donde}: cambia el orden a lo alto`);
+    }));
+    const o = ocupado(m, m.caja);
+    assert.ok(o.izq >= 0 && o.der <= ancho && o.sup >= 0 && o.inf <= alto - inf + 0.01, `${donde}: se sale`);
+  }
+});
+test('si cabe no se junta nada; editando tampoco; y sin huecos que juntar, reflujo como siempre', () => {
+  assert.deepEqual(junto(3376, 1284).quitadas, { col: [], row: [] });
+  const ed = he.encuadreJunto({ hub: { ancho: 1856, alto: 924 }, cols: 17, filas: 7, lista: ANCHA, edicion: true });
+  assert.deepEqual(ed.quitadas, { col: [], row: [] });
+  const llena = Array.from({ length: 17 }, (_, i) => ({ col: i + 1, row: 1, w: 1, h: 1 }));
+  assert.equal(junto(1302, 628, 90, llena).modo, 'reflujo');
+  assert.deepEqual(junto(1302, 628, 90, llena).quitadas, { col: [], row: [] });
+});

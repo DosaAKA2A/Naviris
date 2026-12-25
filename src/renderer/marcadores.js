@@ -171,6 +171,7 @@ function makeBmChip(b, vertical) {
   const img = document.createElement('img'); getTile(b.url).then((t) => { if (t?.icon) img.src = t.icon; else img.remove(); });
   const label = document.createElement('span'); label.textContent = b.title; el.append(img, label);
   el.addEventListener('click', () => navigateActive(b.url));
+  el.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });   // si no, la rueda desplaza en vez de hacer clic
   el.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); openBackground(b.url); } });
   el.addEventListener('contextmenu', (e) => menuDeMarcador(e, b));
   arrastrableBm(el, b, vertical);

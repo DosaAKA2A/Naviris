@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const BASE = 'grabado';
-const POR_TEMA = { rojo: 'rojo', oscuro: 'acido', claro: 'claro', rosa: 'cristal' };
+const POR_TEMA = { rojo: 'rojo', azul: 'azul', rosanegro: 'rosanegro', oscuro: 'acido', claro: 'claro', rosa: 'cristal' };
 const iconoDeTema = (tema) => (Object.hasOwn(POR_TEMA, tema) ? POR_TEMA[tema] : BASE);
 
 // Windows no lee dentro del asar: el .ico se copia a la carpeta de datos.

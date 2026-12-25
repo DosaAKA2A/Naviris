@@ -134,7 +134,7 @@
    tema Naviris (acento blanco), el acento en tinta */
 #hub.bg-claro :is(.ho, .hp, .hu, .ho .cu, .ho .he), #hub.bg-claro .hs :is(.sp-tit, .sp-sub) { text-shadow: none !important; }
 #hub.bg-claro #hub-dock.ho-dk:not(.dk-viva) .d-name { background: #fff; box-shadow: 0 0 0 1px rgba(18,20,26,.1); }
-:root.mono:not(.rojo) #hub.bg-claro :is(.ho, .hp, .hu, #hub-dock) { --accent: #17181c; --accent-fg: #fff; }
+:root.mono:not(.con-color) #hub.bg-claro :is(.ho, .hp, .hu, #hub-dock) { --accent: #17181c; --accent-fg: #fff; }
 @media (prefers-reduced-motion: reduce) { .ho *, .hp *, .hu * { transition: none !important; animation: none !important; } }
 /* clima en diagonal: ciudad y datos van en un bloque, para que no se pisen cuando la letra crece en pantallas pequeñas */
 .tx .cl-c { display: block; margin-left: auto; max-width: 124px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cl-c + i { font-style: normal; opacity: .8; }

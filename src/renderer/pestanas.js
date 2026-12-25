@@ -300,7 +300,7 @@ function attachWebview(tab, url) {
       // Solo se apaga al ir a OTRO sitio real: las URLs intermedias (about:blank,
       // redirecciones vacías) no cuentan como "salir de Twitch"
       if (/^https?:/i.test(e.url) && h && !/(^|\.)twitch\.tv$/.test(h)) {
-        tab.autoLoot = false; tab.lowRes = false; tab.twitchClaims = 0; delete tab.lootStart; renderTabs();
+        setAutoLoot(tab, false);
       } else {
         // Navegación dentro de Twitch (SPA: buscar → entrar a un canal):
         // reengancha el recolector en la página nueva
@@ -391,6 +391,7 @@ function activateTab(id) {
   // La que se deja cuenta como usada hasta ahora mismo: con la hora de cuando se
   // abrió, una vista una hora entera se dormía a los segundos de cambiar a otra.
   const dejada = activeTab(); if (dejada) dejada.lastActive = Date.now();
+  const llega = activeId !== id;
   activeId = id; const tab = activeTab(); if (!tab) return; tab.lastActive = Date.now();
   if (tab.asleep) despiertaPestana(tab);
   // La de novedades tambien: si no, se quedaba encima al cambiar de pestaña y
@@ -410,6 +411,9 @@ function activateTab(id) {
   });
   if (tab.kind === 'hub') { els.urlbar.value = ''; focusUrlbar(); }
   else els.urlbar.blur();   // lo que se estuviera escribiendo era para la pestaña de antes
+  if (tab.claimEspera) claimDevuelve(tab);   // AutoClaim la dejó callada mientras no se veía
+  if (els.toast.deTab && els.toast.deTab !== id) els.toast.classList.remove('show');
+  if (llega) claimAvisa(tab);
   renderTabs(); syncNavUI(); applyResponsive(); updateLootUI();
   if (IS_TOR) { torSalida = null; torMiraSalida(); torAvisaCierre(activeTab()); }   // el distintivo, el de esta pestaña
   if (!els.mediaPanel.classList.contains('hidden')) collectMedia();
@@ -449,6 +453,7 @@ function closeTab(id, olvidar) {
   const idx = tabs.findIndex((t) => t.id === id); if (idx === -1) return;
   if (!olvidar) recordarCerrada(tabs[idx]);   // para reabrirla con Ctrl+Shift+T
   tabs[idx].webview?.remove(); const [cerrada] = tabs.splice(idx, 1);
+  if (cerrada.autoLoot) updateLootUI();   // cerrada desde otra, nadie más avisa a su icono y su panel
   if (IS_TOR) torSueltaSesion(cerrada);
   if (!tabs.length) { createTab(); return; }
   if (activeId === id) {
@@ -607,6 +612,9 @@ function makeTabEl(tab, mini) {
        devuelve a donde estabas (webview-preload.js, 'naviris-subir'). */
     if (tab.kind === 'web' && tab.webview && !tab.asleep) { try { tab.webview.send('naviris-subir'); } catch { /* aún sin cargar */ } }
   });
+  /* Cerrar con la rueda. Al apretarla, Chromium empieza a desplazar lo que tenga scroll (y la barra tiene
+     unos píxeles) y se queda con el clic: auxclick no llegaba nunca (Ether, 2026-12-25). */
+  el.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
   el.addEventListener('auxclick', (e) => { if (e.button === 1 && !tab.pinned) closeTab(tab.id); });
   el.addEventListener('contextmenu', (e) => menuDePestana(e, tab));
   // Arrastrar: reordenar, y sacar la pestaña a su propia ventana.

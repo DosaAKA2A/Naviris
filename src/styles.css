@@ -396,7 +396,6 @@
 :root.mono .tab.farming .t-fav { filter: grayscale(1) drop-shadow(0 0 4px rgba(255,255,255,.55)); }
 :root.mono .lp-title span[data-ico] svg { color: #d6d6d6; }
 :root.mono #sb-loot.on-twitch { color: var(--realce); }
-:root.mono .loot-go:not(.off) { background: linear-gradient(120deg, #ffffff, #b5b5b5); color: var(--accent-fg); }
 :root.mono .ctx-item.danger, :root.mono .ctx-item.danger .ctx-ic { color: #ffffff; }
 :root.mono .ctx-item.danger:focus { background: rgba(255,255,255,.12); }
 :root.mono #win-close:active { background: #d0d0d0; color: #131313; }
@@ -426,19 +425,22 @@
 :root.mono .iris-slot .iris-logo stop.i-a { stop-color: #ffffff; }
 :root.mono .iris-slot .iris-logo stop.i-b { stop-color: #ffffff; }
 :root.mono .iris-slot .iris-logo stop.i-c { stop-color: #ffffff; }
-/* ROJO CARBÓN (Dosa, 2026-12-20): el tema Naviris con lo activo en el rojo de
-   IRIOS (#f50739). Va encima de .mono, así que hereda superficies, textos y el
-   peligro en BLANCO: en rojo se confundiría con un botón normal. */
-:root.mono.rojo {
-  --accent: #f50739; --accent-hover: #ff2b57; --accent-fg: #ffffff;
-  --realce: #f50739; --lima: #f50739;
-  --grad-realce: linear-gradient(135deg, #ff2b57 0%, #f50739 55%, #c4002a 100%);
-  --grad-medida: #f50739; --grad-fg: #ffffff;
-  --track-on: #f50739; --track-knob-on: #ffffff;
-  --cal-hoy-bg: #f50739; --cal-hoy-fg: #ffffff;
-  --bar-from: #c4002a; --bar-to: #f50739;
+/* LOS CARBÓN (rojo, Dosa, 2026-12-20; azul y rosa, 2026-12-25): el tema Naviris
+   con lo activo en un color, de más claro a más oscuro: --t1, --t2 (el principal)
+   y --t3. El rojo es el de IRIOS. Van encima de .mono, así que heredan superficies,
+   textos y el peligro en BLANCO: en color se confundiría con un botón normal. */
+:root.rojo { --t1: #ff2b57; --t2: #f50739; --t3: #c4002a; }
+:root.azul { --t1: #4d8dff; --t2: #1f6bff; --t3: #0a45c4; }
+:root.rosanegro { --t1: #ff5fae; --t2: #ec2a8b; --t3: #b3125f; }
+:root.mono.con-color {
+  --accent: var(--t2); --accent-hover: var(--t1); --accent-fg: #ffffff;
+  --realce: var(--t2); --lima: var(--t2);
+  --grad-realce: linear-gradient(135deg, var(--t1) 0%, var(--t2) 55%, var(--t3) 100%);
+  --grad-medida: var(--t2); --grad-fg: #ffffff;
+  --track-on: var(--t2); --track-knob-on: #ffffff;
+  --cal-hoy-bg: var(--t2); --cal-hoy-fg: #ffffff;
+  --bar-from: var(--t3); --bar-to: var(--t2);
 }
-:root.mono.rojo .loot-go:not(.off) { background: var(--grad-realce); }
 /* ACCESOS (Dosa, 2026-12-22): una sola caja, la baldosa, y el logo entero encima.
    --acc-caja y --acc-logo van por tema y no cambian con la foto de fondo.
    Es el dock de siempre; en las otras formas el logo va suelto (formas.css). */
@@ -447,11 +449,11 @@
 :root.light { --acc-caja: #d93a2b; --acc-logo: #ffffff; }
 :root.rosa { --acc-caja: #fae3ee; --acc-logo: #d84f96; }
 .dial:not(.add) .d-tile { --tile-default: var(--acc-caja); }
-/* El logo de la barra de título en rojo, con el mismo degradado del realce:
+/* El logo de la barra de título en su color, con el mismo degradado del realce:
    sin esto heredaba el blanco de .mono (Dosa, 2026-12-21). */
-:root.mono.rojo .iris-slot .iris-logo stop.i-a { stop-color: #ff2b57; }
-:root.mono.rojo .iris-slot .iris-logo stop.i-b { stop-color: #f50739; }
-:root.mono.rojo .iris-slot .iris-logo stop.i-c { stop-color: #c4002a; }
+:root.mono.con-color .iris-slot .iris-logo stop.i-a { stop-color: var(--t1); }
+:root.mono.con-color .iris-slot .iris-logo stop.i-b { stop-color: var(--t2); }
+:root.mono.con-color .iris-slot .iris-logo stop.i-c { stop-color: var(--t3); }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { font-family: "Inter Var", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; background: var(--marco); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; user-select: none; }
 button { font-family: inherit; }
@@ -494,7 +496,7 @@ button { font-family: inherit; }
    activa baja hasta la hoja y se funde con ella con dos curvas. El logo ocupa
    el ancho exacto del riel (44 + 8 + 4), así la hoja empieza bajo él. */
 #titlebar { height: var(--titlebar-h); display: flex; align-items: center; flex-shrink: 0; }
-.tb-logo { display: flex; align-items: center; justify-content: center; width: calc(var(--sidebar-w) + 12px); flex: none; -webkit-app-region: drag; }
+.tb-logo { display: flex; align-items: center; justify-content: center; width: calc(var(--sidebar-w) + 12px); flex: none; -webkit-app-region: drag; align-self: flex-start; padding-top: 13px; }   /* 13 px: el mismo aire arriba, a la izquierda y hasta el riel */
 /* El hueco de arrastre va DESPUÉS del botón + y se come todo lo que sobre, así
    el + queda siempre pegado a la última pestaña. Cede su espacio a las pestañas
    cuando la barra se llena (por eso shrink alto y un mínimo pequeño). */
@@ -1472,6 +1474,8 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
 .tema-sw { width: 22px; height: 22px; border-radius: 7px; flex-shrink: 0; border: none; box-shadow: inset 0 0 0 1px var(--hub-hairline), 0 2px 6px -2px rgba(0,0,0,.55); }
 .sw-mono   { background: linear-gradient(125deg, #ffffff 0%, #dcdcdc 44%, #232323 44%, #131313 100%); }
 .sw-rojo   { background: linear-gradient(125deg, #ff2b57 0%, #f50739 44%, #232323 44%, #131313 100%); }
+.sw-azul   { background: linear-gradient(125deg, #4d8dff 0%, #1f6bff 44%, #232323 44%, #131313 100%); }
+.sw-rosanegro { background: linear-gradient(125deg, #ff5fae 0%, #ec2a8b 44%, #232323 44%, #131313 100%); }
 .sw-oscuro { background: linear-gradient(125deg, #eaff77 0%, #b8e351 44%, #1a1a1a 44%, #0b0b0b 100%); }
 .sw-claro  { background: linear-gradient(125deg, #f59a35 0%, #d93a2b 44%, #ffffff 44%, #e6e8ec 100%); }
 .sw-rosa   { background: linear-gradient(125deg, #f2a0cd 0%, #d84f96 44%, #ffffff 44%, #f7e4ef 100%); }
@@ -1751,9 +1755,19 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
 .lp-tab.active { background: var(--chip); color: var(--text); }
 .lp-tab:not(.active):hover { color: var(--text); }
 .lp-body { flex: 1; overflow-y: auto; padding: 6px 14px 14px; }
-.loot-go { width: 100%; margin-top: 6px; padding: 11px; border: none; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; background: linear-gradient(120deg, #7b5cc4, #9147ff); color: #fff; }
-.loot-go.off { background: var(--chip-dim); color: var(--dim, #5c5e64); cursor: default; }
 .loot-hint { font-size: 12px; color: var(--muted); margin: 8px 2px 0; line-height: 1.55; }
+/* Cómo trabaja el AutoClaim: dos tarjetas, la elegida en el color del tema */
+.loot-modos { display: grid; gap: 6px; margin: 8px 0 10px; }
+#loot-pasar { width: 100%; margin: 6px 0 2px; }
+.loot-modo { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--muted); text-align: left; cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease; }
+.loot-modo svg { width: 18px; height: 18px; flex: none; }
+.loot-modo span { display: flex; flex-direction: column; gap: 2px; }
+.loot-modo b { font-size: 13px; font-weight: 600; color: var(--text); }
+.loot-modo small { font-size: 11.5px; line-height: 1.35; }
+.loot-modo:not(:disabled):hover { background: var(--roce); }
+.loot-modo:disabled { opacity: .45; cursor: default; }
+.loot-modo.on { border-color: var(--realce); background: color-mix(in srgb, var(--realce) 12%, transparent); }
+.loot-modo.on svg { color: var(--realce); }
 .loot-lbl { display: flex; align-items: baseline; margin: 16px 2px 8px; font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); }
 .loot-lbl .ll-x { margin-left: auto; letter-spacing: 0; font-weight: 600; }
 .loot-empty { font-size: 12.5px; color: var(--muted); padding: 4px 2px; }
@@ -1761,9 +1775,10 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
 .loot-ses .ls-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
 .loot-ses .ls-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .loot-ses .ls-name { min-width: 0; font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.loot-ses .ls-time { font-family: var(--mono, ui-monospace, monospace); font-size: 11px; color: var(--muted); }
-.loot-ses .ls-n { font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; font-weight: 600; color: var(--ok); }
-.ls-btn { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 12px; padding: 3px 5px; }
+.loot-ses .ls-time { font-size: 11.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ls-btn { border: none; border-radius: 8px; background: var(--chip-dim); color: var(--text); cursor: pointer; font-size: 12px; font-weight: 500; padding: 7px 10px; }
+.ls-btn:hover { background: var(--chip); }
+.ls-btn + .ls-btn { margin-left: -4px; }
 .ls-btn.stop { color: #e6a9b4; }
 /* Historial agrupado por canal */
 .loot-hgroup { margin: 8px 0; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
@@ -1775,7 +1790,7 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
 .loot-hgroup .lhg-drop .lh-name { flex: 1; min-width: 0; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .loot-hgroup .lhg-drop .lh-when { font-family: var(--mono, ui-monospace, monospace); font-size: 10.5px; color: var(--muted); }
 .loot-clear-btn { margin-top: 10px; border: 1px solid var(--line-2, #2c2c33); background: none; color: var(--muted); border-radius: 8px; padding: 6px 11px; font-size: 11px; cursor: pointer; }
-.ls-btn:not(.stop):hover, .loot-clear-btn:hover { color: var(--text); }
+.loot-clear-btn:hover { color: var(--text); }
 
 /* ===== Scroll propio de Naviris (2026-08-11) =====
    El scrollbar nativo de Chromium se comía las esquinas redondeadas de las
@@ -2769,6 +2784,7 @@ html.vtabs #vtabs-slot .tab .t-cont { margin: 7px 4px 7px 0; }
    no cabe, sube encima como en las ventanas estrechas). */
 @media (max-height: 760px) {
   :root { --titlebar-h: 40px; --navbar-h: 44px; }
+  .tb-logo { padding-top: 8px; }
   .tab { height: 27px; margin-bottom: 4px; }
   .tab.active, #tab-lengueta { height: 31px; }
   #newtab-btn { width: 27px; height: 27px; margin-bottom: 4px; }

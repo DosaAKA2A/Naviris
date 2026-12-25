@@ -7,8 +7,8 @@ const path = require('node:path');
 const { iconoDeTema, rutaIcono, cambiaAccesos } = require('../src/icono-app');
 
 test('cada tema tiene su icono y lo desconocido cae en el base', () => {
-  assert.deepEqual(['mono', 'oscuro', 'claro', 'rojo', 'rosa', undefined, 'constructor'].map(iconoDeTema),
-    ['grabado', 'acido', 'claro', 'rojo', 'cristal', 'grabado', 'grabado']);
+  assert.deepEqual(['mono', 'oscuro', 'claro', 'rojo', 'azul', 'rosanegro', 'rosa', undefined, 'constructor'].map(iconoDeTema),
+    ['grabado', 'acido', 'claro', 'rojo', 'azul', 'rosanegro', 'cristal', 'grabado', 'grabado']);
 });
 
 test('los accesos directos cambian y vuelven, sin tocar los ajenos', (t) => {

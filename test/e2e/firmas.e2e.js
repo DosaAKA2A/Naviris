@@ -70,7 +70,7 @@ test('addons: con el catálogo firmado del repo se instala, y lo que se guarda e
   await sirve({ ...catalogoBueno(), [naviris('design-lens.js')]: codigo('design-lens').replace(/\n/g, '\r\n') });
   const cat = await ui('window.navirisApp.addonsCatalog()');
   assert.equal(cat.ok, true, cat.message);
-  assert.ok(cat.addons.length >= 7 && cat.addons.every((a) => /^[0-9a-f]{64}$/.test(a.sha256)));
+  assert.ok(cat.addons.length === JSON.parse(CATALOGO).addons.length && cat.addons.every((a) => /^[0-9a-f]{64}$/.test(a.sha256)));
   // La interfaz manda otro nombre y otro origen: cuenta solo el id
   const r = await instala({ id: 'design-lens', name: 'Falso', version: '9.9.9', entry: naviris('otro.js') });
   assert.equal(r.ok, true, r.message);

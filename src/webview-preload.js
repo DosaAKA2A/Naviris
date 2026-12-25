@@ -1303,10 +1303,18 @@ if (/(^|\.)twitch\.tv$/.test(location.hostname)) {
   }
   ipcRenderer.on('naviris-claim-inventory', function () { runInventoryClaimer(); });
   // Mantiene el stream vivo en segundo plano: reanuda el vídeo y cierra el "¿sigues ahí?".
+  let deFondo = true, parado = 0;
+  // Lo vuelve a poner en marcha. A veces, si la calidad cambia en plena pausa publicitaria, Twitch deja el video
+  // parado y corta el play() de fuera (visto en un directo real, 2026-12-25): a la segunda, con su propio botón.
+  function reanuda(v, vez) {
+    const b = vez > 1 && document.querySelector('[data-a-target="player-play-pause-button"][data-a-player-state="paused"]');
+    if (b) b.click(); else v.play().catch(function () { /* nada */ });
+  }
   function keepAlive() {
     try {
       var v = document.querySelector('video');
-      if (v && v.paused) v.play().catch(function () { /* nada */ });
+      // Solo de fondo: si lo está viendo y lo pausa, se queda en pausa.
+      if (v && v.paused && deFondo) reanuda(v, ++parado); else parado = 0;
       document.querySelectorAll('button').forEach(function (el) {
         if (el.offsetParent === null) return;
         var t = (el.textContent || '').trim().toLowerCase();
@@ -1333,28 +1341,44 @@ if (/(^|\.)twitch\.tv$/.test(location.hostname)) {
       window.addEventListener(t, corta, true);
     }
   }
-  // Baja la calidad desde el MENÚ del reproductor de Twitch: cambio EN VIVO (sin
+  // Elige la calidad desde el MENÚ del reproductor de Twitch: cambio EN VIVO (sin
   // recargar) y solo de ESTA pestaña. Asíncrono con esperas porque el menú de React
   // tarda en pintarse tras abrirlo; si consultas al instante, no encuentra las opciones.
-  // Llama cb(true) si llegó a pulsar la opción más baja.
-  function applyLowQualityViaMenu(cb) {
+  // `elige(opciones)` devuelve cuál. Llama cb(true) si llegó a pulsarla.
+  function calidadPorMenu(elige, cb, otraVez) {
+    // El menú no se ve mientras se usa: con el directo delante parecía abrirse solo.
+    var tapa = document.createElement('style');
+    tapa.textContent = '[data-a-target="player-settings-menu"]{opacity:0!important}';
+    // Twitch deja el menú ABIERTO al elegir (medido en un directo real, 2026-12-25): sin cerrarlo se
+    // quedaba a la vista y la vez siguiente el engranaje lo cerraba en vez de abrirlo.
+    var abierto = function () { return document.querySelector('[data-a-target="player-settings-menu"]'); };
+    var fin = function (ok) {
+      setTimeout(function () {
+        if (abierto()) { try { gear.click(); } catch (e) { /* nada */ } }
+        setTimeout(function () { tapa.remove(); }, 400);
+      }, 300);
+      cb(ok);
+    };
     try {
       var gear = document.querySelector('[data-a-target="player-settings-button"]');
       if (!gear) { cb(false); return; }
+      // Si lo tiene abierto la persona, se cierra y se vuelve a empezar: podría estar en un submenú.
+      if (abierto() && !otraVez) { gear.click(); setTimeout(function () { calidadPorMenu(elige, cb, true); }, 350); return; }
+      document.documentElement.appendChild(tapa);
       gear.click();
       setTimeout(function () {
         var qItem = document.querySelector('[data-a-target="player-settings-menu-item-quality"]');
-        if (!qItem) { try { gear.click(); } catch (e) { /* nada */ } cb(false); return; }
+        if (!qItem) { fin(false); return; }
         qItem.click();
         setTimeout(function () {
-          var opts = document.querySelectorAll('[data-a-target="player-settings-submenu-quality-option"]');
-          if (!opts.length) { try { gear.click(); } catch (e) { /* nada */ } cb(false); return; }
-          var last = opts[opts.length - 1]; // Auto, 1080p, 720p… → la última es la más baja (160p)
-          try { (last.querySelector('input[type="radio"]') || last.querySelector('label') || last).click(); cb(true); }
-          catch (e) { cb(false); }
+          var opts = Array.from(document.querySelectorAll('[data-a-target="player-settings-submenu-quality-option"]'));
+          if (!opts.length) { fin(false); return; }
+          var o = elige(opts);
+          try { (o.querySelector('input[type="radio"]') || o.querySelector('label') || o).click(); fin(true); }
+          catch (e) { fin(false); }
         }, 450);
       }, 450);
-    } catch (e) { cb(false); }
+    } catch (e) { fin(false); }
   }
   // Se mira en cada vuelta del reloj y no una vez por documento: al navegar dentro de
   // Twitch (entrar en otro canal, un raid) el reproductor carga el stream nuevo en
@@ -1365,21 +1389,70 @@ if (/(^|\.)twitch\.tv$/.test(location.hostname)) {
   // Con el video parado no se toca: en un descanso publicitario el menú no trae las
   // calidades y cada vuelta gastaba un intento (medido el 2026-11-03).
   let bajaRes = false, bajando = false, rutaRes = '', intentosRes = 0;
+  // bajada: la bajamos nosotros y hay que devolver calidadAntes. elegida: la persona acaba de poner una a mano.
+  let bajada = false, calidadAntes = '', elegida = false, subeLuego = null;
+  const marcada = (o) => { const i = o.querySelector('input[type="radio"]'); return !!(i && i.checked); };
+  function ponCalidad(elige, listo) {
+    bajando = true; elegida = false;
+    let guardada = null;
+    try { guardada = localStorage.getItem('video-quality'); } catch (e) { /* nada */ }
+    const repone = function () {
+      if (elegida) return;   // la suya sí se guarda
+      try { if (guardada == null) localStorage.removeItem('video-quality'); else if (localStorage.getItem('video-quality') !== guardada) localStorage.setItem('video-quality', guardada); } catch (e) { /* nada */ }
+    };
+    // Cada poco y no solo al final: es la misma para todas las pestañas, y otro directo que arrancara
+    // justo entonces cogía la de este y se quedaba en 160p.
+    calidadPorMenu(elige, function (ok) {
+      const cada = setInterval(repone, 100);
+      setTimeout(function () { clearInterval(cada); repone(); bajando = false; listo(ok); }, 1500);
+    });
+  }
+  // De «De fondo» a «Lo estoy viendo», o al apagarlo: vuelve la calidad que había. En una pausa publicitaria
+  // el menú no trae las calidades, así que insiste, cada vez más espaciado, unos cinco minutos.
+  function subeCalidad(van) {
+    clearTimeout(subeLuego);
+    if (bajaRes || !bajada || bajando) return;   // si está a medio bajar, la llama ella al acabar
+    const luego = function () { if (van < 14) subeLuego = setTimeout(function () { subeCalidad(van + 1); }, Math.min(4000 * Math.pow(1.5, van), 30000)); };
+    if (document.querySelector('[data-a-target="player-settings-menu"]')) { luego(); return; }   // lo está usando la persona
+    const v = document.querySelector('video');
+    if (v && !v.paused) { tocada = false; setTimeout(function () { vigilaPausa(1); }, 4000); }
+    ponCalidad(function (opts) {
+      return (elegida && opts.find(marcada)) || opts.find(function (o) { return limpio(o.textContent) === calidadAntes; }) || opts[0];
+    }, function (ok) {
+      if (ok) bajada = false; else luego();
+      if (bajaRes) bajaCalidad();
+    });
+  }
+  // Si se ha quedado parado al devolverle la calidad, la pausa es nuestra: se quita. En cuanto toca algo, manda ella.
+  let tocada = false;
+  for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, function (e) { if (e.isTrusted) tocada = true; }, true);
+  function vigilaPausa(vez) {
+    const v = document.querySelector('video');
+    if (!v || !v.paused || tocada || deFondo || vez > 24) return;
+    reanuda(v, vez); setTimeout(function () { vigilaPausa(vez + 1); }, 5000);
+  }
+  // La elige la persona en el menú: manda la suya y ya no hay nada que devolver. Si estaba de fondo, es que lo está viendo.
+  document.addEventListener('click', function (e) {
+    if (!e.isTrusted || !e.target.closest || !e.target.closest('[data-a-target="player-settings-submenu-quality-option"]')) return;
+    bajada = false; elegida = true;
+    if (!bajaRes) return;
+    bajaRes = false;
+    ipcRenderer.sendToHost('naviris-twitch', { type: 'viendo' });
+  }, true);
   function bajaCalidad() {
     if (!bajaRes || bajando) return;
     const v = document.querySelector('video');
     if (!v || v.paused || !v.videoHeight || v.videoHeight <= 200) return;
     if (rutaRes !== location.pathname) { rutaRes = location.pathname; intentosRes = 0; }
     if (intentosRes >= 5) return;
-    bajando = true;
-    let guardada = null;
-    try { guardada = localStorage.getItem('video-quality'); } catch (e) { /* nada */ }
-    applyLowQualityViaMenu(function (ok) {
-      if (ok) intentosRes++;
-      setTimeout(function () {
-        try { if (guardada == null) localStorage.removeItem('video-quality'); else localStorage.setItem('video-quality', guardada); } catch (e) { /* nada */ }
-        bajando = false;
-      }, 1500);
+    ponCalidad(function (opts) {
+      // Automática, 1080p, 720p… → la última es la más baja (160p)
+      const o = opts.find(marcada);
+      if (!bajada) calidadAntes = o ? limpio(o.textContent) : '';
+      return opts[opts.length - 1];
+    }, function (ok) {
+      if (ok) { intentosRes++; bajada = !elegida; }
+      if (!bajaRes) subeCalidad(0);
     });
   }
   function tick() { reclamaCofre(); reclamaDrops(); checkPendingDrops(false); keepAlive(); bajaCalidad(); }
@@ -1388,7 +1461,11 @@ if (/(^|\.)twitch\.tv$/.test(location.hostname)) {
     ipcRenderer.send('wv:sin-freno', !!(opt && opt.on));
     if (opt && opt.on) {
       cortaVisibilidad();
-      bajaRes = !!opt.lowRes;
+      deFondo = !!opt.lowRes;
+      if (deFondo && !bajaRes) intentosRes = 0;
+      bajaRes = deFondo;
+      if (bajaRes && timer) bajaCalidad();
+      if (!opt.espera) subeCalidad(0);   // sin verse, espera a que la abran
       if (timer) return;
       checkPendingDrops(true); // comprobación inmediata: si ya hay drops pendientes, dispara el claimer
       tick();
@@ -1404,7 +1481,7 @@ if (/(^|\.)twitch\.tv$/.test(location.hostname)) {
         obs.observe(document.body || document.documentElement, { childList: true, subtree: true });
       } catch (e) { /* nada */ }
     } else {
-      bajaRes = false;
+      bajaRes = deFondo = false; if (!opt || !opt.espera) subeCalidad(0);
       if (timer) { clearInterval(timer); timer = null; }
       if (obs) { obs.disconnect(); obs = null; }
     }

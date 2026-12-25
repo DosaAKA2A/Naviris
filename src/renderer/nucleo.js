@@ -85,8 +85,8 @@ function applyTheme(light) {
    obligaria a migrar cuatro claves y romperia el intercambio con la linea
    estable, que sigue mandando los de antes. Asi que la traduccion vive AQUI,
    en un solo sitio, y de aqui la leen el menu y el aviso. */
-const TEMAS = ['mono', 'rojo', 'oscuro', 'claro', 'rosa'];   // en el orden del menu
-const NOMBRES = { mono: 'Naviris', rojo: 'Rojo carbón', oscuro: 'Nature', claro: 'Claro', rosa: 'Rosa' };
+const TEMAS = ['mono', 'rojo', 'azul', 'rosanegro', 'oscuro', 'claro', 'rosa'];   // en el orden del menu
+const NOMBRES = { mono: 'Naviris', rojo: 'Rojo carbón', azul: 'Azul carbón', rosanegro: 'Rosa carbón', oscuro: 'Nature', claro: 'Claro', rosa: 'Rosa' };
 // El tema de fabrica. Quien ya tiene uno elegido conserva el suyo: 'naviris.tema'
 // se escribe en cada arranque, asi que esto solo lo estrenan los perfiles nuevos.
 const TEMA_POR_DEFECTO = 'mono';
@@ -94,6 +94,8 @@ const TEMA_POR_DEFECTO = 'mono';
    cuatro sitios, y con 'mono' —que es oscuro— eso mandaba lightMode=true:
    nativeTheme, las scrollbars y los webviews habrian renderizado en claro
    debajo de una interfaz negra. */
+// El tema Naviris con los acentos en un color: llevan .mono, .con-color y la clase suya.
+const TEMAS_CARBON = ['rojo', 'azul', 'rosanegro'];
 const TEMAS_CLAROS = ['claro', 'rosa'];
 const esTemaClaro = (t) => TEMAS_CLAROS.includes(t);
 function temaActual() {
@@ -101,14 +103,17 @@ function temaActual() {
   if (TEMAS.includes(t)) return t;
   return store.get('naviris.lightMode', false) ? 'claro' : TEMA_POR_DEFECTO;
 }
+function clasesCarbon(tema) {
+  const c = document.documentElement.classList, color = TEMAS_CARBON.includes(tema);
+  c.toggle('mono', tema === 'mono' || color); c.toggle('con-color', color);
+  for (const t of TEMAS_CARBON) c.toggle(t, t === tema);
+}
 function aplicaTema(tema) {
   if (!TEMAS.includes(tema)) tema = TEMA_POR_DEFECTO;
   const raiz = document.documentElement;
   raiz.classList.toggle('light', tema === 'claro');
   raiz.classList.toggle('rosa', tema === 'rosa');
-  // «Rojo carbón» es el tema Naviris con los acentos en rojo: lleva las dos clases.
-  raiz.classList.toggle('mono', tema === 'mono' || tema === 'rojo');
-  raiz.classList.toggle('rojo', tema === 'rojo');
+  clasesCarbon(tema);
   store.set('naviris.tema', tema);
   store.set(esTemaClaro(tema) ? 'naviris.temaClaro' : 'naviris.temaOscuro', tema);
   store.set('naviris.lightMode', esTemaClaro(tema));
@@ -134,8 +139,7 @@ function aplicaTema(tema) {
   const t = temaActual();
   document.documentElement.classList.toggle('light', t === 'claro');
   document.documentElement.classList.toggle('rosa', t === 'rosa');
-  document.documentElement.classList.toggle('mono', t === 'mono' || t === 'rojo');
-  document.documentElement.classList.toggle('rojo', t === 'rojo');
+  clasesCarbon(t);
 })();
 let tabs = [], activeId = null, nextId = 1;
 let divId = null;   // pestaña acompañante de la pantalla dividida (ver barra-pestanas.js)
@@ -164,6 +168,7 @@ let toastTimer;
    de un aviso normal no da tiempo a leerlo y llegar al botón. */
 function toast(msg, accion = null) {
   const t = els.toast, quita = () => t.classList.remove('show');
+  t.deTab = (accion && accion.tab) || null;   // habla de esa pestaña: al dejarla se quita (activateTab)
   t.classList.toggle('con-accion', !!accion);
   t.onmouseenter = t.onmouseleave = null;
   if (accion) {

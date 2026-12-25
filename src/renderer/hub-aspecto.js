@@ -252,7 +252,7 @@ let rehaceHub = null, remideTimer = null;
 function reencuadra() {
   if (!els.hub.clientWidth || !encuadreHub) return;
   const m = medidasMalla();
-  if (m.modo !== encuadreHub.modo || m.cols !== encuadreHub.cols || m.medida !== encuadreHub.medida) {
+  if (m.modo !== encuadreHub.modo || m.cols !== encuadreHub.cols || m.medida !== encuadreHub.medida || m.junta !== encuadreHub.junta) {
     clearTimeout(rehaceHub); rehaceHub = setTimeout(renderHub, 120);
     return;
   }

@@ -16,6 +16,7 @@
 <body>
 <div class="video-player">
   <video id="v" autoplay muted playsinline loop src="/naviris-prueba/v720.webm"></video>
+  <button data-a-target="player-play-pause-button" data-a-player-state="playing" style="position:absolute;left:8px;bottom:8px">Pausa</button>
   <button data-a-target="player-settings-button" style="position:absolute;right:8px;bottom:8px">Ajustes</button>
   <div id="menu" hidden>
     <button data-a-target="player-settings-menu-item-quality">Calidad</button>
@@ -31,7 +32,9 @@
   window.__registro = [];
   const v = document.getElementById('v');
   const menu = document.getElementById('menu'), sub = document.getElementById('sub');
-  document.querySelector('[data-a-target="player-settings-button"]').addEventListener('click', () => { menu.hidden = !menu.hidden; sub.hidden = true; });
+  document.querySelector('[data-a-target="player-settings-button"]').addEventListener('click', () => { menu.hidden = !menu.hidden; sub.hidden = true; if (menu.hidden) { menu.removeAttribute('data-a-target'); sub.innerHTML = ''; } else menu.setAttribute('data-a-target', 'player-settings-menu'); });
+  let actual = 'Automática';   // la que está puesta: sale marcada en el menú
+  window.__calidad = () => actual;
   // El submenú de calidades tarda un poco en pintarse, como el de React
   document.querySelector('[data-a-target="player-settings-menu-item-quality"]').addEventListener('click', () => setTimeout(() => {
     sub.innerHTML = '';
@@ -40,10 +43,12 @@
       o.setAttribute('data-a-target', 'player-settings-submenu-quality-option');
       o.innerHTML = '<input type="radio" name="q"><label></label>';
       o.querySelector('label').textContent = q;
+      o.querySelector('input').checked = q === actual;
       o.querySelector('input').addEventListener('click', () => {
-        v.src = '/naviris-prueba/' + src + '.webm';
+        actual = q; v.src = '/naviris-prueba/' + src + '.webm';
+        if (atasca) { atasca = false; parado = true; v.pause(); }
         localStorage.setItem('video-quality', JSON.stringify({ default: q }));
-        menu.hidden = true;
+        sub.hidden = true;   // como en Twitch: el menú se queda abierto
       });
       sub.appendChild(o);
     }
@@ -64,9 +69,19 @@
     b.addEventListener('click', () => window.__registro.push('drop'));
     document.body.appendChild(b);
   };
+  // Twitch lleva su propia cuenta de si está parado: con __atasca, la siguiente calidad lo deja parado y solo
+  // su botón lo saca de ahí (un play() de fuera lo corta)
+  const boton = document.querySelector('[data-a-target="player-play-pause-button"]');
+  let atasca = false, parado = false;
+  window.__atasca = () => { atasca = true; };
+  v.addEventListener('play', () => { if (parado) v.pause(); });
+  for (const t of ['play', 'playing', 'pause']) v.addEventListener(t, () => { boton.dataset.aPlayerState = v.paused ? 'paused' : 'playing'; });
+  boton.addEventListener('click', () => { if (v.paused) { parado = false; v.play(); } else v.pause(); });
+  // Pausa publicitaria: mientras dura, el menú no trae las calidades
+  window.__anuncio = (ms) => { const it = document.querySelector('[data-a-target="player-settings-menu-item-quality"]'); it.remove(); setTimeout(() => menu.prepend(it), ms); };
   // Cualquier cambio del DOM (despierta al MutationObserver del AutoClaim)
   window.__toca = () => document.getElementById('cambios').appendChild(document.createElement('div'));
   // Navegación interna a otro canal (un raid): el stream nuevo entra en Automática
-  window.__otroCanal = () => { history.pushState({}, '', '/naviris-prueba-otro'); v.src = '/naviris-prueba/v720.webm'; };
+  window.__otroCanal = () => { actual = 'Automática'; history.pushState({}, '', '/naviris-prueba-otro'); v.src = '/naviris-prueba/v720.webm'; };
 </script>
 </body></html>

@@ -128,6 +128,8 @@ async function onWebviewMessage(wv, e) {
     // Hay drops ganados sin reclamar: abre el webview oculto que los reclama sin cortar el farmeo.
     if (data.type === 'drops-pending') ensureDropClaimer(tab);
     else if (data.type === 'claim') apuntaReclamo(tab, data);
+    // Ha subido la calidad a mano en Twitch: lo está viendo.
+    else if (data.type === 'viendo' && tab.autoLoot && tab.lowRes) { enModoClaim(tab, 'viendo'); toast('AutoClaim: ya no toca tu calidad ni tu sonido'); }
     return;
   }
   // Campos con algo guardado que ofrecer (autorrelleno.js): en lo que se está viendo.

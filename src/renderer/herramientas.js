@@ -72,9 +72,8 @@ function toggleLootPanel(force) {
       const s = tabs.find((t) => t.autoLoot), row = els.lootBody.querySelector('.loot-ses');
       if (!s !== !row) { renderLootPanel(); return; }   // la sesión empezó o acabó por otro lado
       if (!row) return;
-      row.querySelector('.ls-name').textContent = s.title || s.url;
-      row.querySelector('.ls-time').textContent = s.lootStart ? ('farmeando ' + fmtDur(Date.now() - s.lootStart)) : '';
-      row.querySelector('.ls-n').textContent = s.twitchClaims || 0;
+      row.querySelector('.ls-name').textContent = canalClaim(s);
+      row.querySelector('.ls-time').textContent = resumenClaim(s);
     }, 10000);
   } else {
     els.lootPanel.classList.add('hidden'); els.sbLoot.classList.remove('open');
@@ -87,43 +86,32 @@ function renderLootPanel() {
   const twitch = activeIsTwitch();
   // AutoClaim v2: sesión ÚNICA (un solo canal a la vez)
   const s = tabs.find((t) => t.autoLoot) || null;
-  const cur = activeTab();
   const body = els.lootBody; body.innerHTML = '';
   if (lootView === 'ses') {
-    if (!s) {
-      const go = document.createElement('button'); go.id = 'loot-go'; go.className = 'loot-go' + (twitch ? '' : ' off');
-      go.textContent = 'Activar en este canal'; go.disabled = !twitch;
-      go.addEventListener('click', () => { activateAutoLoot(activeTab()); renderLootPanel(); });
-      body.appendChild(go);
-      const hint = document.createElement('div'); hint.className = 'loot-hint';
-      hint.textContent = twitch
-        ? 'Silencia el canal, baja la resolución solo en esa pestaña y reclama puntos y drops en segundo plano. Un canal a la vez.'
-        : 'Abre un canal de Twitch para poder activar el AutoClaim.';
-      body.appendChild(hint);
-    } else {
-      body.appendChild(lootLabel('CANAL EN FARMEO'));
+    const delante = !!s && tabALaVista(s), boton = (texto, clase, alPulsar) => {
+      const b = document.createElement('button'); b.className = clase; b.textContent = texto; b.addEventListener('click', alPulsar); return b;
+    };
+    if (s) {
+      body.appendChild(lootLabel(delante ? 'RECLAMANDO EN ESTE CANAL' : 'RECLAMANDO EN OTRA PESTAÑA'));
       const row = document.createElement('div'); row.className = 'loot-ses';
-      row.innerHTML = '<span class="ls-dot"></span><span class="ls-info"><span class="ls-name"></span><span class="ls-time"></span></span><span class="ls-n"></span>';
-      row.querySelector('.ls-name').textContent = s.title || s.url;
-      const tspan = row.querySelector('.ls-time');
-      tspan.textContent = s.lootStart ? ('farmeando ' + fmtDur(Date.now() - s.lootStart)) : '';
-      tspan.title = 'Tiempo que el AutoClaim lleva trabajando en este canal';
-      const nspan = row.querySelector('.ls-n');
-      nspan.textContent = s.twitchClaims || 0;
-      nspan.title = 'Reclamos (puntos + drops) en esta sesión';
-      const go2 = document.createElement('button'); go2.className = 'ls-btn'; go2.textContent = 'ir'; go2.addEventListener('click', () => activateTab(s.id));
-      const stop = document.createElement('button'); stop.className = 'ls-btn stop'; stop.textContent = 'detener'; stop.addEventListener('click', () => { setAutoLoot(s, false); renderLootPanel(); });
-      row.append(go2, stop); body.appendChild(row);
-      // Estás viendo OTRO canal de Twitch: ofrecer mover el farmeo aquí
-      if (twitch && cur && cur.id !== s.id) {
-        const sw = document.createElement('button'); sw.className = 'loot-go'; sw.style.marginTop = '10px';
-        sw.textContent = 'Cambiar el farmeo a este canal';
-        sw.addEventListener('click', () => { activateAutoLoot(cur); renderLootPanel(); });
-        body.appendChild(sw);
-      }
-      const hint2 = document.createElement('div'); hint2.className = 'loot-hint';
-      hint2.textContent = 'Solo se farmea un canal a la vez: activar en otro canal detiene este.';
-      body.appendChild(hint2);
+      row.innerHTML = '<span class="ls-dot"></span><span class="ls-info"><span class="ls-name"></span><span class="ls-time"></span></span>';
+      row.querySelector('.ls-name').textContent = canalClaim(s);
+      row.querySelector('.ls-time').textContent = resumenClaim(s);
+      if (!delante) row.append(boton('Ir', 'ls-btn', () => activateTab(s.id)));
+      row.append(boton('Apagar', 'ls-btn stop', () => setAutoLoot(s, false)));
+      body.appendChild(row);
+    }
+    if (!s && twitch) body.appendChild(lootLabel('ACTIVAR EN ESTE CANAL'));
+    if (!s || delante) body.appendChild(selectorModoClaim(s, delante || twitch));
+    // Con otro directo reclamando: un solo botón, que dice lo que pasa al tocarlo. Entra sin tocar lo que ves.
+    else if (twitch) {
+      const b = tarjetaClaim('gift', 'Cambiar a este canal', canalClaim(s) + ' deja de reclamar', () => activateAutoLoot(activeTab(), 'viendo'));
+      b.id = 'loot-pasar'; body.appendChild(b);
+    }
+    if (!s) {
+      const hint = document.createElement('div'); hint.className = 'loot-hint';
+      hint.textContent = twitch ? 'Reclama los puntos y los drops por ti.' : 'Abre un canal de Twitch para activarlo.';
+      body.appendChild(hint);
     }
   } else {
     const pts = loot.filter((l) => l.kind === 'points').length, drops = loot.filter((l) => l.kind === 'drop').length;
@@ -169,27 +157,90 @@ els.lootTabSes.addEventListener('click', () => { lootView = 'ses'; renderLootPan
 els.lootTabHist.addEventListener('click', () => { lootView = 'hist'; renderLootPanel(); });
 
 /* ============ AutoLoot (por pestaña) ============ */
+/* Dos modos (Ether, 2026-12-25), que deciden a la vez la calidad y el sonido:
+     fondo  -> mudo y en la calidad mínima (tab.lowRes); lo de siempre.
+     viendo -> la calidad y el sonido de la persona; solo reclama.
+   Se cambia con el AutoClaim en marcha y al salir de «fondo» vuelve lo que había.
+   Las tarjetas del panel son SIEMPRE del canal que tienes delante, y tocarlas lo pone en marcha, lo
+   cambia o se lo pasa. Con un directo de fondo y otro a la vista, «Lo estoy viendo» mandaba sobre el de
+   fondo y lo hacía sonar encima del que veías (Dosa, 2026-12-25). */
+const MODOS_CLAIM = [
+  ['fondo', 'moon-zzz', 'De fondo', 'Sin sonido y en la calidad mínima'],
+  ['viendo', 'eye', 'Lo estoy viendo', 'Con tu sonido y tu calidad']
+];
+const tabALaVista = (t) => t.id === activeId || t.id === divId;
+// «(2) RTAinJapan - Twitch» -> «RTAinJapan»
+const canalClaim = (s) => (s.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s+-\s+Twitch$/, '') || s.url;
+const resumenClaim = (s) => { const n = s.twitchClaims || 0; return n + (n === 1 ? ' reclamado' : ' reclamados') + (s.lootStart ? ' · ' + fmtDur(Date.now() - s.lootStart) : ''); };
+function mandaClaim(tab) { try { tab.webview?.send('naviris-autoloot', { on: !!tab.autoLoot, lowRes: !!tab.lowRes, espera: !!tab.claimEspera }); } catch { /* aún sin cargar: lo manda su dom-ready */ } }
+function sonidoTab(tab, mudo) {
+  tab.muted = mudo;
+  const pon = () => { try { tab.webview.setAudioMuted(tab.muted); return true; } catch { return false; } };
+  if (tab.webview && !pon()) tab.webview.addEventListener('dom-ready', pon, { once: true });
+}
+// claimMudo: la calló AutoClaim, así que él le devuelve el sonido. Si ya estaba callada, así se queda.
+function claimCalla(tab) { tab.claimEspera = false; if (!tab.muted) { sonidoTab(tab, true); tab.claimMudo = true; } }
+/* Vuelven el sonido y la calidad de la persona. Si la pestaña no se ve, esperan a que la abras
+   (activateTab y dividirCon): si no, sonaría de golpe encima de lo que estás viendo. */
+function claimDevuelve(tab) {
+  tab.claimEspera = !tabALaVista(tab);
+  if (!tab.claimEspera && tab.claimMudo) { sonidoTab(tab, false); tab.claimMudo = false; }
+  mandaClaim(tab);
+}
+
 function setAutoLoot(tab, on) {
   if (!tab || tab.kind !== 'web') return;
   tab.autoLoot = !!on;
-  if (on) { if (!tab.lootStart) tab.lootStart = Date.now(); } // marca de inicio para el temporizador
-  else { tab.lowRes = false; tab.twitchClaims = 0; delete tab.lootStart; }
-  try { tab.webview?.send('naviris-autoloot', { on: !!on, lowRes: !!tab.lowRes }); } catch { /* nada */ }
+  if (on) { if (!tab.lootStart) tab.lootStart = Date.now(); mandaClaim(tab); } // marca de inicio para el temporizador
+  else { tab.lowRes = false; tab.twitchClaims = 0; delete tab.lootStart; claimDevuelve(tab); }
   renderTabs(); updateLootUI();
 }
-function activateAutoLoot(tab) {
+function enModoClaim(tab, modo) {
+  tab.lowRes = modo === 'fondo';
+  if (tab.lowRes) { claimCalla(tab); mandaClaim(tab); } else claimDevuelve(tab);
+  renderTabs(); updateLootUI();
+}
+function tarjetaClaim(icono, nombre, que, alPulsar) {
+  const b = document.createElement('button'); b.className = 'loot-modo';
+  b.innerHTML = window.icon(icono) + '<span><b></b><small></small></span>';
+  b.querySelector('b').textContent = nombre; b.querySelector('small').textContent = que;
+  b.addEventListener('click', alPulsar);
+  return b;
+}
+// `s`: la sesión de delante; sin ella, tocar una tarjeta activa el AutoClaim aquí.
+function selectorModoClaim(s, vale) {
+  const caja = document.createElement('div'); caja.className = 'loot-modos';
+  for (const [modo, icono, nombre, que] of MODOS_CLAIM) {
+    const on = !!s && !!s.lowRes === (modo === 'fondo');
+    const b = tarjetaClaim(icono, nombre, que, () => { if (s) enModoClaim(s, modo); else activateAutoLoot(activeTab(), modo); });
+    b.classList.toggle('on', on); b.dataset.modo = modo; b.disabled = !vale; b.setAttribute('aria-pressed', on);
+    caja.appendChild(b);
+  }
+  return caja;
+}
+/* Al volver a un directo que está de fondo no se oye y se ve borroso, y el reproductor de Twitch enseña su
+   volumen como siempre: se dice por qué, con la salida a mano. */
+function claimAvisa(tab) {
+  if (!tab.autoLoot || !tab.lowRes) return;
+  toast('Este directo está de fondo: ' + (tab.muted ? 'sin sonido y ' : '') + 'en la calidad mínima', { label: 'Lo estoy viendo', tab: tab.id, alPulsar: () => { if (tab.autoLoot && tabs.includes(tab)) enModoClaim(tab, 'viendo'); } });
+}
+function activateAutoLoot(tab, modo = 'fondo') {
   if (!tab || tab.kind !== 'web') return;
   // AutoClaim v2: UN solo canal a la vez (no se puede farmear dos, decisión de
   // producto). Activar aquí apaga cualquier sesión anterior.
   for (const t of tabs) if (t.autoLoot && t.id !== tab.id) setAutoLoot(t, false);
-  tab.lowRes = true; tab.autoLoot = true;
+  tab.autoLoot = true;
   if (!tab.lootStart) tab.lootStart = Date.now(); // inicio del temporizador de trabajo
-  if (!tab.muted) { tab.muted = true; try { tab.webview?.setAudioMuted(true); } catch { /* nada */ } }
-  // La calidad ahora baja desde el menú del reproductor (en caliente), así que
-  // ya no hace falta recargar la pestaña ni reiniciar el stream.
-  try { tab.webview?.send('naviris-autoloot', { on: true, lowRes: true }); } catch { /* nada */ }
-  renderTabs(); updateLootUI();
-  toast('AutoClaim activo: canal silenciado y en resolución mínima');
+  enModoClaim(tab, modo);
+  toast(tab.lowRes ? 'AutoClaim activo: sin sonido y en la calidad mínima' : 'AutoClaim activo: reclama por ti, sin tocar tu sonido ni tu calidad');
+}
+// La pestaña llega de otra ventana con el AutoClaim puesto: sigue donde iba. Antes se apagaba sin avisar.
+function retomaClaim(tab, claim) {
+  if (!claim || !tab || tab.kind !== 'web') return;
+  for (const t of tabs) if (t.autoLoot && t.id !== tab.id) setAutoLoot(t, false);
+  tab.autoLoot = true; tab.twitchClaims = claim.n; tab.lootStart = claim.desde;
+  enModoClaim(tab, claim.viendo ? 'viendo' : 'fondo');
+  claimAvisa(tab);   // si se la lleva a otra pantalla para verla, que sepa por qué no se oye
 }
 
 /* ============ Rat Tool ============ */
@@ -343,7 +394,7 @@ window.addEventListener('resize', () => applyResponsive());
 /* ============ Etiqueta del riel (estilo Opera GX) ============
    El tooltip del sistema tarda ~1 s y no sigue el tema. Aquí el texto se lee
    del propio title al entrar y se devuelve al salir: los botones que cambian
-   su title en caliente (AutoClaim, Blockify, los addons) siguen funcionando
+   su title en caliente (AutoClaim, los addons) siguen funcionando
    sin que haya que tocarlos. */
 (() => {
   const tip = document.createElement('div'); tip.id = 'sb-tip'; document.body.appendChild(tip);

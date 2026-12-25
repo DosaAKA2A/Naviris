@@ -1237,9 +1237,7 @@ function setupSession(ses, particionTor = null) {
     // No romper Spotify: su reproductor exige que el hueco publicitario cargue
     // (metadatos y audio del anuncio); si el motor le corta esas peticiones se
     // queda esperando una respuesta que nunca llega y se congela TODO el player
-    // al tocar anuncio. Mismo criterio que con YouTube: por red no se le
-    // bloquea nada, el anuncio se quita en cliente (el addon Blockify lo salta
-    // o lo silencia).
+    // al tocar anuncio. Por red no se le bloquea nada: sus anuncios suenan.
     if (hostMatches(hostPagina, 'spotify.com')) return callback({});
     /* EL INICIO DE SESIÓN DE GOOGLE no se toca por red (2026-10-11). Usuarios
        sin poder entrar en YouTube. Medido con perfil nuevo en la página de
@@ -1881,7 +1879,7 @@ ipcMain.on('ui:listo', soloUI((e) => {
   const suya = BrowserWindow.fromWebContents(e.sender);
   if (suya) {
     uiMontada.add(suya.id); suya.emit('ui-lista');
-    for (const { url, contenedor } of urlPendiente.get(suya.id) || []) e.sender.send('tab:open-url', { url, background: false, contenedor });
+    for (const { url, contenedor, claim } of urlPendiente.get(suya.id) || []) e.sender.send('tab:open-url', { url, background: false, contenedor, claim });
     urlPendiente.delete(suya.id);
   }
   const win = ventanaEsperandoUI;
@@ -2969,11 +2967,11 @@ ipcMain.on('vpn:fuera', soloUI((_e, url) => { if (espacioVPN && typeof url === '
    manda cuando ella avisa de que ya esta lista ('ui:listo'). Con url null la
    ventana abre el hub (Ctrl+N). Nace como «sacada»: no restaura ni pisa la
    sesión de la principal. */
-const urlPendiente = new Map();   // id de ventana -> [{ url, contenedor }] que tiene que abrir al montarse
-function ventanaConUrl(url, privada, contenedor = null) {
+const urlPendiente = new Map();   // id de ventana -> [{ url, contenedor, claim }] que tiene que abrir al montarse
+function ventanaConUrl(url, privada, contenedor = null, claim = null) {
   const win = createWindow(privada, false, true);
   if (!win) return null;
-  urlPendiente.set(win.id, [{ url, contenedor }]);
+  urlPendiente.set(win.id, [{ url, contenedor, claim }]);
   return win;
 }
 // El contenedor (su id) de la pestaña, para que un enlace salga con su misma cuenta.
@@ -3000,9 +2998,11 @@ ipcMain.on('arrastre:empieza', soloUI((e, d) => {
   if (!origen || !d || (d.url !== null && (typeof d.url !== 'string' || !/^(https?|file):/i.test(d.url)))) return;
   // La pestaña sale con su contenedor (su id; la otra ventana lo busca en los ajustes).
   const contenedor = typeof d.contenedor === 'string' && /^[a-z0-9]{1,24}$/.test(d.contenedor) ? d.contenedor : null;
+  // Con AutoClaim puesto, se va con él: el modo, lo reclamado y desde cuándo.
+  const claim = d.claim ? { viendo: !!d.claim.viendo, n: Number(d.claim.n) || 0, desde: Number(d.claim.desde) || Date.now() } : null;
   const a = arrastrePestana = {
     origen, privada: esVentanaPrivada(e.sender), sola: !!d.sola, encima: null, dentro: false,
-    datos: { url: d.url, contenedor, wc: Number(d.wc) || null, historial: d.historial || null },
+    datos: { url: d.url, contenedor, claim, wc: Number(d.wc) || null, historial: d.historial || null },
     fantasma: creaFantasma(BrowserWindow, { titulo: String(d.titulo || '').slice(0, 120), icono: String(d.icono || ''), claro: !!settings.lightMode }, PART_SPLASH)
   };
   // La página, recortada de la ventana (capturar el webview suelto sale en negro).
@@ -3031,13 +3031,13 @@ ipcMain.on('arrastre:cancela', soloUI(() => { cancelaArrastre(); }));
 ipcMain.handle('arrastre:suelta', soloUI((e) => {
   const a = arrastrePestana;
   if (!a || winOf(e) !== a.origen) return null;
-  const { url, contenedor, wc } = a.datos;
+  const { url, contenedor, claim, wc } = a.datos;
   const historial = (wc && historialDe(e, wc)) || a.datos.historial;   // el atrás y adelante se va con ella
   const pasa = (w) => { if (url && historial) apuntaHistorialPara(w.webContents, url, historial); };
   if (a.dentro && a.encima && !a.encima.isDestroyed()) {
     const w = a.encima;
     pasa(w);
-    w.webContents.send('arrastre:suelta', { url, contenedor });
+    w.webContents.send('arrastre:suelta', { url, contenedor, claim });
     a.encima = null; cancelaArrastre();
     w.focus();
     return 'movida';
@@ -3045,7 +3045,7 @@ ipcMain.handle('arrastre:suelta', soloUI((e) => {
   cancelaArrastre();
   if (a.sola || a.x == null) return null;
   const antes = a.origen.getNormalBounds();
-  const nueva = ventanaConUrl(url, a.privada, contenedor);
+  const nueva = ventanaConUrl(url, a.privada, contenedor, claim);
   if (!nueva) return null;
   nueva.setBounds(sitioNueva({ x: a.x, y: a.y, ancho: antes.width, alto: antes.height, area: screen.getDisplayNearestPoint({ x: Math.round(a.x), y: Math.round(a.y) }).workArea }));
   pasa(nueva);

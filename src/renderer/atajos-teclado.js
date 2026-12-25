@@ -171,7 +171,7 @@ window.navirisApp.onOpenUrl((p) => {
   const madre = pestanaDeWebContents(p.origen);
   // Una pestaña sacada de otra ventana llega con el id de su contenedor.
   const cont = p.contenedor ? contenedores.find((c) => c.id === p.contenedor) || null : null;
-  createTab(p.url, !p.background, cont, madre ? madre.id : null);
+  retomaClaim(createTab(p.url, !p.background, cont, madre ? madre.id : null), p.claim);
 });
 // Una pestaña que recargaba la misma página sin parar y main ha frenado
 // (ver frenoDeRecargas en main.js).

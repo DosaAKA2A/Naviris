@@ -2,6 +2,18 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.15 · dev · 25 de diciembre de 2026
+
+- **Dos temas nuevos, Azul carbón y Rosa carbón**: negros como Rojo carbón, con los botones y el logo en azul o en rosa, y cada uno con su icono de la app.
+- **AutoClaim, como tú quieras**: «De fondo» reclama sin sonido y en la calidad mínima; «Lo estoy viendo» reclama y no toca ni tu sonido ni tu calidad. Se cambia con un clic en su panel, y también si subes la calidad a mano en Twitch.
+- **AutoClaim en otra pantalla**: al sacar la pestaña a otra ventana sigue en marcha. Antes se apagaba sin avisar.
+- **Arreglado en AutoClaim**: el menú de calidad de Twitch se quedaba abierto encima del directo, la calidad no volvía a la tuya al apagarlo y la mínima podía pasar a los demás directos que abrieras.
+- **Inicio en pantallas más pequeñas**: al pasar la ventana de una pantalla ancha a una de 1080p, los widgets se juntan sin cambiar de sitio. Antes se desordenaban.
+- **Rueda del ratón**: al pulsarla sobre una pestaña, la cierra. No hacía nada.
+- **Logo de la barra**: tiene el mismo margen por arriba que por los lados.
+- **Blockify se retira**: Spotify cambia y lo rompe una y otra vez. Si lo tenías, se quita solo.
+- **Watch Party 2.9.1**: si pausabas justo después de otra persona, tu pausa se perdía. Actualízalo en Addons.
+
 ## 3.0.2-dev.14 · dev · 25 de diciembre de 2026
 
 - **Outlook y las demás webs de Microsoft**: vuelves a poder entrar con la cara, la huella o el PIN. Fallaba con «Bloquear claves de acceso» puesto, que es como viene Naviris.

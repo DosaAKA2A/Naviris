@@ -72,7 +72,7 @@ function renderHub() {
   // antes creaban 10.000px de vacio con la mitad fuera del scroll). Con scroll
   // y sin editar se pintan hasta la última OCUPADA: las vacías de debajo solo
   // alargarían el recorrido.
-  const filasPintadas = (m.modo === 'scroll' && m.caja && !els.hub.classList.contains('editing')) ? m.caja.r1 : FILAS_MAESTRA;
+  const filasPintadas = (m.modo === 'scroll' && m.caja && !els.hub.classList.contains('editing')) ? m.caja.r1 : m.filas;
   els.widgetGrid.style.gridTemplateRows = reflujo ? 'none' : `repeat(${filasPintadas}, ${CELDA_H}px)`;
   els.widgetGrid.style.gridAutoRows = `${CELDA_H}px`;
   els.widgetGrid.style.gap = `${CELDA_GAP}px`;
@@ -116,7 +116,7 @@ function renderHub() {
       // un boquete debajo del tamaño que tienen en tu composición.
       if (w.type === 'shortcuts') th = altoAccesos({ w: tw });
     }
-    let cc = reflujo ? 0 : w.col, rr = reflujo ? 0 : w.row;
+    let cc = reflujo ? 0 : hubEscala.enJunta(w.col, m.quitadas.col), rr = reflujo ? 0 : hubEscala.enJunta(w.row, m.quitadas.row);
     if (!(cc >= 1 && rr >= 1) || !libre(occ, cc, rr, tw, th, cols)) {
       const pos = primerHueco(occ, tw, th, cols);
       if (!pos) continue; // sin sitio visible: oculto hasta liberar celdas

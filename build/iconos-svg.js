@@ -1,4 +1,4 @@
-// Los tres iconos de la app (Dosa, 2026-12-20). Uno por tema: src/icono-app.js
+// Los iconos de la app (Dosa, 2026-12-20). Uno por tema: src/icono-app.js
 // decide cuál toca. El símbolo es el de IRIOS y NO se redibuja: solo se escala.
 // En los tamaños pequeños ocupa más placa, para que no se pierda en la barra.
 const PLACA = 'M270 0H754C920 0 1024 104 1024 270V754C1024 920 920 1024 754 1024H270C104 1024 0 920 0 754V270C0 104 104 0 270 0Z';
@@ -13,6 +13,16 @@ const DIAGONAL = 'x1="0" y1="0" x2="1" y2="1"';
 const simbolo = (relleno, extra = '') => `<path d="${SIMBOLO}" fill-rule="evenodd" fill="${relleno}" ${extra}/>`;
 const canto = (grosor) => `<path d="${SIMBOLO}" fill="none" stroke="url(#e)" stroke-width="${grosor}" clip-path="url(#C)"/>`;
 
+// Los tres temas de carbón comparten dibujo: el color vivo cae a su tono más oscuro y el logo se
+// vuelve translúcido hacia abajo. `tonos`: de arriba abajo; `sombra`, la del logo; `filo`, su canto.
+const carbon = (luz, tonos, sombra, filo) => ({
+  luz: [luz, .8], fondo: 'url(#f)',
+  defs: lineal('f', [[0, tonos[0]], [.45, tonos[1]], [1, tonos[2]]]) +
+    lineal('w', [[0, '#fff'], [.42, '#fff', .97], [1, '#fff', .5]]) +
+    lineal('e', [[0, '#fff'], [1, filo, .75]]),
+  logo: `<g transform="translate(0 10)">${simbolo(sombra, 'opacity=".3" filter="url(#b12)"')}</g>` + simbolo('url(#w)') + canto(3.4)
+});
+
 const ICONOS = {
   // Logo claro encajado en un hueco negro, con un filo de luz
   grabado: {
@@ -22,14 +32,9 @@ const ICONOS = {
       lineal('h', [[0, '#fff', .08], [.5, '#fff', .12], [1, '#fff', .5]]),
     logo: `<path d="${FUERA}" fill="none" stroke="url(#h)" stroke-width="57"/><path d="${FUERA}" fill="#050507" stroke="#050507" stroke-width="53"/>` + simbolo('url(#w)')
   },
-  // Rojo vivo que cae a granate; el logo se vuelve translúcido hacia abajo
-  rojo: {
-    luz: ['#ffb3c2', .8], fondo: 'url(#f)',
-    defs: lineal('f', [[0, '#ff1f4e'], [.45, '#e80534'], [1, '#7d0420']]) +
-      lineal('w', [[0, '#fff'], [.42, '#fff', .97], [1, '#fff', .5]]) +
-      lineal('e', [[0, '#fff'], [1, '#ffd5dd', .75]]),
-    logo: `<g transform="translate(0 10)">${simbolo('#5a0014', 'opacity=".3" filter="url(#b12)"')}</g>` + simbolo('url(#w)') + canto(3.4)
-  },
+  rojo: carbon('#ffb3c2', ['#ff1f4e', '#e80534', '#7d0420'], '#5a0014', '#ffd5dd'),
+  azul: carbon('#b3cdff', ['#3d82ff', '#1f6bff', '#082f86'], '#04184a', '#d3e2ff'),
+  rosanegro: carbon('#ffc0dd', ['#ff4fa6', '#ec2a8b', '#7f0c46'], '#4d0429', '#ffd6e9'),
   // Acid: carbón con un fondo verdoso y el logo en el lima del tema, encendido
   acido: {
     luz: ['#e6ff9a', .7], fondo: 'url(#f)',

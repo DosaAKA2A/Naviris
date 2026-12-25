@@ -59,6 +59,18 @@ async function lanza(puerto) {
   // Evalúa dentro de la página de la pestaña de la sala, con gesto de usuario.
   const pagina = (expr) => ev(`naviris.activeWebview().executeJavaScript(${JSON.stringify(expr)}, true)`);
   const video = () => pagina('(()=>{const v=document.querySelector("#movie_player video");return v?{t:v.currentTime,paused:v.paused}:null})()');
+  // Clic de verdad (de ratón, no de JavaScript) en el centro del reproductor.
+  const clic = async () => {
+    const [x, y] = await pagina('(()=>{const r=document.querySelector("#movie_player").getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()');
+    const wv = (await (await fetch(`http://127.0.0.1:${puerto}/json/list`)).json()).find((t) => t.type === 'webview' && /youtube\.com\/watch/.test(t.url));
+    const w = new WebSocket(wv.webSocketDebuggerUrl); await new Promise((r) => { w.onopen = r; });
+    let id = 0;
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+      const fin = new Promise((r) => { w.onmessage = r; });
+      w.send(JSON.stringify({ id: ++id, method: 'Input.dispatchMouseEvent', params: { type, x, y, ...(type === 'mouseMoved' ? {} : { button: 'left', clickCount: 1 }) } })); await fin;
+    }
+    w.close();
+  };
   const cierra = async () => {
     try { const v = await (await fetch(`http://127.0.0.1:${puerto}/json/version`)).json(); const b = new WebSocket(v.webSocketDebuggerUrl); await new Promise((r) => { b.onopen = r; }); b.send(JSON.stringify({ id: 1, method: 'Browser.close' })); } catch { /* ya cerrada */ }
     for (let i = 0; i < 20 && proc.exitCode === null; i++) await dormir(250);
@@ -84,7 +96,7 @@ async function lanza(puerto) {
     await dormir(1000);
     await lista();
   }
-  return { puerto, ev, pagina, video, cierra };
+  return { puerto, ev, pagina, video, clic, cierra };
 }
 
 // Espera a que se cumpla cond() (async) o falla con el último valor visto.
@@ -184,8 +196,15 @@ test('dos Naviris en la misma sala sincronizan play, pausa y salto en YouTube', 
   await hasta(async () => { const a = await A.video(); return { ok: Math.abs(a.t - 300) < 3, a }; }, 10000, 'salto del invitado a 5:00 llega al anfitrión');
   await B.pagina('document.querySelector("#movie_player video").play().then(()=>1)');
   await hasta(() => juntos(false), 15000, 'play del invitado llega al anfitrión');
-  await B.pagina('document.querySelector("#movie_player video").pause();1');
+  await B.clic();
   await hasta(() => juntos(true), 10000, 'pausa del invitado llega al anfitrión');
+  // Y nada más recibir una orden: caía en la ventana anti-eco y se perdía (Dosa, 2026-12-25)
+  await dormir(2500);
+  await A.pagina('document.querySelector("#movie_player video").play().then(()=>1)');
+  await hasta(async () => ({ ok: !(await B.video()).paused }), 10000, 'play del anfitrión llega otra vez');
+  await B.clic();
+  await dormir(4000);   // dos latidos: si se perdiera, el del anfitrión lo volvería a arrancar
+  assert.equal((await juntos(true)).ok, true, 'la pausa hecha justo después de una orden cuenta');
 
   // 6. Chat
   await A.ev(`(()=>{const i=document.getElementById('nvp-chatin');i.value='hola desde e2e';document.querySelector('#nvp-panel .nvp-send').click()})()`);

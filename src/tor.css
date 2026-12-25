@@ -17,7 +17,7 @@
 #vpn-sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .22s cubic-bezier(.3,1.3,.5,1); }
 #menu-pop #vpn-fila.si #vpn-sw { background: var(--vpn); }
 #vpn-fila.si #vpn-sw::after { transform: translateX(17px); }
-:root.mono:not(.rojo) #vpn-fila.si #vpn-sw::after { background: #131313; }   /* en el tema Naviris el color es el blanco */
+:root.mono:not(.con-color) #vpn-fila.si #vpn-sw::after { background: #131313; }   /* en el tema Naviris el color es el blanco */
 
 /* --- La lista de Espacios --- */
 .ep-vpn { display: flex; flex: none; color: var(--vpn); } .ep-vpn svg { width: 15px; height: 15px; }
@@ -52,7 +52,7 @@
 :root:is(.red-tor, .vpn-tinte, .vpn-suave) body { position: relative; }
 :root:is(.red-tor, .vpn-tinte, .vpn-suave) body::before { content: ""; position: absolute; z-index: 0; left: 0; top: 0; width: 340px; height: 112px; pointer-events: none; opacity: 0; background: radial-gradient(270px 84px at 60px 22px, color-mix(in srgb, var(--vpn) 60%, transparent), transparent); }
 :root:is(.red-tor, .vpn-tinte, .vpn-suave):is(.light, .rosa) body::before { width: 100%; height: 100%; background: linear-gradient(100deg in oklch, var(--vpn-g1), var(--vpn-g2)); }
-:root:is(.red-tor, .vpn-tinte) body::before { opacity: 1; } :root:is(.red-tor, .vpn-tinte).mono:not(.rojo) body::before { opacity: .55; }   /* su color es el blanco, como el del logo */
+:root:is(.red-tor, .vpn-tinte) body::before { opacity: 1; } :root:is(.red-tor, .vpn-tinte).mono:not(.con-color) body::before { opacity: .55; }   /* su color es el blanco, como el del logo */
 :root:is(.red-tor, .vpn-tinte, .vpn-suave) :is(#titlebar, #app-row) { position: relative; z-index: 1; }
 /* El logo, en blanco en todos los temas: con su color se perdía sobre el marco (Dosa, 2026-12-24). */
 :root:is(.red-tor, .vpn-tinte) .tb-logo .iris-logo stop.i-a { stop-color: #ffffff !important; } :root:is(.red-tor, .vpn-tinte) .tb-logo .iris-logo stop.i-b { stop-color: color-mix(in srgb, #ffffff 92%, var(--marco)) !important; } :root:is(.red-tor, .vpn-tinte) .tb-logo .iris-logo stop.i-c { stop-color: color-mix(in srgb, #ffffff 76%, var(--marco)) !important; }

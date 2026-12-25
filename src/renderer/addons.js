@@ -116,8 +116,7 @@ const naviris = {
   toast,
   activeWebview: () => { const t = activeTab(); return t && t.kind === 'web' && !t.asleep ? t.webview : null; },
   // TODAS las webviews vivas, no solo la de la pestaña activa. La necesitan los
-  // addons que deben actuar sobre pestañas en segundo plano (Blockify tiene que
-  // armar una pestaña de Spotify aunque el usuario esté mirando otra cosa); con
+  // addons que deben actuar sobre pestañas en segundo plano; con
   // solo activeWebview esas pestañas no se tocaban hasta ponerlas en primer plano.
   allWebviews: () => tabs.filter((t) => t.kind === 'web' && !t.asleep && t.webview).map((t) => t.webview),
   savePng: (dataUrl, name) => window.navirisApp.savePng(dataUrl, name),
@@ -248,8 +247,9 @@ async function loadToolAddons() {
   // 'salta-pasarelas' vivió unas horas el 2026-08-16: es el mismo addon que
   // ahora se llama Strainer, con otro id. Se desinstala para que no queden dos.
   // 'long-screenshot' (Captura larga) se descatalogó el 2026-09-09: sale del
-  // catálogo y se desinstala a quien lo tuviera puesto.
-  for (const retirado of ['autoloot', 'twitch-kit', 'steam-inventory-helper', 'salta-pasarelas', 'long-screenshot']) {
+  // catálogo y se desinstala a quien lo tuviera puesto. 'blockify' (anuncios de
+  // Spotify Web), igual, el 2026-12-25: Spotify lo rompía una y otra vez.
+  for (const retirado of ['autoloot', 'twitch-kit', 'steam-inventory-helper', 'salta-pasarelas', 'long-screenshot', 'blockify']) {
     if (installed[retirado]) { try { await window.navirisApp.addonsUninstall(retirado); naviris.unregisterTool(retirado); delete installed[retirado]; } catch { /* nada */ } }
   }
   // Migración 2.7.3: la sensibilidad de X salió de Ajustes y ahora es el addon
@@ -263,6 +263,7 @@ async function loadToolAddons() {
       if (meta) { const r = await window.navirisApp.addonsInstall(meta); if (r.ok) installed[meta.id] = { ...meta, enabled: true }; }
     } catch { /* nada */ }
   }
+  for (const k of ['__navBlockify', '__navBlockifyCount']) store.del(k);   // lo que dejó guardado Blockify
   for (const [id, meta] of Object.entries(installed)) {
     if (meta.kind !== 'tool' || !meta.enabled || loadedTools.has(id)) continue;
     if (await ejecutarAddon(id)) loadedTools.add(id);

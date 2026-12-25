@@ -61,7 +61,7 @@
      Devuelve { modo, s, cols, x, y, alto } con x/y en px de pantalla desde la
      esquina del hub (dónde va la esquina de la rejilla) y `alto` el del
      contenido cuando hay scroll. */
-  function encuadre({ hub, cols, filas, caja, edicion = false, inf = 130, esquina = null, sup = 16 }) {
+  function encuadre({ hub, cols, filas, caja, edicion = false, inf = 130, esquina = null, sup = 16, suelo = SUELO }) {
     caja = caja || { c0: 1, c1: cols, r0: 1, r1: filas };
     const mx = hub.ancho * MARGEN_X;
     const ancho = hub.ancho - 2 * mx;
@@ -78,7 +78,7 @@
       const sEntera = Math.min(fitW(cols), fitH(filas));
       const sCaja = Math.min(fitW(anchoCaja), fitH(altoCaja));
       const s = Math.max(sEntera, Math.min(1, sCaja));
-      if (s >= SUELO) return { modo: 'maqueta', s, arriba, alto };
+      if (s >= suelo) return { modo: 'maqueta', s, arriba, alto };
       if (fitW(anchoCaja) >= SUELO) return { modo: 'scroll', s: SUELO, arriba, alto };
       return { modo: 'reflujo', arriba, alto };
     };
@@ -112,6 +112,52 @@
     }
     const altoContenido = p.modo === 'scroll' ? pos.ocupado.inf + 24 : 0;
     return { modo: p.modo, s: p.s, cols, x: pos.x, y: pos.y, alto: altoContenido };
+  }
+
+  /* ===== JUNTAR LAS CALLES VACÍAS (2026-12-25) =====
+     Una composición de 21:9 (17 columnas, casi todas vacías en el medio) no cabía en 1080p y se reordenaba
+     entera. Ahora, antes de reordenar, se quitan calles vacías ENTRE widgets, de una en una y siempre de la
+     franja más ancha: cada widget sigue a su lado y en su orden, solo hay menos hueco en medio. Si aun sin
+     huecos falta un poco, se encoge hasta SUELO_JUNTO. Nada de esto se guarda.
+     `lista`: las geometrías { col, row, w, h }. Devuelve lo de encuadre y, además, `caja`, `filas` y
+     `quitadas` (las calles que faltan, para colocar con `enJunta`). */
+  const SUELO_JUNTO = 0.55;
+  const enJunta = (n, quitadas) => n - quitadas.filter((q) => q < n).length;
+  function encuadreJunto({ lista, cols, filas, ...hueco }) {
+    const quita = { col: [], row: [] };
+    const intenta = (suelo) => {
+      const puesta = lista.map((g) => ({ ...g, col: enJunta(g.col, quita.col), row: enJunta(g.row, quita.row) }));
+      const c = cols - quita.col.length, f = filas - quita.row.length, caja = cajaOcupada(puesta);
+      return { ...encuadre({ ...hueco, cols: c, filas: f, caja, suelo }), caja, filas: f, quitadas: quita };
+    };
+    const primero = intenta(SUELO);
+    if (hueco.edicion || primero.modo === 'maqueta' || !primero.caja) return primero;
+    // La calle del medio de la franja vacía más ancha que quede; null si no hay.
+    const calle = (eje, lado) => {
+      const llena = new Set();
+      for (const g of lista) for (let i = 0; i < g[lado]; i++) llena.add(g[eje] + i);
+      const fin = Math.max(...llena);
+      let mejor = [], franja = [];
+      for (let n = Math.min(...llena); n <= fin; n++) {
+        if (llena.has(n)) { if (franja.length > mejor.length) mejor = franja; franja = []; }
+        else if (!quita[eje].includes(n)) franja.push(n);
+      }
+      return mejor.length ? mejor[mejor.length >> 1] : null;
+    };
+    for (let m = primero; ;) {
+      const cabeAncho = hueco.hub.ancho * (1 - 2 * MARGEN_X) / tam(m.caja.c1 - m.caja.c0 + 1) >= SUELO;
+      const n = cabeAncho ? calle('row', 'h') : calle('col', 'w');
+      if (n === null) break;
+      quita[cabeAncho ? 'row' : 'col'].push(n);
+      m = intenta(SUELO);
+      if (m.modo === 'maqueta') return m;
+    }
+    // Sin huecos en el lado que manda: se quitan también los del otro y se deja encoger un poco más.
+    for (let n; (n = calle('row', 'h')) !== null;) { quita.row.push(n); const m = intenta(SUELO_JUNTO); if (m.modo === 'maqueta') return m; }
+    const junto = intenta(SUELO_JUNTO);
+    // Con scroll quedaría algo tapado por el dock: si antes se reordenaba y se veía todo, se deja así.
+    if (junto.modo !== 'reflujo' && !(junto.modo === 'scroll' && primero.modo === 'reflujo')) return junto;
+    return { ...primero, quitadas: { col: [], row: [] } };
   }
 
   /* Reflujo: en orden de lectura, a la escala del SUELO (la misma densidad que
@@ -177,7 +223,7 @@
     return !!a && igual(w.geo && w.geo.m, { col: a[0] + dx, row: a[1], w: a[2], h: a[3] });
   }));
 
-  const api = { CELDA, GAP, PASO, SUELO, SUELO_EDICION, FILAS, COLS, MEDIDAS, tam, cajaOcupada, encuadre, celdaEn, celdasDe, deFabrica, medidaDeFabrica, huellaDeFabrica, eraDeFabrica };
+  const api = { CELDA, GAP, PASO, SUELO, SUELO_EDICION, FILAS, COLS, MEDIDAS, tam, cajaOcupada, encuadre, encuadreJunto, enJunta, celdaEn, celdasDe, deFabrica, medidaDeFabrica, huellaDeFabrica, eraDeFabrica };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.hubEscala = api;
 })(typeof window !== 'undefined' ? window : globalThis);

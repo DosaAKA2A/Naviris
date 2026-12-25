@@ -141,7 +141,8 @@ window.addEventListener('pointermove', (e) => {
       window.navirisApp.arrastreEmpieza({
         zona: { x: z.left, y: z.top, width: z.width, height: z.height },
         url: tab.kind === 'web' ? (tab.sleptUrl || tab.url) : null, contenedor: tab.contenedor ? tab.contenedor.id : null,
-        titulo: tab.title, icono: tab.favicon || '', wc, historial: tab.asleep ? tab.historial || null : null, sola: tabs.length < 2
+        titulo: tab.title, icono: tab.favicon || '', wc, historial: tab.asleep ? tab.historial || null : null, sola: tabs.length < 2,
+        claim: tab.autoLoot ? { viendo: !tab.lowRes, n: tab.twitchClaims || 0, desde: tab.lootStart } : null
       });
     } else window.navirisApp.arrastreCancela();
   }
@@ -204,6 +205,7 @@ window.navirisApp.onArrastre((que, d) => {
   cierraHueco();
   const cont = d.contenedor ? contenedores.find((c) => c.id === d.contenedor) || null : null;
   const tab = createTab(d.url, true, cont);
+  retomaClaim(tab, d.claim);
   if (huecoDelante !== null && mueveA(tab.id, huecoDelante, true)) renderTabs(true);
   huecoDelante = null;
   saveSession();
@@ -387,6 +389,7 @@ function dividirCon(tab) {
   tab.lastActive = Date.now();   // se está viendo: el ahorro de energía no la cuenta como olvidada
   divId = tab.id;
   aplicaDivision();
+  if (tab.claimEspera) claimDevuelve(tab);
   renderTabs();
   toast('Pantalla dividida — el botón del centro la deshace');
 }
@@ -445,7 +448,10 @@ function ajustaPestanas() {
 }
 window.addEventListener('resize', ajustaPestanas);
 function toggleMute(tab) {
+  tab.claimMudo = false;   // lo ha tocado la persona: AutoClaim ya no decide su sonido
   tab.muted = !tab.muted;
   try { tab.webview?.setAudioMuted(tab.muted); } catch {}
+  // Devolverle el sonido teniéndolo delante es ponerse a verlo: vuelve también la calidad.
+  if (!tab.muted && tab.autoLoot && tab.lowRes && tabALaVista(tab)) enModoClaim(tab, 'viendo');
   renderTabs();
 }

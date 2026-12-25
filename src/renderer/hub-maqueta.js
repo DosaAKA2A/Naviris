@@ -150,6 +150,7 @@ function tallaValida(w) {
      · Lo ocupado cabe        -> misma maqueta ESCALADA entera (zoom), con las
        calles vacías de alrededor como aire (src/hub-escala.js).
      · Cabe a lo ancho pero no a lo alto -> misma maqueta y SCROLL vertical.
+     · Sobran calles vacías entre widgets -> se juntan, sin cambiar a nadie de lado.
      · No cabe ni a lo ancho (ventana estrecha o vertical) -> REFLUJO: se
        reordena en orden de lectura en las columnas que quepan.
    El reflujo NO se guarda nunca: al agrandar la ventana vuelve tu maqueta
@@ -183,13 +184,13 @@ function medidasMalla() {
   const esquina = (r.height && esq.height) ? { ancho: r.right - esq.left, alto: esq.bottom - r.top } : null;
   // Sin tocar y sin editar, la composición de fábrica se pone en la medida que cabe en este hueco.
   if (fabrica && !els.hub.classList.contains('editing')) ponMedida(hubEscala.medidaDeFabrica({ hub, inf, esquina }));
-  const caja = hubEscala.cajaOcupada(delBucket().map((x) => x.geo.m));
-  const m = hubEscala.encuadre({
-    hub, cols: COLS_MAESTRA, filas: FILAS_MAESTRA, inf, esquina, caja,
+  // Si tu composición no cabe, primero se juntan sus calles vacías (hub-escala.js) y solo después se reordena.
+  const m = hubEscala.encuadreJunto({
+    hub, cols: COLS_MAESTRA, filas: FILAS_MAESTRA, inf, esquina, lista: delBucket().map((x) => x.geo.m),
     edicion: els.hub.classList.contains('editing')
   });
   // En reflujo la rejilla va en flujo: arriba solo se le deja sitio a la esquina.
-  m.inf = inf; m.caja = caja; m.sup = esquina ? esquina.alto + 8 : 92; m.medida = fabrica;
+  m.inf = inf; m.junta = m.quitadas.col + '|' + m.quitadas.row; m.sup = esquina ? esquina.alto + 8 : 92; m.medida = fabrica;
   return m;
 }
 /* Coloca y escala la rejilla. Solo escribe estilo de la rejilla: no rehace

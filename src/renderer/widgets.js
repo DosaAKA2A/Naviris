@@ -299,7 +299,7 @@ function leeTendencias() {
 /* El tema MONO no trae laminas propias: usa las del oscuro y el CSS las pasa
    a gris (:root.mono .w-img.img-tema img). Tres JPG mas en el repo para decir
    exactamente lo mismo no compensan, y asi no se pueden desincronizar. */
-function carpetaLaminas() { const t = temaActual(); return t === 'mono' || t === 'rojo' ? 'oscuro' : t; }
+function carpetaLaminas() { const t = temaActual(); return t === 'mono' || TEMAS_CARBON.includes(t) ? 'oscuro' : t; }
 function imagenDeTema(w) {
   if (w.slot) return `temas/${carpetaLaminas()}/${w.slot}.jpg`;
   return w.img || '';

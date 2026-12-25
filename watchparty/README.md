@@ -82,7 +82,8 @@ de MOOVIN obedece así a su mando, que entra como invitado). Ningún `beat` ni
 `nav` que apunte a iris.it.com (caducado) se reenvía.
 
 Reglas del cliente: anfitrión-autoritativo (los demás corrigen si se desvían
-más de 1,5 s); ventana anti-eco de 900 ms tras aplicar un remoto; el salto se
+más de 1,5 s); ventana anti-eco de 900 ms tras aplicar un remoto, que no cuenta
+para lo que haces tú con el ratón o el teclado; el salto se
 emite en `seeking`, no en `seeked`; play/pausa/salto solo se aplican estando
 en el mismo video que el anfitrión; y nada de lo que llega se carga sin
 comprobar que es `https` y de un sitio soportado.

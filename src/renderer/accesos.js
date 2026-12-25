@@ -184,6 +184,7 @@ function makeDialEl(d) {
   const x = document.createElement('button'); x.className = 'd-x'; x.title = 'Eliminar'; x.innerHTML = window.icon('x-mark'); x.addEventListener('click', (e) => { e.stopPropagation(); removeDial(d); });
   el.append(tile, name, x);
   el.addEventListener('click', () => { if (!els.hub.classList.contains('editing')) navigateActive(d.url); });
+  el.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });   // si no, la rueda desplaza en vez de hacer clic
   el.addEventListener('auxclick', (e) => { if (e.button === 1 && !els.hub.classList.contains('editing')) { e.preventDefault(); openBackground(d.url); } });
   el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (els.hub.classList.contains('editing')) return; showCtxMenu(e.clientX, e.clientY, linkMenu(d.url, () => removeDial(d))); });
   return el;

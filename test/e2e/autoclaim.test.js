@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { arranca, hasta, espera, RAIZ } = require('./naviris');
+const { arranca, conecta, lista, hasta, espera, RAIZ } = require('./naviris');
 
 const PAGINA = fs.readFileSync(path.join(__dirname, 'paginas', 'twitch-canal.html'));
 const CANAL = 'https://www.twitch.tv/naviris-prueba';
@@ -28,14 +28,17 @@ function videos() {
   return out;
 }
 
-test('AutoClaim en un canal de Twitch', { timeout: 180000, skip: !fs.existsSync(FFMPEG) && 'falta resources/bin/ffmpeg (npm run fetch-bin)' }, async (t) => {
+const rutas = (vid) => [['https://www.twitch.tv/naviris-*', (url) => {
+  const m = url.match(/\/(v720|v160)\.webm$/);
+  return m ? { cuerpo: vid[m[1]], tipo: 'video/webm' } : { cuerpo: PAGINA, tipo: 'text/html; charset=utf-8' };
+}]];
+const SALTA = !fs.existsSync(FFMPEG) && 'falta resources/bin/ffmpeg (npm run fetch-bin)';
+
+test('AutoClaim en un canal de Twitch', { timeout: 180000, skip: SALTA }, async (t) => {
   const vid = videos();
   const nav = await arranca();
   t.after(() => nav.cierra());
-  const web = await nav.abre(CANAL, [['https://www.twitch.tv/naviris-*', (url) => {
-    const m = url.match(/\/(v720|v160)\.webm$/);
-    return m ? { cuerpo: vid[m[1]], tipo: 'video/webm' } : { cuerpo: PAGINA, tipo: 'text/html; charset=utf-8' };
-  }]]);
+  const web = await nav.abre(CANAL, rutas(vid));
   const pestana = (expr) => nav.ui.evalua(`(() => { const t = tabs.find((x) => /twitch\\.tv/.test(x.url)); return ${expr}; })()`);
   const alto = () => web.evalua('document.querySelector("video").videoHeight');
   const registro = (que) => web.evalua(`window.__registro.filter((x) => x === ${JSON.stringify(que)}).length`);
@@ -48,6 +51,8 @@ test('AutoClaim en un canal de Twitch', { timeout: 180000, skip: !fs.existsSync(
   assert.strictEqual(await pestana('t.muted && t.webview.isAudioMuted()'), true);
   await hasta(async () => (await alto()) === 160, 10000);
   await hasta(() => web.evalua('localStorage.getItem("video-quality") === null'), 5000);
+
+  await hasta(() => web.evalua('document.getElementById("menu").hidden'), 3000);   // no deja el menú abierto
 
   // Cofre de puntos: un clic, un reclamo, con el saldo de puntos (no el de Bits)
   await web.evalua('window.__ponCofre()');
@@ -79,4 +84,189 @@ test('AutoClaim en un canal de Twitch', { timeout: 180000, skip: !fs.existsSync(
   await espera(1000);
   await web.evalua('window.__ponCofre()');
   await hasta(async () => (await reclamos()) === 3, 6000);
+
+  // «Lo estoy viendo» con el AutoClaim en marcha: vuelven la calidad y el sonido, y sigue reclamando
+  await nav.ui.evalua('toggleLootPanel(true), 1');
+  const modo = (m) => nav.ui.evalua(`document.querySelector('#loot-body [data-modo="${m}"]').click(), 1`);
+  await modo('viendo');
+  await hasta(async () => (await alto()) === 720, 12000);
+  await hasta(() => pestana('t.autoLoot && !t.lowRes && !t.muted && !t.webview.isAudioMuted()'), 5000);
+  await web.evalua('document.querySelector("video").pause()');
+  await espera(17000);   // dos vueltas del reloj
+  assert.strictEqual(await alto(), 720);
+  assert.strictEqual(await web.evalua('document.querySelector("video").paused'), true, 'viéndolo, su pausa se respeta');
+  await web.evalua('document.querySelector("video").play().then(() => 1)');
+  // De vuelta a «De fondo»: baja y calla otra vez, sin apagarlo
+  await modo('fondo');
+  await hasta(async () => (await alto()) === 160, 20000);
+  assert.strictEqual(await pestana('t.muted && t.autoLoot'), true);
+  await espera(2000);
+  // Sube la calidad a mano, con clics de verdad: se respeta y pasa solo a «Lo estoy viendo»
+  const pulsa = async (sel) => { const [x, y] = await hasta(() => web.evalua(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); const r = e && e.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`), 5000); await web.clic(x, y); };
+  await pulsa('[data-a-target="player-settings-button"]');
+  await pulsa('[data-a-target="player-settings-menu-item-quality"]');
+  await pulsa('[data-a-target="player-settings-submenu-quality-option"]:nth-child(2) input');
+  await hasta(() => pestana('t.autoLoot && !t.lowRes && !t.muted'), 5000);
+  await espera(10000);
+  assert.strictEqual(await alto(), 720);
+  // Llega de otra ventana con el AutoClaim puesto: sigue contando y en su modo
+  assert.strictEqual(await nav.ui.evalua(`(() => { const n = createTab('https://www.twitch.tv/naviris-otra'); retomaClaim(n, { viendo: false, n: 7, desde: 5 }); const r = [n.autoLoot, n.lowRes, n.muted, n.twitchClaims, n.lootStart, tabs.filter((x) => x.autoLoot).length].join(); closeTab(n.id); return r; })()`), 'true,true,true,7,5,1');
+});
+
+// Dosa, 2026-12-25: «¿y si quiere ver un directo y tener otro con AutoClaim en otra pestaña?»
+test('ver un directo con otro de fondo: no se estorban, y el panel manda sobre el que tienes delante', { timeout: 240000, skip: SALTA }, async (t) => {
+  const vid = videos(), nav = await arranca();
+  t.after(() => nav.cierra());
+  // est: AutoClaim, de fondo, callada (según la interfaz y de verdad) y reclamos
+  const abre = async (nombre) => {
+    const web = await nav.abre(CANAL + nombre, rutas(vid)), id = await nav.ui.evalua('activeId');
+    return { web, id, alto: () => web.evalua('document.querySelector("video").videoHeight'), cofres: () => web.evalua('window.__registro.filter((x) => x === "cofre").length'),
+      est: () => nav.ui.evalua(`(() => { const t = tabs.find((x) => x.id === ${id}); return [!!t.autoLoot, !!t.lowRes, !!t.muted, t.webview.isAudioMuted(), t.twitchClaims || 0].join(); })()`) };
+  };
+  const llega = (fn, valor, ms = 12000) => hasta(async () => (await fn()) === valor, ms).catch(async () => assert.strictEqual(await fn(), valor));
+  const tarjeta = (m) => nav.ui.evalua(`document.querySelector('#loot-body [data-modo="${m}"]').click(), 1`);
+
+  const fondo = await abre('-fondo');
+  await llega(fondo.alto, 720);
+  await nav.ui.evalua('toggleLootPanel(true), 1'); await tarjeta('fondo');   // tocarla ya lo activa
+  await llega(fondo.alto, 160);
+  const visto = await abre('-visto');   // y este se queda delante
+  await llega(visto.alto, 720);
+
+  // El de fondo reclama lo suyo; al que ves no se le toca nada, tampoco su cofre
+  await fondo.web.evalua('window.__ponCofre()'); await visto.web.evalua('window.__ponCofre()');
+  await llega(fondo.est, 'true,true,true,true,1');
+  await espera(9000);   // otra vuelta del reloj
+  assert.strictEqual(await visto.est(), 'false,false,false,false,0');
+  assert.deepStrictEqual([await visto.alto(), await visto.cofres(), await fondo.alto()], [720, 0, 160]);
+
+  // El panel, abierto desde el que ves: ninguna tarjeta puesta, porque aquí no hay AutoClaim
+  assert.strictEqual(await nav.ui.evalua('document.querySelectorAll("#loot-body .loot-modo.on").length'), 0, 'las tarjetas son del canal de delante');
+  // Cambiar a este canal: le pasa el AutoClaim sin tocarle nada, y el de fondo no rompe a sonar
+  await nav.ui.evalua('document.getElementById("loot-pasar").click(), 1');
+  await llega(visto.est, 'true,false,false,false,1');
+  await espera(4000);
+  assert.strictEqual(await fondo.est(), 'false,false,true,true,0', 'no se ve: sigue callado');
+  assert.deepStrictEqual([await visto.alto(), await fondo.alto()], [720, 160]);
+  // Al abrirlo recupera su sonido y su calidad
+  await nav.ui.evalua(`activateTab(${fondo.id}), 1`);
+  await llega(fondo.est, 'false,false,false,false,0');
+  await llega(fondo.alto, 720);
+  assert.strictEqual(await visto.est(), 'true,false,false,false,1', 'y el otro sigue reclamando');
+
+  // Volver a uno que está de fondo: el aviso dice por qué no se oye y lo devuelve todo con un clic
+  await nav.ui.evalua('document.getElementById("loot-pasar").click(), 1'); await tarjeta('fondo');
+  await llega(fondo.alto, 160);
+  const aviso = () => nav.ui.evalua('els.toast.classList.contains("show") && els.toast.querySelector("button")?.textContent || ""');
+  await nav.ui.evalua(`activateTab(${visto.id}), 1`); assert.strictEqual(await aviso(), '');
+  await nav.ui.evalua(`activateTab(${fondo.id}), 1`); assert.strictEqual(await aviso(), 'Lo estoy viendo');
+  await nav.ui.evalua(`activateTab(${visto.id}), 1`); assert.strictEqual(await aviso(), '', 'al irse de la pestaña, se va');
+  await nav.ui.evalua(`activateTab(${fondo.id}), els.toast.querySelector('button').click(), 1`);
+  await llega(fondo.est, 'true,false,false,false,0'); await llega(fondo.alto, 720);
+  // Y darle al altavoz de la pestaña hace lo mismo
+  await tarjeta('fondo'); await llega(fondo.alto, 160); await espera(1500);
+  await nav.ui.evalua('toggleMute(activeTab()), 1');
+  await llega(fondo.est, 'true,false,false,false,0'); await llega(fondo.alto, 720);
+
+  await t.test('de radio: con sonido desde otra pestaña, el aviso no dice que está sin él', async () => {
+    await tarjeta('fondo'); await llega(fondo.alto, 160);
+    await nav.ui.evalua(`activateTab(${visto.id}), toggleMute(tabs.find((x) => x.id === ${fondo.id})), 1`);
+    assert.strictEqual(await fondo.est(), 'true,true,false,false,0', 'sigue de fondo, pero suena');
+    await nav.ui.evalua(`activateTab(${fondo.id}), 1`);
+    assert.doesNotMatch(await nav.ui.evalua('els.toast.textContent'), /sin sonido/);
+  });
+  await t.test('al cerrar su pestaña desde otra, el icono se apaga y el panel se entera', async () => {
+    await nav.ui.evalua(`activateTab(${visto.id}), 1`); await espera(400);   // al coger el foco la página, el panel se cierra
+    await nav.ui.evalua('toggleLootPanel(true), 1');
+    assert.match(await nav.ui.evalua('els.lootBody.textContent'), /RECLAMANDO EN OTRA PESTAÑA/);
+    await nav.ui.evalua(`closeTab(${fondo.id}), 1`);
+    assert.strictEqual(await nav.ui.evalua('els.sbLoot.classList.contains("collecting")'), false);
+    assert.match(await nav.ui.evalua('els.lootBody.textContent'), /ACTIVAR EN ESTE CANAL/);
+  });
+  await t.test('al sacarla a otra pantalla sigue, y allí el aviso dice por qué no se oye', async () => {
+    await tarjeta('fondo'); await visto.web.evalua('window.__ponCofre()'); await llega(visto.est, 'true,true,true,true,1');
+    const ventanas = async () => (await lista()).filter((x) => x.type === 'page' && /index\.html/.test(x.url)), antes = (await ventanas()).map((x) => x.id);
+    const [x, y] = await nav.ui.evalua(`(() => { const r = document.querySelector('#tabstrip .tab[data-tab-id="${visto.id}"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    const raton = (type, a, b) => nav.ui.envia('Input.dispatchMouseEvent', { type, x: a, y: b, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+    await raton('mousePressed', x, y);
+    for (let i = 1; i <= 12; i++) { await raton('mouseMoved', x + 4 * i, y + 20 * i); await espera(12); }
+    await espera(200); await raton('mouseReleased', x + 48, y + 240);
+    const nueva = await hasta(async () => (await ventanas()).find((v) => !antes.includes(v.id)), 15000), ui2 = await conecta(nueva.webSocketDebuggerUrl);
+    t.after(() => ui2.cierra());
+    const alli = await hasta(() => ui2.evalua('(() => { const x = typeof tabs !== "undefined" && tabs.find((q) => q.autoLoot); return x && x.webview ? [!!x.lowRes, !!x.muted, x.twitchClaims].join() : ""; })()'), 15000);
+    assert.strictEqual(alli, 'true,true,1');
+    assert.match(await ui2.evalua('els.toast.classList.contains("show") ? els.toast.textContent : ""'), /de fondo.*Lo estoy viendo/);
+  });
+});
+
+test('AutoClaim devuelve TU calidad, también tras los anuncios y con cambios rápidos', { timeout: 280000, skip: SALTA }, async (t) => {
+  const nav = await arranca(); t.after(() => nav.cierra());
+  const web = await nav.abre(CANAL, rutas(videos()));
+  const calidad = () => web.evalua('window.__calidad()'), est = () => nav.ui.evalua('(() => { const t = activeTab(); return [!!t.autoLoot, !!t.lowRes, !!t.muted].join(); })()');
+  const llega = (fn, valor, ms = 12000) => hasta(async () => (await fn()) === valor, ms).catch(async () => assert.strictEqual(await fn(), valor));
+  const modo = (m) => nav.ui.evalua(`document.querySelector('#loot-body [data-modo="${m}"]').click(), 1`);
+  // Elegir una calidad a mano, con clics de verdad
+  const elige = async (n) => {
+    for (const sel of ['[data-a-target="player-settings-button"]', '[data-a-target="player-settings-menu-item-quality"]', `[data-a-target="player-settings-submenu-quality-option"]:nth-child(${n}) input`]) {
+      const [x, y] = await hasta(() => web.evalua(`(() => { const e = document.querySelector(${JSON.stringify(sel)}), r = e && e.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`), 5000);
+      await web.clic(x, y);
+    }
+    await web.evalua('document.querySelector(\'[data-a-target="player-settings-button"]\').click(), 1');   // cierra el menú
+  };
+  await hasta(() => web.evalua('document.querySelector("video").videoHeight === 720'), 10000);
+  await nav.ui.evalua('toggleLootPanel(true), 1');
+
+  await t.test('vuelve la que tenía puesta, no «Automática»', async () => {
+    await elige(2); assert.strictEqual(await calidad(), '720p');
+    await modo('fondo'); await llega(calidad, '160p'); await espera(2000);
+    await modo('viendo'); await llega(calidad, '720p');
+    await espera(2000);
+  });
+  await t.test('si pilla una pausa publicitaria larga, vuelve al acabar', async () => {
+    await modo('fondo'); await llega(calidad, '160p'); await espera(2000);
+    await web.evalua('window.__anuncio(22000), 1'); await modo('viendo');
+    await llega(calidad, '720p', 40000); await espera(2000);
+  });
+  await t.test('si mientras tanto la elige la persona, se queda la suya', async () => {
+    await modo('fondo'); await llega(calidad, '160p'); await espera(2000);
+    await web.evalua('window.__anuncio(3000), 1'); await modo('viendo'); await espera(3300);
+    await elige(1); assert.strictEqual(await calidad(), 'Automática');
+    await espera(9000); assert.strictEqual(await calidad(), 'Automática');
+  });
+  await t.test('si al cambiar la calidad Twitch lo deja parado, vuelve a ponerlo en marcha; si lo para la persona, no', async () => {
+    const parado = () => web.evalua('document.querySelector("video").paused'), atasca = () => web.evalua('window.__atasca(), 1');
+    await espera(2000); await atasca(); await modo('fondo'); await llega(calidad, '160p'); assert.strictEqual(await parado(), true);
+    await llega(parado, false, 30000); await espera(1500);
+    await atasca(); await modo('viendo'); await llega(calidad, 'Automática'); assert.strictEqual(await parado(), true);
+    await llega(parado, false, 20000);
+    // Atascado otra vez, pero ahora la persona toca la página: se queda como está
+    await modo('fondo'); await llega(calidad, '160p'); await espera(2500);
+    await atasca(); await modo('viendo'); await llega(calidad, 'Automática'); await web.clic(400, 300);
+    await espera(14000); assert.strictEqual(await parado(), true);
+    await web.evalua('document.querySelector(\'[data-a-target="player-play-pause-button"]\').click(), 1');
+  });
+  await t.test('a clics rápidos acaba siempre como el último', async () => {
+    await elige(2);
+    for (const fin of ['viendo', 'fondo', 'viendo']) {
+      for (const ms of [60, 700, 120, 1500, 90, 400, 2300, 50, 900]) { await modo('fondo'); await espera(ms); await modo('viendo'); await espera(ms / 2); }
+      await modo(fin);
+      await llega(calidad, fin === 'fondo' ? '160p' : '720p', 25000); await espera(6000);
+      assert.deepStrictEqual([await calidad(), await est(), await web.evalua('document.getElementById("menu").hidden')], fin === 'fondo' ? ['160p', 'true,true,true', true] : ['720p', 'true,false,false', true], 'acabando en ' + fin);
+    }
+  });
+});
+
+test('la rueda cierra pestañas aunque la barra tenga scroll, y no las fijadas', { timeout: 90000 }, async (t) => {
+  const nav = await arranca(); t.after(() => nav.cierra());
+  await nav.ui.evalua('for (let i = 0; i < 4; i++) createTab(); setPinned(tabs[0], true); 1'); await espera(500);
+  const rueda = async (sel) => {
+    const [x, y] = await nav.ui.evalua(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await nav.ui.envia('Input.dispatchMouseEvent', { type, x, y, ...(type === 'mouseMoved' ? {} : { button: 'middle', clickCount: 1 }) });
+    await espera(500);
+    return nav.ui.evalua('tabs.length');
+  };
+  const n = await nav.ui.evalua('tabs.length');
+  assert.strictEqual(await rueda('#tabstrip .tab:not(.pinned):not(.active)'), n - 1);
+  assert.strictEqual(await rueda('#tabstrip .tab.active'), n - 2);
+  assert.strictEqual(await rueda('#tabstrip .tab.pinned'), n - 2);
 });
