@@ -255,7 +255,7 @@ test('dos directos a la vez: reclaman los dos sin estorbarse, y el panel dice cu
   });
 });
 
-test('un drop con dos canales de la misma cuenta: lo reclama una sola página oculta y se cuenta una vez', { timeout: 200000 }, async (t) => {
+test('un drop con dos canales de la misma cuenta: lo reclama una sola página oculta y se cuenta una vez', { timeout: 200000, skip: !!process.env.NAVIRIS_EXE && 'el gancho de Electron (-r) solo entra con el código, no con el programa compilado' }, async (t) => {
   const nav = await arranca([], ['-r', path.join(__dirname, 'drops-falsos.js')]); t.after(() => nav.cierra());
   const abre = async (n) => { const w = await nav.abre(CANAL + n, []); assert.strictEqual(await w.evalua('typeof window.__ponDrop'), 'function'); return w; };   // la sirve el gancho
   const a = await abre('-a');
