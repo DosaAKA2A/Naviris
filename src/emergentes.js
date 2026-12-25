@@ -24,11 +24,13 @@ function activa(ev) {
   return !(ev.type !== 'mouseDown' && ev.key === 'Escape');
 }
 
-// Gestos de UN webContents: apunta lo que activa y gasta uno al abrir.
+// Gestos de UN webContents: apunta lo que activa y gasta uno al abrir. `hace` solo mira
+// (ms desde el último, gastado o no): lo usan las claves de paso ('preload:arranque').
 function creaGestos(reloj = Date.now) {
-  let ultimo = 0;
+  let ultimo = 0, visto = -Infinity;
   return {
-    apunta(ev) { if (activa(ev)) ultimo = reloj(); },
+    apunta(ev) { if (activa(ev)) ultimo = visto = reloj(); },
+    hace: () => reloj() - visto,
     gasta() {
       const vale = ultimo > 0 && reloj() - ultimo <= VIGENCIA;
       ultimo = 0;

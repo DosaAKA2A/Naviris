@@ -29,7 +29,8 @@ const MIDE = `(() => {
     el.firstElementChild.querySelectorAll('*').forEach((d) => {
       const cs = getComputedStyle(d); if (cs.display === 'none' || d.closest('.nvs-bar') || d.ownerSVGElement) return;   // lo de dentro de un svg lo recorta el propio svg
       const rd = d.getBoundingClientRect(); if (!rd.width || !rd.height) return;
-      if (rd.right > card.right + 1 || rd.bottom > card.bottom + 1 || rd.left < card.left - 1 || rd.top < card.top - 1) saleDeLaTarjeta++;
+      // 1,5: los dibujos de fondo (la huella, el agua) miden la tarjeta con su borde, que al encoger se redondea
+      if (rd.right > card.right + 1.5 || rd.bottom > card.bottom + 1.5 || rd.left < card.left - 1.5 || rd.top < card.top - 1.5) saleDeLaTarjeta++;
       if ([...d.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) letraMin = Math.min(letraMin, parseFloat(cs.fontSize) * z);
     });
     return {
@@ -50,7 +51,7 @@ async function deFabrica(ui) {
   await ui.evalua(`['naviris.widgets', 'naviris.maqueta'].forEach((k) => localStorage.removeItem(k)); localStorage.setItem('naviris.hub.v3', 'true'); true`);
   await ui.envia('Page.reload', { ignoreCache: true });
   await espera(1000);
-  await hasta(() => ui.evalua(`typeof encuadreHub !== 'undefined' && !!encuadreHub && document.querySelectorAll('#widget-grid > .widget').length >= 8`));
+  await hasta(() => ui.evalua(`typeof encuadreHub !== 'undefined' && !!encuadreHub && document.querySelectorAll('#widget-grid > .widget').length >= 6`));
   await espera(2200);   // entrada escalonada del arranque
 }
 
@@ -102,6 +103,54 @@ test('editar en un portátil: la maqueta entera escalada y el ratón acierta cel
     await espera(300);
     const geo = await app.ui.evalua(`widgets.find((x) => x.id === 'wse').geo.m`);
     assert.equal(geo.w, 2, 'el asa no movió una celda justa');
+  } finally { await app.cierra(); }
+});
+
+// Lo que hay puesto: medida de fábrica (o null), widgets a la vista, cuántos se guardan y si se ve entero.
+const PUESTO = `({ medida: fabrica, vista: [...document.querySelectorAll('#widget-grid > .widget')].map((e) => e.dataset.id).sort().join(' '), hay: widgets.length, modo: encuadreHub.modo, cristal: store.get('naviris.hubTransparencia', null) })`;
+test('sin tocar, la de fábrica sigue a la ventana; al tocarla se queda como la dejas', { timeout: 120000 }, async () => {
+  const app = await arranca(), ve = async (t) => { await aTamano(app.ui, t); await espera(900); return app.ui.evalua(PUESTO); };
+  const ABRE = { w: 1280, h: 800, dsf: 1 };
+  try {
+    let p = await ve(ABRE);
+    assert.deepEqual([p.medida, p.modo, p.vista.split(' ').length, p.cristal], ['lap', 'maqueta', 8, 40], 'recién instalado');
+    p = await ve(TAMANOS[2]); assert.deepEqual([p.medida, p.modo, p.vista.split(' ').length], ['std', 'maqueta', 10], 'maximizada');
+    p = await ve(ABRE); assert.deepEqual([p.medida, p.vista.split(' ').length], ['lap', 8], 'y de vuelta');
+    // quitar uno en la ventana pequeña: se queda lo que había a la vista, sin que aparezcan los que no salían
+    await app.ui.evalua(`els.hubEdit.click(); document.querySelector('.widget[data-id="wwl"] .w-tools .rm').click(); els.hubEdit.click(); true`);
+    p = await ve(ABRE); assert.deepEqual([p.medida, p.vista, p.hay], [null, 'wau wcal wdl wmon wse wus wwx', 7], 'editada');
+    p = await ve(TAMANOS[2]); assert.deepEqual([p.medida, p.vista, p.hay], [null, 'wau wcal wdl wmon wse wus wwx', 7], 'maximizada, la suya');
+    await app.ui.envia('Page.reload', { ignoreCache: true }); await espera(3000);
+    p = await app.ui.evalua(PUESTO); assert.deepEqual([p.medida, p.vista, p.hay], [null, 'wau wcal wdl wmon wse wus wwx', 7], 'al volver a abrir');
+  } finally { await app.cierra(); }
+});
+
+test('al actualizar: quien tenía la de antes sin tocar estrena la nueva; quien compuso, ni se entera', { timeout: 120000 }, async () => {
+  const app = await arranca();
+  const VIEJA = [['wse', 'search', 4, 3, 3, 1], ['wck', 'clock', 7, 3, 2, 1], ['wwx', 'weather', 9, 3, 1, 1], ['wxt', 'xtrends', 4, 4, 2, 2], ['wmon', 'monitor', 6, 4, 2, 1], ['wdl', 'descargas', 8, 4, 2, 1], ['wnt', 'notes', 6, 5, 2, 1], ['wcl', 'clip', 8, 5, 2, 1]];
+  const abreCon = async (lista) => {
+    await app.ui.evalua(`localStorage.setItem('naviris.widgets', ${JSON.stringify(JSON.stringify(lista.map(([id, type, col, row, w, h]) => ({ id, type, col, row, w, h, geo: { m: { col, row, w, h } } }))))}); localStorage.setItem('naviris.maqueta', '{"cols":13,"filas":7}'); localStorage.setItem('naviris.hub.v3', 'true'); localStorage.removeItem('naviris.hubTransparencia'); true`);
+    await app.ui.envia('Page.reload', { ignoreCache: true }); await espera(3000); return app.ui.evalua(PUESTO);
+  };
+  try {
+    await aTamano(app.ui, TAMANOS[2]);
+    let p = await abreCon(VIEJA); assert.deepEqual([p.medida, p.hay, p.cristal], ['std', 10, 40]);
+    const mia = VIEJA.filter((w) => w[1] !== 'clip'); mia[1] = ['wck', 'clock', 7, 2, 2, 1];   // reloj una fila más arriba y sin portapapeles (que enseñaría lo copiado)
+    p = await abreCon(mia); assert.deepEqual([p.medida, p.vista, p.hay, p.cristal], [null, 'wck wdl wmon wnt wse wwx wxt', 7, null]);
+  } finally { await app.cierra(); }
+});
+
+test('equipo nuevo: al entrar con tu cuenta llega tu inicio, entero y en su sitio', { timeout: 120000 }, async () => {
+  const app = await arranca();
+  // compuesto en 21:9 (17 columnas): una columna pegada a la derecha y un widget con el nombre de los de fábrica
+  const MIO = [['m1', 'user', 16, 2, 2, 1], ['m2', 'monitor', 16, 3, 2, 1], ['wnt', 'notes', 16, 4, 2, 2]];
+  const llega = async (l, sinM) => { await app.ui.evalua(`applySyncData(${JSON.stringify({ widgets: l.map(([id, type, col, row, w, h]) => ({ id, type, geo: { [sinM ? 'std' : 'm']: { col, row, w, h } } })) })}).then(() => true)`); await espera(900); return app.ui.evalua(PUESTO); };
+  try {
+    await aTamano(app.ui, { w: 1280, h: 800, dsf: 1 }); await espera(900);
+    let p = await llega(MIO);
+    assert.deepEqual([p.medida, p.vista, p.hay], [null, 'm1 m2 wnt', 3]);
+    assert.deepEqual(await app.ui.evalua(`[COLS_MAESTRA, store.get('naviris.maqueta').cols, widgets.map((w) => w.col).join(' ')]`), [17, 17, '16 16 16'], 'en sus columnas, también al volver a abrir');
+    p = await llega([['x', 'clock', 2, 2, 2, 1]], true); assert.deepEqual([p.vista, p.hay], ['x', 1], 'de una versión vieja, sin posición única: no se pierde');
   } finally { await app.cierra(); }
 });
 

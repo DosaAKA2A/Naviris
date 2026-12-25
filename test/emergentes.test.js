@@ -53,6 +53,14 @@ test('el último gesto es el que cuenta', () => {
   assert.equal(g.gasta(), true);
 });
 
+test('hace() dice cuánto hace del último gesto aunque ya se haya gastado, y sin gestos es infinito', () => {
+  let ahora = 1000; const g = creaGestos(() => ahora);
+  assert.equal(g.hace(), Infinity);
+  g.apunta({ type: 'mouseMove' }); assert.equal(g.hace(), Infinity);
+  g.apunta({ type: 'mouseDown' }); ahora += 700;
+  assert.equal(g.gasta(), true); assert.equal(g.hace(), 700);
+});
+
 test('cada webContents lleva sus propios gestos', () => {
   const r = reloj(); const a = creaGestos(r), b = creaGestos(r);
   a.apunta({ type: 'mouseDown' });

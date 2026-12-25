@@ -244,15 +244,15 @@ function ajustarVidrioAlFondo(v) {
    el propio hub al aparecer) la rejilla se REENCUADRA: escala y posición, sin
    rehacer ni un widget, en el mismo fotograma (el ResizeObserver llega después
    de maquetar y antes de pintar, una vez por fotograma como mucho: no hace
-   falta otro freno). Solo si cambia el modo (maqueta, scroll o reflujo) o las
-   columnas del reflujo hay que repintar los widgets, y eso se agrupa: arrastrar
+   falta otro freno). Solo si cambia el modo (maqueta, scroll o reflujo), las
+   columnas del reflujo o la medida de la de fábrica hay que repintar los widgets, y eso se agrupa: arrastrar
    el borde de la ventana no rehace el hub en cada paso. Antes todo esperaba
    250 ms y repintaba entero. */
 let rehaceHub = null, remideTimer = null;
 function reencuadra() {
   if (!els.hub.clientWidth || !encuadreHub) return;
   const m = medidasMalla();
-  if (m.modo !== encuadreHub.modo || m.cols !== encuadreHub.cols) {
+  if (m.modo !== encuadreHub.modo || m.cols !== encuadreHub.cols || m.medida !== encuadreHub.medida) {
     clearTimeout(rehaceHub); rehaceHub = setTimeout(renderHub, 120);
     return;
   }

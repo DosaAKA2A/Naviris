@@ -35,8 +35,7 @@ async function applySyncData(d) {
   if (!d) return;
   if (Array.isArray(d.bookmarks)) { store.set('naviris.bookmarks2', d.bookmarks); bookmarks = d.bookmarks; }
   if (Array.isArray(d.dials)) { dials = window.naviMigraClaves.sinIrisDeFabrica(d.dials); store.set('naviris.dials', dials); }
-  // Sin la tarjeta de accesos: la línea estable aún la manda y aquí viven en el dock
-  if (Array.isArray(d.widgets)) { widgets = d.widgets.filter((w) => w && w.type !== 'shortcuts'); store.set('naviris.widgets', widgets); }
+  if (Array.isArray(d.widgets)) ponDeLaCuenta(d.widgets);
   if (typeof d.notes === 'string') store.set('naviris.notes', d.notes);
   // Solo si el blob TRAE la clave: una versión anterior no la manda, y tomar su
   // ausencia por "sin nombre" borraría el que acabas de poner en este equipo.

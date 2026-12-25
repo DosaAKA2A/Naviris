@@ -181,13 +181,15 @@ function medidasMalla() {
   const inf = (r.height && dock.height) ? Math.ceil(r.bottom - Math.min(dock.top, acc.top)) + 12 : 130;
   const esq = document.querySelector('.hub-corner').getBoundingClientRect();
   const esquina = (r.height && esq.height) ? { ancho: r.right - esq.left, alto: esq.bottom - r.top } : null;
+  // Sin tocar y sin editar, la composición de fábrica se pone en la medida que cabe en este hueco.
+  if (fabrica && !els.hub.classList.contains('editing')) ponMedida(hubEscala.medidaDeFabrica({ hub, inf, esquina }));
   const caja = hubEscala.cajaOcupada(delBucket().map((x) => x.geo.m));
   const m = hubEscala.encuadre({
     hub, cols: COLS_MAESTRA, filas: FILAS_MAESTRA, inf, esquina, caja,
     edicion: els.hub.classList.contains('editing')
   });
   // En reflujo la rejilla va en flujo: arriba solo se le deja sitio a la esquina.
-  m.inf = inf; m.caja = caja; m.sup = esquina ? esquina.alto + 8 : 92;
+  m.inf = inf; m.caja = caja; m.sup = esquina ? esquina.alto + 8 : 92; m.medida = fabrica;
   return m;
 }
 /* Coloca y escala la rejilla. Solo escribe estilo de la rejilla: no rehace
@@ -225,198 +227,37 @@ function primerHueco(occ, w, h, cols) {
   return null; // no cabe: el widget se oculta hasta que haya sitio
 }
 
-/* Disposicion de FABRICA: la composicion de Dosa (2026-08-11) en las dos
-   anchuras. `uw` es la suya de 21:9 (17 columnas) y manda; `std` es LA MISMA
-   sin las dos calles vacías —las columnas 5-6 y 12-13—, que es justo lo que
-   sobra al pasar a 16:9 (17 - 4 = 13 columnas). Así los tres bloques (lateral
-   izquierdo, centro y lateral derecho) y las filas son idénticos en las dos
-   pantallas: el 21:9 solo añade aire, no otra maqueta. Se eligen por la forma
-   del monitor, no por cuál tiene más widgets (2026-08-18).
-   Las imagenes salen del tema (`slot` -> temas/<tema>/<slot>.jpg); las que
-   añada el usuario van sin slot y piden archivo. */
-/* COMPOSICIÓN DE FÁBRICA (reforma 2.8.1, 2026-09-09): la "Mosaico + dock" que
-   eligió Dosa. Un bloque de 6×3 celdas centrado (std: columnas 4-9 de 13;
-   uw: 6-11 de 17; filas 3-5 de 7): buscador, reloj y clima arriba; tendencias
-   en 2×2, monitor y descargas; notas y portapapeles. Los accesos ya no son un
-   widget: viven en el dock (renderDock). */
-const DEFAULT_WIDGETS = () => JSON.parse(JSON.stringify([
-  {
-    "id": "wse",
-    "type": "search",
-    "col": 4,
-    "row": 3,
-    "w": 3,
-    "h": 1,
-    "geo": {
-      "std": {
-        "col": 4,
-        "row": 3,
-        "w": 3,
-        "h": 1
-      },
-      "uw": {
-        "col": 6,
-        "row": 3,
-        "w": 3,
-        "h": 1
-      }
-    }
-  },
-  {
-    "id": "wck",
-    "type": "clock",
-    "col": 7,
-    "row": 3,
-    "w": 2,
-    "h": 1,
-    "geo": {
-      "std": {
-        "col": 7,
-        "row": 3,
-        "w": 2,
-        "h": 1
-      },
-      "uw": {
-        "col": 9,
-        "row": 3,
-        "w": 2,
-        "h": 1
-      }
-    }
-  },
-  {
-    "id": "wwx",
-    "type": "weather",
-    "col": 9,
-    "row": 3,
-    "w": 1,
-    "h": 1,
-    "geo": {
-      "std": {
-        "col": 9,
-        "row": 3,
-        "w": 1,
-        "h": 1
-      },
-      "uw": {
-        "col": 11,
-        "row": 3,
-        "w": 1,
-        "h": 1
-      }
-    }
-  },
-  {
-    "id": "wxt",
-    "type": "xtrends",
-    "col": 4,
-    "row": 4,
-    "w": 2,
-    "h": 2,
-    "geo": {
-      "std": {
-        "col": 4,
-        "row": 4,
-        "w": 2,
-        "h": 2
-      },
-      "uw": {
-        "col": 6,
-        "row": 4,
-        "w": 2,
-        "h": 2
-      }
-    }
-  },
-  {
-    "id": "wmon",
-    "type": "monitor",
-    "col": 6,
-    "row": 4,
-    "w": 2,
-    "h": 1,
-    "geo": {
-      "std": {
-        "col": 6,
-        "row": 4,
-        "w": 2,
-        "h": 1
-      },
-      "uw": {
-        "col": 8,
-        "row": 4,
-        "w": 2,
-        "h": 1
-      }
-    }
-  },
-  {
-    "id": "wdl",
-    "type": "descargas",
-    "col": 8,
-    "row": 4,
-    "w": 2,
-    "h": 1,
-    "geo": {
-      "std": {
-        "col": 8,
-        "row": 4,
-        "w": 2,
-        "h": 1
-      },
-      "uw": {
-        "col": 10,
-        "row": 4,
-        "w": 2,
-        "h": 1
-      }
-    }
-  },
-  {
-    "id": "wnt",
-    "type": "notes",
-    "col": 6,
-    "row": 5,
-    "w": 2,
-    "h": 1,
-    "geo": {
-      "std": {
-        "col": 6,
-        "row": 5,
-        "w": 2,
-        "h": 1
-      },
-      "uw": {
-        "col": 8,
-        "row": 5,
-        "w": 2,
-        "h": 1
-      }
-    }
-  },
-  {
-    "id": "wcl",
-    "type": "clip",
-    "col": 8,
-    "row": 5,
-    "w": 2,
-    "h": 1,
-    "geo": {
-      "std": {
-        "col": 8,
-        "row": 5,
-        "w": 2,
-        "h": 1
-      },
-      "uw": {
-        "col": 10,
-        "row": 5,
-        "w": 2,
-        "h": 1
-      }
-    }
-  }
-]))
+/* COMPOSICIÓN DE FÁBRICA. La tabla y sus cuatro medidas viven en src/hub-escala.js, sin DOM, para poder
+   probarlas. Mientras nadie la toque sigue al tamaño del inicio (ponMedida, desde medidasMalla: también al
+   maximizar o encoger la ventana). En cuanto alguien mueve, estira, quita o añade algo, es suya y manda lo
+   que compuso (miraFabrica, desde renderHub). */
+const DEFAULT_WIDGETS = () => hubEscala.deFabrica('std');
+let fabrica = null;   // la medida puesta (uw, std, lap o mini); null si la composición es de alguien
+function ponMedida(k) {
+  if (k === fabrica) return;
+  const geo = new Map(hubEscala.deFabrica(k).map((w) => [w.id, w.geo.m]));
+  widgets.forEach((w) => { const m = geo.get(w.id); w.geo = m ? { m } : {}; });   // sin geo.m, en esa medida no sale
+  fabrica = k; COLS_MAESTRA = hubEscala.COLS[k]; FILAS_MAESTRA = hubEscala.FILAS;
+}
+function miraFabrica() {
+  const era = fabrica; fabrica = hubEscala.huellaDeFabrica(widgets);
+  if (fabrica) { COLS_MAESTRA = hubEscala.COLS[fabrica]; FILAS_MAESTRA = hubEscala.FILAS; return; }
+  if (!era) return;
+  // La acaban de tocar: se queda lo que tenían a la vista. Los que en esa medida no salían no aparecen de golpe.
+  const fuera = new Set(hubEscala.deFabrica(era).filter((w) => !w.geo.m).map((w) => w.id));
+  widgets = widgets.filter((w) => !fuera.has(w.id));
+  store.set('naviris.maqueta', { cols: COLS_MAESTRA, filas: FILAS_MAESTRA }); saveWidgets();
+}
+/* La que llega de tu cuenta, compuesta quizá en otro equipo. No trae cuántas columnas tenía (17 en 21:9, 13 en
+   16:9): si pasa de la 13, eran 17. Sin la tarjeta de accesos, que las versiones viejas aún mandan. */
+function ponDeLaCuenta(lista) {
+  widgets = lista.filter((w) => w && w.type !== 'shortcuts');
+  if (hubEscala.eraDeFabrica(widgets)) widgets = DEFAULT_WIDGETS();
+  fabrica = null;   // es otra: miraFabrica la mira de nuevas
+  const caja = hubEscala.cajaOcupada(delBucket().map((w) => w.geo.m));
+  if (caja && caja.c1 > 13) COLS_MAESTRA = 17;
+  store.set('naviris.widgets', widgets); store.set('naviris.maqueta', { cols: COLS_MAESTRA, filas: FILAS_MAESTRA });
+}
 /* MIGRACION A LA GRILLA (2026-08-12) — lo que descuadro la maqueta de Dosa:
    las maquetas de antes de la grilla de celdas guardaban SOLO `span` (el ancho
    en doceavos de una fila), sin col/row ni geo. La grilla no tiene nada que
@@ -426,7 +267,7 @@ const DEFAULT_WIDGETS = () => JSON.parse(JSON.stringify([
    nada guardado. Ahora una maqueta sin `geo` se reconoce como vieja, se guarda
    tal cual en naviris.widgets.pre-grilla (por si hiciera falta volver) y se
    adopta la composicion de fabrica. */
-let deFabrica = false; // sin nada compuesto por el usuario: manda el monitor
+let deFabrica = false; // sin nada compuesto por el usuario
 function migraMaquetaVieja(lista) {
   if (!Array.isArray(lista) || !lista.length) { deFabrica = true; return DEFAULT_WIDGETS(); }
   if (lista.some((w) => w && w.geo && (w.geo.m || w.geo.std || w.geo.uw))) return lista;
@@ -455,40 +296,12 @@ widgets.forEach((w) => {
    porque es donde Dosa colocó todo) y pasa a ser LA maqueta. Las viejas
    geo.std/geo.uw se dejan intactas en disco como respaldo: si algún día hay
    que volver atrás, siguen ahí. */
-/* INSTALACION NUEVA: la composicion la elige el MONITOR (2026-08-18). Ese
-   desempate por número de widgets es para MIGRAR (el usuario compuso en una de
-   las dos y esa manda), pero en una instalación limpia no hay nada que migrar y
-   ganaba siempre la ultrapanorámica: 17 columnas en un 16:9 dejan la celda en
-   120px cuando los widgets están dibujados para 150, y el hub sale apretado y
-   cortado. Se elige por la forma de la pantalla, que es el dato real. */
-const ULTRA_DESDE = 2; // 21:9 = 2.33; un 16:9 es 1.78 y un 16:10, 1.6
-// Ancho que le queda al hub con la ventana maximizada: la pantalla menos la
-// barra lateral (44 + 12 de margenes) y los margenes del contenido (4 + 10).
-const CROMO_ANCHO = 70;
-function cabenColumnas(C) {
-  const p = window.screen || {};
-  const anchoUtil = (((p.width || window.innerWidth) - CROMO_ANCHO) * 0.94);
-  return Math.floor((anchoUtil - (C - 1) * CELDA_GAP) / C) >= CELDA_W;
-}
-/* Qué composición le toca a esta pantalla. Manda la FORMA, como quería Dosa:
-   21:9 lleva 17 columnas y 16:9 lleva 13. Pero un 21:9 corto (2560x1080) no da
-   para dibujar 17 columnas a tamaño de diseño —salen a 120px y el reproductor
-   se rompe—, así que ahí se usa la de 13: es la misma composición sin las
-   calles, y se ve entera y a su tamaño en vez de apretada. Si tampoco cabe la
-   de 13, ya se encarga medidasMalla de irse a reflujo. */
-function composicionDeLaPantalla() {
-  const p = window.screen || {};
-  const r = (p.width && p.height) ? p.width / p.height : window.innerWidth / window.innerHeight;
-  return (r >= ULTRA_DESDE && cabenColumnas(17)) ? 'uw' : 'std';
-}
 (function migraAMaquetaUnica() {
   const guardada = store.get('naviris.maqueta', null);
   if (guardada && guardada.cols) { COLS_MAESTRA = guardada.cols; FILAS_MAESTRA = guardada.filas || 7; }
   if (widgets.some((w) => w.geo && w.geo.m)) return;
   const cuenta = (k) => widgets.filter((w) => w.geo && w.geo[k]).length;
-  const fuente = deFabrica
-    ? composicionDeLaPantalla()
-    : (cuenta('uw') >= cuenta('std') && cuenta('uw') ? 'uw' : (cuenta('std') ? 'std' : null));
+  const fuente = cuenta('uw') >= cuenta('std') && cuenta('uw') ? 'uw' : (cuenta('std') ? 'std' : null);
   if (fuente) { COLS_MAESTRA = fuente === 'uw' ? 17 : 13; FILAS_MAESTRA = 7; }
   widgets.forEach((w) => {
     const g = (w.geo && (w.geo[fuente] || w.geo.uw || w.geo.std)) || { col: w.col, row: w.row, w: w.w, h: w.h };
@@ -500,80 +313,11 @@ function composicionDeLaPantalla() {
   store.set('naviris.maqueta', { cols: COLS_MAESTRA, filas: FILAS_MAESTRA });
   store.set('naviris.widgets', widgets);
 })();
-/* REPARAR LAS QUE YA NACIERON TORCIDAS (2026-08-18) —————————————————————
-   Las instalaciones hechas antes de este arreglo tienen 17 columnas guardadas
-   aunque el monitor sea 16:9, y ahí la celda se queda en 120px: widgets
-   cortados, la tarjeta de accesos empujando a los de abajo y alguno tirado en
-   medio. Actualizar no les arreglaba nada, porque la maqueta ya está en disco
-   y la migración respeta lo guardado. Esto la rehace, pero SOLO si nadie ha
-   compuesto: si la maqueta guardada coincide con una de fábrica, cambiarla por
-   la de fábrica del ancho correcto no le quita nada a nadie. En cuanto tú
-   mueves una sola caja deja de coincidir y no se toca nunca más.
-
-   La huella exige que TODO cuadre con la de fábrica, y solo perdona lo que el
-   empuje de los accesos podía cambiar por su cuenta: la tarjeta pudo crecer de
-   alto, y los widgets que están debajo de ella y en sus columnas pudieron
-   BAJAR. Cualquier otra diferencia —una caja movida, redimensionada, quitada o
-   añadida— significa que ahí ha compuesto alguien, y entonces no se toca.
-
-   Regla que queda: mientras no compongas, el hub sigue a tu monitor; en cuanto
-   compones, es tuyo y manda tu composición. */
-const IMG_RETIRADA = 'w1011786501277856'; // la imagen que solo existía en 16:9
-function huellaDeFabrica(lista) {
-  const fab = DEFAULT_WIDGETS();
-  for (const k of ['uw', 'std']) {
-    const acc = (fab.find((f) => f.type === 'shortcuts') || { geo: {} }).geo[k];
-    const cruzaAcc = (g) => !!acc && g.col <= acc.col + acc.w - 1 && g.col + g.w - 1 >= acc.col;
-    const porId = new Map(fab.map((f) => [f.id, f]));
-    const bajados = [];
-    const cuadra = lista.every((w) => {
-      const g = w.geo && w.geo.m;
-      if (!g) return false;
-      const fw = porId.get(w.id);
-      if (!fw) return w.id === IMG_RETIRADA; // la única sobrante admitida
-      const f = fw.geo[k];
-      if (f.col !== g.col || f.w !== g.w) return false;
-      if (fw.type === 'shortcuts') return f.row === g.row; // solo pudo crecer de alto
-      if (f.h !== g.h) return false;
-      if (!(cruzaAcc(f) && f.row > acc.row)) return f.row === g.row;
-      // Debajo de los accesos y en sus columnas: el empuje solo baja, nunca sube.
-      if (g.row < f.row) return false;
-      bajados.push({ delta: g.row - f.row, tope: g.row + g.h - 1 >= FILAS_MAESTRA });
-      return true;
-    });
-    // El empuje es UN desplazamiento para todos: los que no lo comparten es que
-    // los movió alguien. Único perdón, los que topan con la última fila, que el
-    // empuje deja a medio camino.
-    const d = Math.max(0, ...bajados.map((x) => x.delta));
-    const empujeCoherente = bajados.every((x) => x.delta === d || x.tope);
-    if (cuadra && empujeCoherente && fab.every((f) => lista.some((w) => w.id === f.id))) return k;
-  }
-  return null;
+/* Instalación nueva, o la de fábrica de antes tal cual venía: se estrena la de ahora, con los widgets de
+   cristal. Si el inicio es de alguien no cambia nada, tampoco su transparencia. */
+if (deFabrica || hubEscala.eraDeFabrica(widgets)) {
+  widgets = DEFAULT_WIDGETS(); store.set('naviris.widgets', widgets);
+  if (!IS_TOR && store.get('naviris.hubTransparencia', null) === null) store.set('naviris.hubTransparencia', 40);
 }
-(function reparaMaquetaDeFabrica() {
-  const toca = composicionDeLaPantalla();
-  const cols = toca === 'uw' ? 17 : 13;
-  if (COLS_MAESTRA === cols) return;            // ya está en el ancho que toca
-  if (huellaDeFabrica(widgets) === null) return; // compuesta a mano: intocable
-  store.set('naviris.widgets.pre-reparacion', widgets);
-  const fab = DEFAULT_WIDGETS();
-  const porId = new Map(widgets.map((w) => [w.id, w]));
-  widgets = fab.map((f) => {
-    const viejo = porId.get(f.id);
-    if (!viejo) return f;
-    // Se conserva TODO lo que sea contenido del usuario (la imagen que haya
-    // elegido, por ejemplo); solo se rehace la geometría.
-    viejo.geo = viejo.geo || {};
-    viejo.geo.m = Object.assign({}, f.geo[toca]);
-    viejo.col = viejo.geo.m.col; viejo.row = viejo.geo.m.row;
-    viejo.w = viejo.geo.m.w; viejo.h = viejo.geo.m.h;
-    return viejo;
-  });
-  // La imagen retirada solo se queda si el usuario le puso una suya; con la
-  // del tema es pura decoración descolocada y se va.
-  const suelta = porId.get(IMG_RETIRADA);
-  if (suelta && suelta.img && !suelta.slot) widgets.push(suelta);
-  COLS_MAESTRA = cols; FILAS_MAESTRA = 7;
-  store.set('naviris.maqueta', { cols: COLS_MAESTRA, filas: FILAS_MAESTRA });
-  store.set('naviris.widgets', widgets);
-})();
+fabrica = hubEscala.huellaDeFabrica(widgets);
+if (fabrica) { COLS_MAESTRA = hubEscala.COLS[fabrica]; FILAS_MAESTRA = hubEscala.FILAS; }

@@ -1011,6 +1011,10 @@ function idiomasLista() {
    - hints: para rehacer navigator.userAgentData (ver UA_CH).
    - idiomas: la lista pelada (idiomasLista).
    - passkeys: con el ajuste puesto, la página no ve autenticador de plataforma.
+   - gesto: la persona acaba de tocar esta pestaña, así que a esta página ha
+     llegado porque quería. Microsoft pide la clave de paso en la página
+     SIGUIENTE a la del botón, nada más cargar, y ahí el navegador ya no ve
+     ningún gesto (ver las passkeys en webview-preload.js).
    - permisos: el estado REAL de cada permiso para el sitio que pregunta:
      'allow', 'block' o 'prompt' si aún no se ha decidido. Hace falta porque
      setPermissionCheckHandler de Electron solo sabe decir sí o no, y al
@@ -1032,6 +1036,8 @@ function idiomasLista() {
      otra llamada síncrona ('yt-adblock-on') en cada documento de YouTube.
    - genericos: si el preload tiene que juntar clases e ids para el ocultado
      genérico ('adblock:genericos', más abajo). */
+const gestosDe = new WeakMap();   // webContents -> sus gestos (los apunta ventanasDe)
+const GESTO_VALE = 15000;
 ipcMain.on('preload:arranque', (e, permisos) => {
   let origen = '';
   let url = '';
@@ -1044,7 +1050,8 @@ ipcMain.on('preload:arranque', (e, permisos) => {
   }
   const bloqueo = !!settings.adblockEnabled && /^https?:/i.test(url) && !isWhitelisted(url, e.sender.session);
   const { scriptlets, genericos } = bloqueo ? braveAdblock.arranqueDe(url) : { scriptlets: '', genericos: false };
-  e.returnValue = { hints: UA_CH, idiomas: idiomasLista(), passkeys: !!settings.blockPasskeys, permisos: estados, bloqueo, scriptlets, genericos };
+  const gesto = !!url && !e.senderFrame.parent && gestosDe.get(e.sender)?.hace() < GESTO_VALE;
+  e.returnValue = { hints: UA_CH, idiomas: idiomasLista(), passkeys: !!settings.blockPasskeys, gesto, permisos: estados, bloqueo, scriptlets, genericos };
 });
 
 /* Ocultado genérico por clase e id (ver genericosPara en adblock.js). El
@@ -2631,7 +2638,7 @@ function zonaUtil(host, punto) {
   return (win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()).workArea;
 }
 function ventanasDe(contents, host, pestana = contents.id) {
-  const gestos = emergentes.creaGestos();
+  const gestos = emergentes.creaGestos(); gestosDe.set(contents, gestos);
   // 'input-event' no ve lo que cae en un iframe de otro sitio (medido): el ratón y
   // el teclado de todos los marcos llegan por los 'before-…'; los toques, por el primero.
   const apunta = (_e, ev) => gestos.apunta(ev);

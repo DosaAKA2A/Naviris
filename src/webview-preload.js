@@ -490,7 +490,7 @@ function videoTapadoPorEnlace(e) {
 try {
   if (ARRANQUE.passkeys) {
     contextBridge.executeInMainWorld({
-      func: function () {
+      func: function (traeGesto) {
         try {
           var P = window.PublicKeyCredential; if (!P) return;
           var no = function () { return Promise.resolve(false); };
@@ -501,19 +501,25 @@ try {
              clave de paso de x.com por su cuenta, a menudo desde una pestaña
              de fondo, y el cuadro de Windows Hello salía una y otra vez encima
              de lo que estuvieras viendo (Dosa, 2026-12-15, «me tiene harto»).
-             Justo después de un clic o una tecla en la página sigue pasando:
-             así entran Outlook y las webs donde eliges «Iniciar sesión con
-             clave de paso». */
+             Justo después de un clic o una tecla en la página sigue pasando.
+             Y UNA vez al cargar, si a la página has llegado tocando la
+             anterior: Microsoft (Outlook) no la pide donde eliges «cara,
+             huella o PIN», sino en la página siguiente, y sin esto se quedaba
+             fuera (Dosa, 2026-12-25). X no: es la que la pedía sola. */
           var C = window.CredentialsContainer && window.CredentialsContainer.prototype;
           if (C && typeof C.get === 'function') {
             C.get = new Proxy(C.get, { apply: function (f, esto, args) {
               var o = args[0], ua = navigator.userActivation;
-              if (o && o.publicKey && !(ua && ua.isActive)) return Promise.reject(new DOMException('La página pidió una clave de paso sin que el usuario hiciera nada.', 'NotAllowedError'));
+              if (o && o.publicKey && !(ua && ua.isActive)) {
+                if (!traeGesto || o.mediation === 'conditional' || performance.now() > 15000) return Promise.reject(new DOMException('La página pidió una clave de paso sin que el usuario hiciera nada.', 'NotAllowedError'));
+                traeGesto = false;
+              }
               return Reflect.apply(f, esto, args);
             } });
           }
         } catch (e) { /* nada */ }
-      }
+      },
+      args: [!!ARRANQUE.gesto && !/(^|\.)(x|twitter)\.com$/.test(location.hostname)]
     });
   }
 } catch (e) { /* nada */ }

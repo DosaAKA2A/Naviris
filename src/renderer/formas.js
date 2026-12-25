@@ -78,7 +78,7 @@
 
   /* ===== autenticador: huella grabada en el cristal al estar bloqueado, lista al abrir ===== */
   const crestas = Array.from({ length: 15 }, (_, i) => { const r = 6 + i * 9.2, h = r * 1.22, k = (x) => (Math.sin(i * 12.9898 + x * 78.233) * 43758.5453 % 1 + 1) % 1; return `<path d="M${-r} ${150 - i * 3}C${-r} 90 ${-r - 2} 40 ${-r} 0A${r} ${h} 0 0 1 ${r} 0C${r + 3} 50 ${r + 1} 95 ${r - 12} 160" pathLength="100" stroke-dasharray="${(14 + k(1) * 22).toFixed(1)} 2.6 ${(20 + k(2) * 24).toFixed(1)} 2.6 ${(9 + k(3) * 12).toFixed(1)} 2.6 100" stroke-dashoffset="${(-k(4) * 6).toFixed(1)}"/>`; }).join('');
-  const huella = `<svg class="hu-g" width="${W}" height="${C}" aria-hidden="true"><defs><radialGradient id="hgm" gradientUnits="userSpaceOnUse" cx="236" cy="72" r="132"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="hgk" maskUnits="userSpaceOnUse" x="-60" y="-60" width="440" height="270"><rect x="-60" y="-60" width="440" height="270" fill="url(#hgm)"/></mask></defs><g mask="url(#hgk)"><g transform="translate(236 70) rotate(16)">${crestas}</g></g></svg>`;
+  const huella = `<svg class="hu-g" width="${W}" height="${C}" aria-hidden="true"><defs><radialGradient id="hgm" gradientUnits="userSpaceOnUse" cx="236" cy="72" r="132"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="hgk" maskUnits="userSpaceOnUse" x="-60" y="-60" width="440" height="430"><rect x="-60" y="-60" width="440" height="430" fill="url(#hgm)"/></mask></defs><g mask="url(#hgk)"><g transform="translate(236 70) rotate(16)">${crestas}</g></g></svg>`;
   const parte = (t) => t.replace(/(\d{3})(?=\d)/, '$1 ');
   window.renderAuthW = function (body) {
     const api = window.navirisApp; clearInterval(authTimer); body.classList.add('hu');
@@ -87,7 +87,7 @@
       const e = await api.totpAvailable(), r = e.encryption && e.count && e.unlocked ? await api.totpCodes() : null, items = r && r.ok ? r.items : null; body.classList.toggle('entra', entra === true);
       if (!items) {
         // cerrado, vacío o sin el cifrado del sistema: la misma huella, y todo el widget es el botón
-        const [tit, sub, que] = !e.encryption ? ['No disponible', 'Falta el cifrado del sistema'] : !e.count ? ['Sin cuentas', 'Toca para añadir una', 'Añadir una cuenta al autenticador'] : [`${e.count} ${e.count === 1 ? 'cuenta' : 'cuentas'}`, 'Toca para abrir', 'Desbloquear el autenticador'];
+        const [tit, sub, que] = !e.encryption ? ['No disponible', 'Falta el cifrado del sistema'] : !e.count ? ['Sin cuentas', 'Toca para añadir', 'Añadir una cuenta al autenticador'] : [`${e.count} ${e.count === 1 ? 'cuenta' : 'cuentas'}`, 'Toca para abrir', 'Desbloquear el autenticador'];
         body.innerHTML = huella + `<p class="hu-tt">Autenticador</p><p class="hu-gr"><b>${tit}</b><span>${sub}</span></p>${que ? `<button class="hu-ab" aria-label="${que}"></button>` : ''}`;
         if (que) body.querySelector('.hu-ab').onclick = async (ev) => { ev.stopPropagation(); if (editando()) return; if (!e.count) { pideAlta(pinta); return; } if ((await api.totpUnlock()).ok) pinta(true); else toast('No se pudo verificar tu identidad'); };
         return;

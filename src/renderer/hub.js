@@ -49,6 +49,7 @@ function remideListas() {
 }
 function renderHub() {
   if (IS_TOR) { pintaTor(); return; }   // ahí no hay widgets: pedirían cosas por fuera de Tor
+  miraFabrica();
   renderDock();
   els.widgetGrid.innerHTML = '';
   // Las pastillas de la esquina DUPLICAN widgets: con el widget presente en el
@@ -99,6 +100,7 @@ function renderHub() {
     // UNA sola maqueta: geo.m. Ya no hay membresia por forma de ventana, así
     // que ningun widget puede "no pertenecer" y desaparecer.
     const g = w.geo && w.geo.m;
+    if (!g && fabrica) continue;   // en esta medida de la de fábrica no sale
     if (g) { w.col = g.col; w.row = g.row; w.w = g.w; w.h = g.h; }
     const aj = ajus.get(w.id);   // ajuste de los accesos: vive solo en esta pintada
     if (aj) { w.row = aj.row; w.h = aj.h; }

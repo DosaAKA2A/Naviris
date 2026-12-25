@@ -2,6 +2,12 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.14 · dev · 25 de diciembre de 2026
+
+- **Outlook y las demás webs de Microsoft**: vuelves a poder entrar con la cara, la huella o el PIN. Fallaba con «Bloquear claves de acceso» puesto, que es como viene Naviris.
+- **Inicio de fábrica nuevo**: los widgets van a los lados, el buscador arriba en el centro y el medio queda libre para el fondo. Se adapta a la ventana: en pantallas anchas se abre más, y en ventanas pequeñas quita la música y las notas para que todo se lea.
+- **Tu inicio no cambia** si ya lo habías montado a tu gusto. El nuevo lo estrena quien tenía el de fábrica tal como venía.
+
 ## 3.0.2-dev.13 · dev · 24 de diciembre de 2026
 
 - **Widgets del inicio**: el de la cuenta reparte bien su espacio y ya no se le sale el texto, y el pulso de la CPU llena el círculo, a juego con el de la RAM.

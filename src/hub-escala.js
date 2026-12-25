@@ -134,7 +134,50 @@
   // Celdas que suma un arrastre de `delta` px de pantalla (asas de tamaño).
   const celdasDe = (delta, s) => Math.round(delta / (s * PASO));
 
-  const api = { CELDA, GAP, PASO, SUELO, SUELO_EDICION, tam, cajaOcupada, encuadre, celdaEn, celdasDe };
+  /* ===== LA COMPOSICIÓN DE FÁBRICA (2026-12-25) =====
+     La que eligió Dosa: una columna a cada lado, el buscador arriba en el centro y el medio libre para el
+     fondo. Es UNA idea en cuatro medidas y el inicio pone la que se lee bien en el hueco que haya:
+     uw (21:9, 17 columnas), std (16:9), lap (portátiles y la ventana de 1280×800 con la que abre Naviris) y mini.
+     Cada línea: id, tipo, forma y [columna, fila, ancho, alto] en uw, std, lap y mini; null, ahí no sale. */
+  const FILAS = 7, COLS = { uw: 17, std: 13, lap: 13, mini: 13 }, MEDIDAS = Object.keys(COLS);
+  const FABRICA = [
+    ['wse', 'search', 'redondo', [7, 2, 5, 1], [5, 2, 5, 1], [6, 2, 3, 1], [6, 3, 3, 1]],
+    ['wwx', 'weather', 'diagonal', [1, 2, 2, 1], [1, 2, 2, 1], [3, 2, 2, 1], [4, 3, 2, 1]],
+    ['wcal', 'calendar', 'puntos', [1, 3, 2, 2], [1, 3, 2, 2], [3, 3, 2, 2], [4, 4, 2, 2]],
+    ['wsp', 'spotify', 'portada', [1, 5, 2, 2], [1, 5, 2, 2], null, null],
+    ['wdl', 'descargas', 'liquido', [1, 7, 2, 1], [1, 7, 2, 1], [3, 5, 2, 1], null],
+    ['wus', 'user', 'circulo', [16, 2, 2, 1], [12, 2, 2, 1], [10, 2, 2, 1], [9, 3, 2, 1]],
+    ['wau', 'auth', null, [16, 3, 2, 1], [12, 3, 2, 1], [10, 3, 2, 1], [9, 4, 2, 1]],
+    ['wmon', 'monitor', 'liquido', [16, 4, 2, 1], [12, 4, 2, 1], [10, 4, 2, 1], [9, 5, 2, 1]],
+    ['wnt', 'notes', 'esquina', [16, 5, 2, 2], [12, 5, 2, 2], null, null],
+    ['wwl', 'wallet', 'siempre', [16, 7, 2, 1], [12, 7, 2, 1], [10, 5, 2, 1], null]
+  ];
+  const geoEn = (f, k) => { const g = f[3 + MEDIDAS.indexOf(k)]; return g ? { col: g[0], row: g[1], w: g[2], h: g[3] } : null; };
+  const deFabrica = (k) => FABRICA.map((f) => { const m = geoEn(f, k); return { id: f[0], type: f[1], ...(f[2] ? { forma: f[2] } : {}), geo: m ? { m } : {} }; });
+
+  // La medida que toca en un hueco { hub, inf, esquina }: la más completa que quepa a un tamaño legible. La de
+  // 17 columnas, solo si no obliga a encoger más que la de 13.
+  function medidaDeFabrica(hueco) {
+    const ve = (k) => encuadre({ ...hueco, cols: COLS[k], filas: FILAS, caja: cajaOcupada(FABRICA.map((f) => geoEn(f, k))) });
+    const uw = ve('uw');
+    if (uw.modo === 'maqueta' && uw.s > ve('std').s - 1e-6) return 'uw';
+    return ['std', 'lap', 'mini'].find((k) => ve(k).modo === 'maqueta') || 'mini';
+  }
+  // ¿Sigue tal cual? Qué medida lleva puesta, o null si alguien movió, estiró, quitó o añadió algo.
+  const igual = (a, b) => (a && b ? ['col', 'row', 'w', 'h'].every((p) => a[p] === b[p]) : !a && !b);
+  function huellaDeFabrica(lista) {
+    if (!Array.isArray(lista) || lista.length !== FABRICA.length) return null;
+    const de = new Map(lista.map((w) => [w && w.id, w && w.geo && w.geo.m]));
+    return MEDIDAS.find((k) => FABRICA.every((f) => de.has(f[0]) && igual(de.get(f[0]), geoEn(f, k)))) || null;
+  }
+  // La de antes (de la 2.8.1 a la 3.0.2-dev.13) sin tocar: ocho widgets juntos; en 21:9, dos columnas más allá.
+  const ANTERIOR = { wse: [4, 3, 3, 1], wck: [7, 3, 2, 1], wwx: [9, 3, 1, 1], wxt: [4, 4, 2, 2], wmon: [6, 4, 2, 1], wdl: [8, 4, 2, 1], wnt: [6, 5, 2, 1], wcl: [8, 5, 2, 1] };
+  const eraDeFabrica = (lista) => Array.isArray(lista) && lista.length === 8 && [0, 2].some((dx) => lista.every((w) => {
+    const a = w && !w.forma && ANTERIOR[w.id];
+    return !!a && igual(w.geo && w.geo.m, { col: a[0] + dx, row: a[1], w: a[2], h: a[3] });
+  }));
+
+  const api = { CELDA, GAP, PASO, SUELO, SUELO_EDICION, FILAS, COLS, MEDIDAS, tam, cajaOcupada, encuadre, celdaEn, celdasDe, deFabrica, medidaDeFabrica, huellaDeFabrica, eraDeFabrica };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.hubEscala = api;
 })(typeof window !== 'undefined' ? window : globalThis);
