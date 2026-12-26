@@ -2,6 +2,10 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
+## 3.0.2-dev.18 · dev · 26 de diciembre de 2026
+
+- **Si Naviris se queda congelado por la tarjeta gráfica, se recupera solo** en unos 10 segundos, sin cerrar nada: las pestañas siguen y el video continúa. Antes la ventana podía quedarse parada más de un minuto, o hasta que la cerraras.
+
 ## 3.0.2-dev.17 · dev · 26 de diciembre de 2026
 
 - **Puntos y drops de Twitch**: Twitch rechazaba a Naviris, así que los cofres no se cobraban aunque AutoClaim dijera que sí, y la página de campañas de drops salía vacía. Desde el cambio de motor de noviembre, Naviris se identificaba con los datos del motor anterior. Ya lo hace con los suyos y Twitch vuelve a aceptarlo.

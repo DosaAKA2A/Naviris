@@ -1848,6 +1848,8 @@ app.on('second-instance', (_e, _argv, _cwd, datos) => {
   else if (vpn && vpn.tapa(win)) vpn.alFrente();
   else if (win.isVisible()) { if (win.isMinimized()) win.restore(); win.focus(); }
 });
+// Si la ventana se queda congelada porque se atasca la gráfica, se recupera sola (ver vigila-dibujo.js)
+app.whenReady().then(() => require('./vigila-dibujo').monta({ app, ipcMain, soloUI, winOf, powerMonitor: require('electron').powerMonitor, conGrafica: () => settings.hardwareAcceleration !== false, avisa: broadcast }));
 /* Enlace: el móvil y los demás ordenadores de la cuenta (ver enlace-escritorio.js) */
 let enlaceMontado = null;
 app.whenReady().then(() => {

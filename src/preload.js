@@ -224,6 +224,9 @@ contextBridge.exposeInMainWorld('navirisApp', {
   gmailFeed: () => ipcRenderer.invoke('gmail:feed'),
   lensImagen: (datos) => ipcRenderer.invoke('lens:imagen', datos),
   sysStats: () => ipcRenderer.invoke('sys:stats'),
+  // La ventana no se dibuja (renderer/dibujo.js) y, después, cómo ha vuelto
+  sinDibujar: () => ipcRenderer.send('ui:sin-dibujar'),
+  onDibujoVuelve: (cb) => ipcRenderer.on('dibujo:vuelve', (_e, d) => cb(d)),
   tendenciasMundiales: () => ipcRenderer.invoke('tendencias:mundiales'),
   pip: (wcId, que, valor) => ipcRenderer.invoke('pip:accion', wcId, que, valor),
   perfTabs: (lista) => ipcRenderer.invoke('perf:tabs', lista),
