@@ -4,7 +4,8 @@ Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las
 
 ## 3.0.2-dev.18 · dev · 26 de diciembre de 2026
 
-- **Si Naviris se queda congelado por la tarjeta gráfica, se recupera solo** en unos 10 segundos, sin cerrar nada: las pestañas siguen y el video continúa. Antes la ventana podía quedarse parada más de un minuto, o hasta que la cerraras.
+- **Si Naviris se queda congelado por la tarjeta gráfica, se recupera solo** en unos 10 segundos, sin cerrar nada ni perder pestañas. Antes la ventana podía quedarse parada más de un minuto, o hasta que la cerraras.
+- **AutoClaim no se queda en un error de Twitch**: si el reproductor falla y pide recargarlo, lo hace él.
 
 ## 3.0.2-dev.17 · dev · 26 de diciembre de 2026
 

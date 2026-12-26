@@ -1345,9 +1345,26 @@ if (/(^|\.)twitch\.tv$/.test(location.hostname)) {
     const b = vez > 1 && document.querySelector('[data-a-target="player-play-pause-button"][data-a-player-state="paused"]');
     if (b) b.click(); else v.play().catch(function () { /* nada */ });
   }
+  /* El reproductor a veces se rinde («Error #3000. Haz clic aquí para recargar el reproductor») y se queda así: con
+     AutoClaim no hay nadie para pulsarlo. Sale, por ejemplo, al reiniciarse la gráfica (2026-12-26, vigila-dibujo.js).
+     Se pulsa su botón y, si a la tercera sigue igual o es de los que no traen botón (#4000), se pide a la interfaz que
+     recargue la página. El aviso de contenido para adultos sale en el mismo sitio pero sin número de error: ese lo
+     tiene que aceptar una persona. */
+  let rendido = 0, otraVezEn = 0;
+  function recargaReproductor() {
+    const g = document.querySelector('[data-a-target="player-overlay-content-gate"]');
+    if (!g || !/#\d{4}/.test(g.textContent || '')) return false;
+    if (Date.now() < otraVezEn) return true;
+    otraVezEn = Date.now() + 15000;
+    const b = ((g.closest && g.closest('.content-overlay-gate')) || g).querySelector('button');
+    if (b && ++rendido <= 3) b.click(); else ipcRenderer.sendToHost('naviris-twitch', { type: 'atascado' });
+    return true;
+  }
   function keepAlive() {
     try {
+      if (recargaReproductor()) return;
       var v = document.querySelector('video');
+      if (v && !v.paused && v.videoHeight) rendido = 0;
       // Solo de fondo: si lo está viendo y lo pausa, se queda en pausa.
       if (v && v.paused && deFondo) reanuda(v, ++parado); else parado = 0;
       document.querySelectorAll('button').forEach(function (el) {

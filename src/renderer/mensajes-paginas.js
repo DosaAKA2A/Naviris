@@ -55,6 +55,12 @@ function reclamoRechazado(tab) {
   tab.claimRechazado = true; updateLootUI();
   toast('Twitch no ha dejado cobrar los puntos en ' + canalClaim(tab));
 }
+// El reproductor de Twitch se ha quedado en un error del que no sale: se recarga la página, como mucho cada 5 minutos.
+function claimRecarga(tab) {
+  if (!tab.autoLoot || Date.now() - (tab.claimRecargada || 0) < 5 * 60000) return;
+  tab.claimRecargada = Date.now();
+  try { tab.webview.reload(); } catch { /* aún sin cargar */ }
+}
 let dropsAvisados = false;
 function dropsRechazados(cuenta) {
   vezDrops.set(cuenta, Date.now() + 10 * 60000);   // insistir cada 45 s no lo arregla
@@ -151,6 +157,7 @@ async function onWebviewMessage(wv, e) {
     if (data.type === 'drops-pending') ensureDropClaimer(tab);
     else if (data.type === 'claim') { if (data.kind !== 'drop' || !dropRepetido(tab.id, particionDeTab(tab))) apuntaReclamo(tab, data); }
     else if (data.type === 'rechazado') reclamoRechazado(tab);
+    else if (data.type === 'atascado') claimRecarga(tab);
     // Ha subido la calidad a mano en Twitch: lo está viendo.
     else if (data.type === 'viendo' && tab.autoLoot && tab.lowRes) { enModoClaim(tab, 'viendo'); toast('AutoClaim: ya no toca tu calidad ni tu sonido'); }
     return;
