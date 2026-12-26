@@ -56,7 +56,7 @@ test('AutoClaim en un canal de Twitch', { timeout: 180000, skip: SALTA }, async 
 
   // Cofre de puntos: un clic, un reclamo, con el saldo de puntos (no el de Bits)
   await web.evalua('window.__ponCofre()');
-  await hasta(async () => (await reclamos()) === 1, 5000);
+  await hasta(async () => (await reclamos()) === 1, 9000);
   await espera(2500);
   assert.strictEqual(await registro('cofre'), 1);
   assert.strictEqual(await reclamos(), 1);
@@ -67,7 +67,7 @@ test('AutoClaim en un canal de Twitch', { timeout: 180000, skip: SALTA }, async 
 
   // Drop: el botón se queda en pantalla y aun así se pulsa y se cuenta una vez
   await web.evalua('window.__ponDrop()');
-  await hasta(async () => (await reclamos()) === 2, 5000);
+  await hasta(async () => (await reclamos()) === 2, 9000);
   for (let i = 0; i < 3; i++) { await web.evalua('window.__toca()'); await espera(1200); }
   assert.strictEqual(await registro('drop'), 1);
   assert.strictEqual(await reclamos(), 2);
@@ -83,7 +83,7 @@ test('AutoClaim en un canal de Twitch', { timeout: 180000, skip: SALTA }, async 
   await hasta(() => web.evalua('document.readyState === "complete" && typeof window.__ponCofre === "function" && window.__registro.length === 0'), 15000);
   await espera(1000);
   await web.evalua('window.__ponCofre()');
-  await hasta(async () => (await reclamos()) === 3, 6000);
+  await hasta(async () => (await reclamos()) === 3, 10000);
 
   // «Lo estoy viendo» con el AutoClaim en marcha: vuelven la calidad y el sonido, y sigue reclamando
   await nav.ui.evalua('toggleLootPanel(true), 1');
@@ -255,7 +255,7 @@ test('dos directos a la vez: reclaman los dos sin estorbarse, y el panel dice cu
   });
 });
 
-test('un drop con dos canales de la misma cuenta: lo reclama una sola página oculta y se cuenta una vez', { timeout: 200000, skip: !!process.env.NAVIRIS_EXE && 'el gancho de Electron (-r) solo entra con el código, no con el programa compilado' }, async (t) => {
+test('un drop con dos canales de la misma cuenta: lo reclama una sola página oculta y se cuenta una vez', { timeout: 300000, skip: !!process.env.NAVIRIS_EXE && 'el gancho de Electron (-r) solo entra con el código, no con el programa compilado' }, async (t) => {
   const nav = await arranca([], ['-r', path.join(__dirname, 'drops-falsos.js')]); t.after(() => nav.cierra());
   const abre = async (n) => { const w = await nav.abre(CANAL + n, []); assert.strictEqual(await w.evalua('typeof window.__ponDrop'), 'function'); return w; };   // la sirve el gancho
   const a = await abre('-a');
@@ -276,8 +276,23 @@ test('un drop con dos canales de la misma cuenta: lo reclama una sola página oc
   // El aviso del siguiente sale en los dos directos y cada página pulsa el suyo: es un drop, no dos
   await a.evalua('window.__ponDrop()'); await b.evalua('window.__ponDrop()');
   for (const x of [a, b]) await hasta(() => x.evalua('window.__registro.filter((y) => y === "drop").length === 1'), 12000);
-  await espera(1500);
+  await espera(6000);
   assert.strictEqual(await cuenta(), 2);
+
+  // Lo que Twitch rechaza no se cuenta como cobrado, y se dice (en la cuenta de Dosa los rechazaba todos)
+  const aviso = () => nav.ui.evalua('els.toast.classList.contains("show") ? els.toast.textContent : ""');
+  await api('pon?rechaza=1'); await b.evalua('window.__ponCofre()');
+  await hasta(async () => /no ha dejado cobrar los puntos en naviris-prueba-b/.test(await aviso()), 20000);
+  await nav.ui.evalua('toggleLootPanel(true), 1');
+  assert.match(await nav.ui.evalua('els.lootBody.textContent'), /Twitch no ha dejado cobrar los últimos puntos en naviris-prueba-b/);
+  await nav.ui.evalua('vezDrops.clear(), 1'); await api('pon?drop=Escudo');
+  await hasta(async () => /no ha dejado reclamar un drop.*Abrir inventario/.test(await aviso()), 70000);
+  assert.deepStrictEqual([await cuenta(), (await api('estado')).reclamados], [2, ['Casco de prueba']]);
+  // Y cuando vuelve a aceptarlos, se cuenta y se quita el aviso
+  await api('pon?rechaza=0&drop='); await espera(3000); await b.evalua('window.__ponCofre()');
+  await hasta(async () => (await cuenta()) === 3, 20000);
+  assert.doesNotMatch(await nav.ui.evalua('els.lootBody.textContent'), /no ha dejado/);
+  assert.strictEqual(await nav.ui.evalua('loot[0].balance'), 1300, 'el saldo que dice Twitch');
 });
 
 test('AutoClaim devuelve TU calidad, también tras los anuncios y con cambios rápidos', { timeout: 280000, skip: SALTA }, async (t) => {

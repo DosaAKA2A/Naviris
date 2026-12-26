@@ -41,12 +41,26 @@ function refreshAgentBadge() {
 // contador del preload, que volvía a cero al recargar la página y se comía los
 // drops que reclama el webview oculto.
 function apuntaReclamo(tab, d) {
+  tab.claimRechazado = false;
   // Con dos canales de la misma cuenta no se sabe cuál ha dado el drop: al historial va sin canal.
   const dudoso = d.kind === 'drop' && sesionesClaim().some((t) => t !== tab && particionDeTab(t) === particionDeTab(tab));
   const seg = dudoso ? '' : canalEnUrl(tab.url);
   tab.twitchClaims = (tab.twitchClaims || 0) + 1; renderTabs();
   recordLoot(d.kind, 'twitch.tv' + (seg ? '/' + seg : ''), { name: d.name, balance: d.balance });
   toast(d.kind === 'drop' ? (d.name ? 'Drop reclamado: ' + d.name : 'Drop de Twitch reclamado') : `Puntos reclamados en ${canalClaim(tab)} (${tab.twitchClaims})`);
+}
+// Twitch no ha dejado cobrarlo: no se cuenta, y se dice una vez (y en su panel, mientras siga así).
+function reclamoRechazado(tab) {
+  if (tab.claimRechazado) return;
+  tab.claimRechazado = true; updateLootUI();
+  toast('Twitch no ha dejado cobrar los puntos en ' + canalClaim(tab));
+}
+let dropsAvisados = false;
+function dropsRechazados(cuenta) {
+  vezDrops.set(cuenta, Date.now() + 10 * 60000);   // insistir cada 45 s no lo arregla
+  if (dropsAvisados) return;
+  dropsAvisados = true;
+  toast('Twitch no ha dejado reclamar un drop. Prueba a hacerlo tú', { label: 'Abrir inventario', alPulsar: () => createTab('https://www.twitch.tv/drops/inventory') });
 }
 /* El aviso de un drop es de la cuenta: con dos directos abiertos sale en los dos y cada página pulsa el suyo.
    Se cuenta una vez. `de`: la pestaña que lo reclamó, o «inventario» si fue la página oculta. */
@@ -79,7 +93,7 @@ function ensureDropClaimer(sourceTab) {
     if (ev.channel !== 'naviris-twitch') return;
     const d = (ev.args && ev.args[0]) || {};
     if (d.type === 'claim' && d.kind === 'drop') { ultimoDrop = { de: 'inventario', cuenta, t: Date.now() }; apuntaReclamo(sourceTab, d); }
-    else if (d.type === 'claim-done') cleanup();
+    else if (d.type === 'claim-done') { cleanup(); if (d.quedan) dropsRechazados(cuenta); }
   });
   els.content.appendChild(wv);
 }
@@ -136,6 +150,7 @@ async function onWebviewMessage(wv, e) {
     // Hay drops ganados sin reclamar: abre el webview oculto que los reclama sin cortar el farmeo.
     if (data.type === 'drops-pending') ensureDropClaimer(tab);
     else if (data.type === 'claim') { if (data.kind !== 'drop' || !dropRepetido(tab.id, particionDeTab(tab))) apuntaReclamo(tab, data); }
+    else if (data.type === 'rechazado') reclamoRechazado(tab);
     // Ha subido la calidad a mano en Twitch: lo está viendo.
     else if (data.type === 'viendo' && tab.autoLoot && tab.lowRes) { enModoClaim(tab, 'viendo'); toast('AutoClaim: ya no toca tu calidad ni tu sonido'); }
     return;

@@ -105,7 +105,9 @@ function pintaLootPanel() {
       if (twitch) body.appendChild(lootLabel(repite ? 'PASARLO A ESTA PESTAÑA' : ss.length ? 'ACTIVAR TAMBIÉN EN ESTE CANAL' : 'ACTIVAR EN ESTE CANAL'));
       body.appendChild(selectorModoClaim(null, twitch));
     }
-    const nota = ss.length > 1 || (ss.length && twitch && !aqui && !repite) ? 'Los drops avanzan en un canal a la vez, y Twitch puede no dar puntos en los dos.'
+    const mal = ss.find((s) => s.claimRechazado);
+    const nota = mal ? 'Twitch no ha dejado cobrar los últimos puntos en ' + canalClaim(mal) + '. Recarga su pestaña y, si sigue igual, cóbralos a mano.'
+      : ss.length > 1 || (ss.length && twitch && !aqui && !repite) ? 'Los puntos cuentan en los dos canales. Los drops, en uno a la vez.'
       : ss.length ? '' : twitch ? 'Reclama los puntos y los drops por ti.' : 'Abre un canal de Twitch para activarlo.';
     if (nota) { const hint = document.createElement('div'); hint.className = 'loot-hint'; hint.textContent = nota; body.appendChild(hint); }
   } else {
@@ -178,9 +180,9 @@ const MODOS_CLAIM = [
   ['viendo', 'eye', 'Lo estoy viendo', 'Con tu sonido y tu calidad']
 ];
 const tabALaVista = (t) => t.id === activeId || t.id === divId;
-/* Hasta DOS canales a la vez (Dosa, 2026-12-25): uno que ves y otro de fondo, o como quieras. Más no: según
-   la ayuda de Twitch los drops avanzan en un canal a la vez y con varios directos abiertos puede no contar
-   el tiempo de todos, así que un tercero solo gastaría. */
+/* Hasta DOS canales a la vez (Dosa, 2026-12-25): uno que ves y otro de fondo, o como quieras. Medido en su cuenta
+   el 2026-12-26: los dos suman puntos al ritmo normal y a los dos les sale el cofre. Los drops, según la ayuda de
+   Twitch, avanzan en un canal a la vez. */
 const MAX_CLAIM = 2;
 const sesionesClaim = () => tabs.filter((t) => t.autoLoot).sort((a, b) => (a.lootStart || 0) - (b.lootStart || 0));   // la que empezó antes, arriba
 // «(2) RTAinJapan - Twitch» -> «RTAinJapan»
@@ -206,7 +208,7 @@ function setAutoLoot(tab, on) {
   if (!tab || tab.kind !== 'web') return;
   tab.autoLoot = !!on;
   if (on) { if (!tab.lootStart) tab.lootStart = Date.now(); mandaClaim(tab); } // marca de inicio para el temporizador
-  else { tab.lowRes = false; tab.twitchClaims = 0; delete tab.lootStart; claimDevuelve(tab); }
+  else { tab.lowRes = false; tab.claimRechazado = false; tab.twitchClaims = 0; delete tab.lootStart; claimDevuelve(tab); }
   renderTabs(); updateLootUI();
 }
 function enModoClaim(tab, modo) {
@@ -246,7 +248,7 @@ function activateAutoLoot(tab, modo = 'fondo', enLugarDe = null) {
   if (!tab || tab.kind !== 'web') return;
   // El mismo canal en otra pestaña no suma: se pasa a esta con lo que llevaba.
   const repite = !tab.autoLoot && sesionesClaim().find((t) => mismoCanal(t, tab));
-  if (repite) { tab.twitchClaims = repite.twitchClaims; tab.lootStart = repite.lootStart; setAutoLoot(repite, false); }
+  if (repite) { tab.twitchClaims = repite.twitchClaims; tab.claimRechazado = repite.claimRechazado; tab.lootStart = repite.lootStart; setAutoLoot(repite, false); }
   if (enLugarDe && enLugarDe !== tab) setAutoLoot(enLugarDe, false);
   if (!cabeClaim(tab)) { toast('AutoClaim ya está en dos canales: apaga uno para activarlo aquí'); return; }
   tab.autoLoot = true;

@@ -1204,12 +1204,29 @@ if (/(^|\.)twitch\.tv$/.test(location.hostname)) {
     const b = botonCofre();
     if (!b) return;
     b.click(); lastPoints = Date.now();
-    ipcRenderer.sendToHost('naviris-twitch', { type: 'claim', kind: 'points', balance: saldoPuntos() });
+    confirmaCofre(canalDeRuta(), 1);
+  }
+  /* Pulsar no es cobrar: Twitch quita el cofre de la vista aunque luego lo rechace. En la cuenta de Dosa los
+     rechazaba todos (2026-12-26, ver marcas-navegador.js) y AutoClaim los contaba como buenos. Ahora se le
+     pregunta si sigue sin cobrar; si no se puede preguntar, se da por bueno. */
+  function confirmaCofre(canal, vez) {
+    setTimeout(function () {
+      puntosDelCanal(canal).catch(function () { return null; }).then(function (p) {
+        if (p && p.availableClaim && vez < 2) { confirmaCofre(canal, vez + 1); return; }
+        const mal = !!(p && p.availableClaim);
+        ipcRenderer.sendToHost('naviris-twitch', mal ? { type: 'rechazado', kind: 'points' } : { type: 'claim', kind: 'points', balance: p ? p.balance : saldoPuntos() });
+      });
+    }, 4000);
   }
   function reclamaDrops() {
     for (const el of botonesDeReclamo()) {
       pulsados.add(el); el.click();
-      ipcRenderer.sendToHost('naviris-twitch', { type: 'claim', kind: 'drop' });
+      // Si queda alguno sin reclamar, no se cuenta: lo intenta la página oculta (checkPendingDrops)
+      setTimeout(function () {
+        fetchInventory().then(function (r) { return porReclamar(r).length; }, function () { return 0; }).then(function (quedan) {
+          if (!quedan) ipcRenderer.sendToHost('naviris-twitch', { type: 'claim', kind: 'drop' });
+        });
+      }, 4000);
     }
   }
   // --- Detección de drops pendientes por la API de inventario de Twitch ---
@@ -1254,21 +1271,30 @@ if (/(^|\.)twitch\.tv$/.test(location.hostname)) {
       return res;
     });
   }
-  function countClaimable(res) {
+  // Los drops ganados que siguen sin reclamar: [{ id, nombre }]
+  function porReclamar(res) {
     var inv = res && res.data && res.data.currentUser && res.data.currentUser.inventory;
     var camps = (inv && inv.dropCampaignsInProgress) || [];
-    var n = 0;
+    var l = [];
     camps.forEach(function (c) { ((c && c.timeBasedDrops) || []).forEach(function (d) {
-      var s = d && d.self; if (s && s.dropInstanceID && !s.isClaimed) n++;
+      var s = d && d.self, premio = d && d.benefitEdges && d.benefitEdges[0] && d.benefitEdges[0].benefit;
+      if (s && s.dropInstanceID && !s.isClaimed) l.push({ id: s.dropInstanceID, nombre: String((premio && premio.name) || d.name || '').slice(0, 90) });
     }); });
-    return n;
+    return l;
+  }
+  function canalDeRuta() { var m = location.pathname.match(/^\/(?:moderator\/|popout\/|embed\/)?([a-z0-9_]+)/i); return m ? m[1].toLowerCase() : ''; }
+  // El saldo de un canal y si le queda un cofre por cobrar. Leer sí se puede sin el sello antirrobots.
+  function puntosDelCanal(canal) {
+    return gql({ query: 'query($c: String!) { channel(name: $c) { self { communityPoints { balance availableClaim { id } } } } }', variables: { c: canal } }).then(function (r) {
+      return (r && r.data && r.data.channel && r.data.channel.self && r.data.channel.self.communityPoints) || null;
+    });
   }
   // Detección: si hay drops pendientes, avisa al host para que abra el webview-claimer.
   function checkPendingDrops(force) {
     if (!force && Date.now() - lastDropCheck < 20000) return; // cada ~20s (antes 60s): recorta la espera del reclamo
     lastDropCheck = Date.now();
     fetchInventory().then(function (res) {
-      if (countClaimable(res) > 0 && Date.now() - lastPendingPing > 30000) {
+      if (porReclamar(res).length && Date.now() - lastPendingPing > 30000) {
         lastPendingPing = Date.now();
         ipcRenderer.sendToHost('naviris-twitch', { type: 'drops-pending' });
       }
@@ -1281,7 +1307,8 @@ if (/(^|\.)twitch\.tv$/.test(location.hostname)) {
   function runInventoryClaimer() {
     if (claimerRan) return; claimerRan = true;
     ipcRenderer.send('wv:sin-freno', true);   // oculto, pero tiene que trabajar
-    var tries = 0, clicked = 0;
+    var tries = 0, nombres = [], antes = null;
+    fetchInventory().then(function (r) { antes = porReclamar(r); }).catch(function () { /* se cuentan los pulsados */ });
     var iv = setInterval(function () {
       try {
         for (const el of botonesDeReclamo()) {
@@ -1294,12 +1321,20 @@ if (/(^|\.)twitch\.tv$/.test(location.hostname)) {
             var h = card && (card.querySelector('h3, h4, p[class*="bold" i], strong') || card.querySelector('p'));
             name = ((h && h.textContent) || '').replace(/\s+/g, ' ').trim().slice(0, 90);
           } catch (e) { /* nada */ }
-          el.click(); clicked++;
-          ipcRenderer.sendToHost('naviris-twitch', { type: 'claim', kind: 'drop', name: name });
+          el.click(); nombres.push(name);
         }
       } catch (e) { /* nada */ }
-      if (++tries >= 8) { clearInterval(iv); ipcRenderer.sendToHost('naviris-twitch', { type: 'claim-done', clicked: clicked }); }
+      if (++tries >= 8) { clearInterval(iv); acaba(); }
     }, 1500); // ~12s: la SPA de inventario tarda en pintar los botones
+    // Reclamados de verdad: los que estaban pendientes y ya no. Si no se puede preguntar, los pulsados.
+    function acaba() {
+      fetchInventory().then(porReclamar, function () { return null; }).then(function (quedan) {
+        var hechos = !nombres.length ? [] : quedan && antes ? antes.filter(function (a) { return !quedan.some(function (q) { return q.id === a.id; }); }).map(function (a, i) { return a.nombre || nombres[i] || ''; })
+          : nombres.slice(quedan ? quedan.length : 0);
+        hechos.forEach(function (name) { ipcRenderer.sendToHost('naviris-twitch', { type: 'claim', kind: 'drop', name: name }); });
+        ipcRenderer.sendToHost('naviris-twitch', { type: 'claim-done', quedan: quedan ? quedan.length : 0 });
+      });
+    }
   }
   ipcRenderer.on('naviris-claim-inventory', function () { runInventoryClaimer(); });
   // Mantiene el stream vivo en segundo plano: reanuda el vídeo y cierra el "¿sigues ahí?".

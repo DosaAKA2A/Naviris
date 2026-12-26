@@ -23,10 +23,12 @@ function twitch(dom) {
   p.avanza = (ms) => { ahora += ms; };
   p.reclamos = () => p.enviados.filter((m) => m.canal === 'naviris-twitch' && m.datos.type === 'claim').map((m) => JSON.parse(JSON.stringify(m.datos)));
   p.enciende = () => p.manejadores['naviris-autoloot']({}, { on: true, lowRes: false });
+  // Entre pulsar y contarlo hay una pregunta a Twitch: corre esa espera
+  p.confirma = async () => { for (let i = 0; i < 2; i++) { p.corre('timeout'); for (let j = 0; j < 4; j++) await new Promise(setImmediate); } };
   return p;
 }
 
-test('AutoClaim: pulsa el cofre una vez y avisa sin contador propio, con el saldo de puntos', () => {
+test('AutoClaim: pulsa el cofre una vez y avisa sin contador propio, con el saldo de puntos', async () => {
   const cofre = boton('');
   const dom = {
     '.community-points-summary': resumen(cofre),
@@ -35,12 +37,13 @@ test('AutoClaim: pulsa el cofre una vez y avisa sin contador propio, con el sald
   const p = twitch(dom);
   p.enciende();
   assert.strictEqual(cofre.clics, 1);
+  await p.confirma();
   assert.deepStrictEqual(p.reclamos(), [{ type: 'claim', kind: 'points', balance: 1250 }]);
   // El mismo cofre sigue ahí un momento: no se cuenta dos veces
-  p.avanza(2000); p.corre('interval');
+  p.avanza(2000); p.corre('interval'); await p.confirma();
   assert.strictEqual(p.reclamos().length, 1);
   // Pasados 5 s, un cofre nuevo sí
-  p.avanza(5000); p.corre('interval');
+  p.avanza(5000); p.corre('interval'); await p.confirma();
   assert.strictEqual(p.reclamos().length, 2);
   assert.ok(p.reclamos().every((r) => !('count' in r)), 'la cuenta la lleva la interfaz');
 });
@@ -52,19 +55,39 @@ test('AutoClaim: el cofre también se encuentra por su icono (.claimable-bonus__
   assert.strictEqual(cofre.clics, 1);
 });
 
-test('AutoClaim: el saldo ya no junta los Bits con los puntos y entiende las abreviaturas', () => {
+test('AutoClaim: el saldo ya no junta los Bits con los puntos y entiende las abreviaturas', async () => {
   const casos = [['1.250', 1250], ['980', 980], ['12,3 mil', 12300], ['1.2K', 1200], ['3,4 M', 3400000], ['', null]];
   for (const [texto, esperado] of casos) {
     const p = twitch({
       '.community-points-summary': resumen(boton('')),
       '[data-test-selector="copo-balance-string"]': { textContent: texto }
     });
-    p.enciende();
+    p.enciende(); await p.confirma();
     assert.strictEqual(p.reclamos()[0].balance, esperado, texto);
   }
 });
 
-test('AutoClaim: cada botón de drop se pulsa y se cuenta una sola vez', () => {
+// En la cuenta de Dosa Twitch los rechazaba todos (2026-12-26) y AutoClaim los contaba como cobrados.
+test('AutoClaim: un cofre solo se cuenta cuando Twitch dice que está cobrado', async () => {
+  const monta = (porCobrar) => {
+    const cofre = boton(''), p = twitch({ '.community-points-summary': resumen(cofre), '[data-test-selector="copo-balance-string"]': { textContent: '12,3 mil' } });
+    p.ctx.document.cookie = 'auth-token=abc123'; p.canales = [];
+    p.ctx.fetch = (_url, o) => { const q = JSON.parse(o.body); if (q.variables && q.variables.c) p.canales.push(q.variables.c); return Promise.resolve({ json: () => Promise.resolve({ data: { channel: { self: { communityPoints: { balance: 12345, availableClaim: porCobrar() } } } } }) }); };
+    p.rechazos = () => p.enviados.filter((m) => m.canal === 'naviris-twitch' && m.datos.type === 'rechazado').length;
+    p.enciende(); assert.strictEqual(cofre.clics, 1); assert.strictEqual(p.reclamos().length, 0, 'pulsar no es cobrar');
+    return p;
+  };
+  const bien = monta(() => null); await bien.confirma();
+  assert.deepStrictEqual(bien.reclamos(), [{ type: 'claim', kind: 'points', balance: 12345 }], 'con el saldo exacto, no el abreviado');
+  assert.deepStrictEqual([bien.canales, bien.rechazos()], [['canal'], 0]);
+  // Tarda un poco en apuntarlo: a la segunda ya está
+  let veces = 0; const lento = monta(() => (++veces < 2 ? { id: 'x' } : null)); await lento.confirma();
+  assert.deepStrictEqual([lento.reclamos().length, lento.rechazos()], [1, 0]);
+  const mal = monta(() => ({ id: 'x' })); await mal.confirma();
+  assert.deepStrictEqual([mal.reclamos().length, mal.rechazos()], [0, 1], 'sigue sin cobrar: no se cuenta y se avisa');
+});
+
+test('AutoClaim: cada botón de drop se pulsa y se cuenta una sola vez', async () => {
   const drop = boton('Reclamar ahora');
   const otros = [boton('Claim your channel points'), boton('Reclamar', { rect: { width: 0, height: 0 } }), boton('Seguir')];
   const p = twitch({ 'button, [role="button"]': [drop, ...otros] });
@@ -72,6 +95,7 @@ test('AutoClaim: cada botón de drop se pulsa y se cuenta una sola vez', () => {
   assert.strictEqual(drop.clics, 1);
   p.avanza(9000); p.corre('interval');
   p.avanza(9000); p.corre('interval');
+  await p.confirma();
   assert.strictEqual(drop.clics, 1, 'el botón que tarda en irse no se vuelve a pulsar');
   assert.deepStrictEqual(p.reclamos(), [{ type: 'claim', kind: 'drop' }]);
   assert.ok(otros.every((b) => b.clics === 0), 'ni "claim your channel points", ni invisibles, ni otros');

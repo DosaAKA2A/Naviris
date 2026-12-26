@@ -42,6 +42,7 @@ const firmas = require('./firmas'); // feed del actualizador y catálogo de addo
 const emergentes = require('./emergentes'); // ventanas emergentes solo con gesto (se prueba en test/)
 const archivosLocales = require('./archivos-locales'); // lo que puede cargar una página file:// (se prueba en test/)
 const peligros = require('./peligros'); // IP loggers, phishing y malware (se prueba en test/)
+const { marcasDe } = require('./marcas-navegador'); // las marcas de los client hints, según la versión de Chromium (se prueba en test/)
 const enlacesLimpios = require('./enlaces-limpios'); // quita los parámetros de rastreo (también lo usa el renderer; se prueba en test/)
 const { creaDownloadTo } = require('./descarga-binarios');
 const { creaFantasma, ventanaEn, sitioNueva } = require('./fantasma-pestana'); // la pestaña que se lleva en la mano
@@ -951,23 +952,12 @@ const UA_LIMPIO = UA_BRUTO.replace(/Chrome\/[\d.]+/, 'Chrome/' + VERSION_MAYOR +
    completa se quedaba en "Un momento…" pidiendo la casilla (zona-leros.com y
    scrapingcourse.com, 4 de 4); con esta línea pasa solo en 1,5-1,8 s (3 de 3). */
 app.userAgentFallback = UA_LIMPIO;
-const MARCA_RELLENO = 'Not/A)Brand';   // el mismo que ya usa Chromium aquí
+// marcas, marcasCompletas (cabeceras), lista y listaCompleta (lo que consume el preload para rehacer
+// navigator.userAgentData): siempre las de ESTA versión de Chromium.
 const UA_CH = {
+  ...marcasDe(VERSION_COMPLETA),
   versionCompleta: VERSION_COMPLETA,
   versionMayor: VERSION_MAYOR,
-  marcas: `"${MARCA_RELLENO}";v="99", "Chromium";v="${VERSION_MAYOR}", "Google Chrome";v="${VERSION_MAYOR}"`,
-  marcasCompletas: `"${MARCA_RELLENO}";v="99.0.0.0", "Chromium";v="${VERSION_COMPLETA}", "Google Chrome";v="${VERSION_COMPLETA}"`,
-  // Lo que consume el preload para rehacer navigator.userAgentData.
-  lista: [
-    { brand: MARCA_RELLENO, version: '99' },
-    { brand: 'Chromium', version: VERSION_MAYOR },
-    { brand: 'Google Chrome', version: VERSION_MAYOR }
-  ],
-  listaCompleta: [
-    { brand: MARCA_RELLENO, version: '99.0.0.0' },
-    { brand: 'Chromium', version: VERSION_COMPLETA },
-    { brand: 'Google Chrome', version: VERSION_COMPLETA }
-  ],
   // El valor de la cabecera lleva la plataforma entrecomillada.
   plataforma: process.platform === 'win32' ? '"Windows"'
     : process.platform === 'darwin' ? '"macOS"' : '"Linux"'
