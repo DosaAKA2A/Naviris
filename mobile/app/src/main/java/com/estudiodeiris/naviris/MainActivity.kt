@@ -201,7 +201,7 @@ class MainActivity : ConTema(), Avisos.Pantalla {
 
         refresco.setColorSchemeColors(marca())
         refresco.setProgressBackgroundColorSchemeColor(getColor(R.color.bg3))
-        refresco.setOnChildScrollUpCallback { _, _ -> tabs.isEmpty() || tab.sinTirar || web.scrollY > 0 || vistaCompleta != null }
+        refresco.setOnChildScrollUpCallback { _, _ -> tabs.isEmpty() || tab.sinTirar || web.scrollY > 0 || web.retieneGesto || vistaCompleta != null }
         refresco.setOnRefreshListener { recargar(); handler.postDelayed({ refresco.isRefreshing = false }, 700) }
 
         urlBar.setOnEditorActionListener { _, actionId, event ->
