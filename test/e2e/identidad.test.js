@@ -15,6 +15,7 @@ test('las marcas del navegador son las de su motor, en la página y en la cabece
   const url = `http://127.0.0.1:${servidor.address().port}/`;
   await nav.ui.evalua(`void createTab(${JSON.stringify(url)})`);
   const web = await conecta((await hasta(async () => (await lista()).find((x) => x.type === 'webview' && x.url === url))).webSocketDebuggerUrl);
+  await hasta(() => web.evalua('document.title === "marcas"'));   // antes de eso es el documento vacío, sin userAgentData
   const deMotor = JSON.parse(await nav.ui.evalua('JSON.stringify(navigator.userAgentData.brands)'));
   const dePagina = JSON.parse(await web.evalua('JSON.stringify(navigator.userAgentData.brands)'));
   const texto = (l) => l.map((m) => `"${m.brand}";v="${m.version}"`).join(', ');
