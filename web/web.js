@@ -43,6 +43,11 @@ const sitios = () => `<ul class="p sit" aria-label="Funciona en">${SITIOS.map(([
 const sala = () => `<div class="p pn p1" style="aspect-ratio:400/700"><div class="panel" data-w="400" style="width:400px;height:700px"><div class="wq"><div class="mar"><i class="re2 x">${ico('x-mark')}</i><div class="az"><span class="nom">${OJO}Watch Party</span><div><b class="cdg">KQ47ZM</b><span class="cop">${ico('copy')}Copiar</span></div></div></div>
   <div class="gen">${['Anfitrión', 'Invitado', 'Invitado'].map((r, i) => `<div>${cara(i)}${quien(i, 'b')}${r}</div>`).join('')}<div><i class="re2">${ico('plus')}</i><b>Invitar</b></div></div><div class="ops"><span>Play y pausa<b>Todos</b></span><span class="si">Cambiar video<b>Solo tú</b></span><em>Salir</em></div>
   <div class="cha">${dice(2, 'Buenas, ¿qué vemos hoy?')}${mio('Noche en calma')}${dice(1, '¿Listos? Yo ya tengo las palomitas')}${mio('Empezamos')}</div><div class="esr">Escribe a la sala<i class="re2 bla">${ico('send')}</i></div></div></div></div>`;
+// AutoClaim, «dos asientos»: cada canal es una cara en su sitio. Son las mismas caras de la sala (funciones.caras)
+const tra = d => `<svg viewBox="0 0 24 24">${d}</svg>`, PUNTA = tra('<path d="m6 9 6 6 6-6"/>'), AROS = '<path pathLength="100" d="M74 144A70 70 0 0 1 74 4"/><path pathLength="100" d="M74 144A70 70 0 0 0 74 4"/>';
+const VIENDO = tra('<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>') + 'Viéndolo', DEFONDO = tra('<path d="M20.98 12.49a9 9 0 1 1-9.47-9.47c.4-.02.62.46.4.8a6 6 0 0 0 8.27 8.27c.34-.21.82 0 .8.4"/>') + 'De fondo';
+const asiento = (c, i, canal, modo, lleva) => `<div class="fi ${c}"><div class="pl"><u></u><svg viewBox="0 0 148 148"><defs><linearGradient id="ac-${c}" gradientUnits="userSpaceOnUse" x1="20" y1="128" x2="128" y2="20"><stop stop-color="#1226e6"/><stop offset=".55" stop-color="#3f74ff"/><stop offset="1" stop-color="#7ba3ff"/></linearGradient></defs><g>${AROS}</g><g class="luz" stroke="url(#ac-${c})">${AROS}</g></svg></div>${cara(i)}<div class="pil"><span class="est">${modo}${PUNTA}</span><span class="nue">+1 cofre</span></div><div class="di"><b>${canal}</b><div>${lleva}</div></div></div>`;
+const reclama = () => `<div class="p pn p1" aria-hidden="true" style="aspect-ratio:320/290"><div class="panel" data-w="320" style="width:320px;height:290px"><div class="acp dos"><div class="cb"><b>AutoClaim</b><span><em>20</em>cofres y 3 drops${PUNTA}</span><i>${tra('<path d="M18 6 6 18M6 6l12 12"/>')}</i></div>${asiento('fn', 2, 'nora_juega', VIENDO, '<em>9</em>cofres<em>1</em>drop')}${asiento('fl', 1, 'leoenvivo', DEFONDO, '<em>3</em>cofres')}<small>Puntos en los dos, drops en uno a la vez</small></div></div></div>`;
 const TAM = ['columns-2', 'pip', 'layers', 'musical-note', 'link', 'shield-half', 'trash', 'fingerprint', 'scan-search', 'languages', 'key', 'cloud'];
 const linea = (d, k, c = 'gu') => `<path pathLength="1" class="${c}" style="--j:${k}" d="${d}"/>`;
 
@@ -66,7 +71,7 @@ const S = {
     ${G(0)}<div class="den">
       ${bl(2, 'wp cl', sitios() + peli(0, 'v1') + peli(1, 'v2') + sala())}
       ${bl(0, 'rat', foto('rat', 'p1') + panel('dl', 'p2'))}
-      ${bl(1, 'loot cl', panel('loot2', 'p1'))}
+      ${bl(1, 'loot cl', reclama())}
       ${bl(3, 'son', foto('w-musica', 'v1') + foto('sonido', 'p1'))}</div>
     ${G(1)}<div class="den">
       ${bl(4, 'vpn', mapa())}
@@ -109,10 +114,15 @@ function pinta(c, ed) {
   const lap = $('.lap'); if (lap) { const pl = $('.plano', lap), lv = $('.vent', lap), PQ = ESQUINAS[lap.classList.contains('clara') ? 'clara' : 'azul']; talla([pl], () => { const W = pl.clientWidth, H = W * 9 / 16, [x0, y0, x1, y1, x2, y2, x3, y3] = PQ.map((v, k) => v * (k % 2 ? H : W)), w = lv.offsetWidth, h = lv.offsetHeight, a1 = x1 - x2, a2 = x3 - x2, b1 = y1 - y2, b2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3, d = a1 * b2 - a2 * b1, g = (sx * b2 - a2 * sy) / d, q = (a1 * sy - sx * b1) / d; lv.style.transform = `matrix3d(${[(x1 - x0 + g * x1) / w, (y1 - y0 + g * y1) / w, 0, g / w, (x3 - x0 + q * x3) / h, (y3 - y0 + q * y3) / h, 0, q / h, 0, 0, 1, 0, x0, y0, 0, 1].join()})`; }); }
 
   /* ---- escenas vivas: solo corren las que se ven, a 20 pasos por segundo ---- */
-  const q1 = s => $('.fun ' + s), pon = (e, s) => { if (e && e.textContent !== s) e.textContent = s; }, barra = q1('.h-dl-bar>*'), sub = q1('.h-dl-sub'), esc0 = q1('.h-adblock-count'), vis = $$('.bl.wp .vi u b'), men = $$('.bl.wp .ms'), wp = $('.bl.wp');
+  const q1 = s => $('.fun ' + s), pon = (e, s) => { if (e && e.textContent !== s) e.textContent = s; }, barra = q1('.h-dl-bar>*'), sub = q1('.h-dl-sub'), esc0 = q1('.h-adblock-count'), vis = $$('.bl.wp .vi u b'), men = $$('.bl.wp .ms'), wp = $('.bl.wp'), acp = $('.acp'), fis = $$('.acp .fi'), acu = { t: 0, v: 0 };
+  const sube = (e, x) => { if (e && e.textContent !== String(x)) { e.textContent = x; if (!quieto) e.animate([{ opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.22,1,.36,1)' }); } };
   const ESC = {
     rat(t) { const p = lim((t - 1.4) / 5), q = p * p * (3 - 2 * p); if (barra) barra.style.transform = `scaleX(${q.toFixed(4)})`; pon(sub, p >= 1 ? 'Completado · 323.7 MB · clic para abrir' : Math.round(q * 100) + '% · ' + (q * 323.7).toFixed(1) + ' MB / 323.7 MB'); return 10; },
     wp(t) { const an = (t > 1 && t < 5) || t > 7; if (wp.classList.contains('anda') !== an) wp.classList.toggle('anda', an); const p = .12 + .06 * (lim(t - 1, 0, 4) + lim(t - 7, 0, 5)); vis.forEach(u => u.style.transform = `scaleX(${p.toFixed(4)})`); men.forEach((m, k) => { const o = t > [.3, 1.1, 2.6, 5.1][k] ? '1' : '0'; if (m.style.opacity !== o) m.style.opacity = o; }); return 12; },
+    // un canal, llega el segundo y el primero le hace sitio; luego cae un cofre en cada uno. La cuenta sigue subiendo de vuelta en vuelta
+    loot(t) { if (t < acu.t) acu.v++; acu.t = t; acp.classList.toggle('dos', t > 1.4); const cae = [t > 3.4, t > 6];
+      fis.forEach((f, i) => { const mas = cae[i] && t < [5.3, 7.9][i]; if (f.classList.contains('mas') !== mas) { f.classList.toggle('mas', mas); if (mas && !quieto) { $('u', f).animate([{ transform: 'scale(1)', opacity: .65 }, { transform: 'scale(1.13)', opacity: 0 }], { duration: 760, easing: 'cubic-bezier(.2,.7,.3,1)' }); $('.av', f).animate([{ scale: 1 }, { scale: 1.06 }, { scale: 1 }], { duration: 420, easing: 'ease-out' }); } } sube($('.di em', f), [9, 3][i] + acu.v + cae[i]); });
+      sube($('.cb em', acp), 20 + 2 * acu.v + cae[0] + cae[1]); return 11; },
     ads(t) { const p = lim((t - .4) / 4), q = p * (2 - p); pon(esc0, Math.round(q * 60) + ' peticiones bloqueadas'); return 9; },
   };
   const ls = Object.keys(ESC).map(k => ({ e: $('.bl.' + k), k, t: 0 })).filter(o => o.e);
