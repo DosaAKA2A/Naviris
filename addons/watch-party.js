@@ -1,4 +1,4 @@
-/* Naviris addon: Watch Party v2.9.1
+/* Naviris addon: Watch Party v2.10.0
    Ver video a la vez con amigos en Crunchyroll, Netflix, Disney+, YouTube y
    MOOVIN (moovin.live).
    NO transmite video: cada quien reproduce su propia copia con su propia
@@ -23,6 +23,11 @@
    La identidad de un video de MOOVIN es su ?v= (iris:<url>); la página vacía
    es iris:moovin. Esos identificadores son protocolo compartido: no cambiar.
 
+   v2.10.0 (2026-12-28): panel nuevo (Dosa eligió la D, «Entrada»): el código en
+   una tarjeta azul que se recoge alrededor del botón de cerrar, las caras de
+   quien está en la sala, los permisos en dos botones y tus mensajes a la
+   derecha. El protocolo no cambia: la lista de personas se arma con lo que ya
+   llegaba (quién entra, sale o manda algo) y, si falta alguien, se dice cuántos.
    v2.9.1 (2026-12-25): si pausabas justo después de una orden del otro (o de
    un ajuste automático), tu pausa se tomaba por eco: no salía de tu equipo y
    el video volvía a arrancar solo.
@@ -167,72 +172,87 @@
     '#' + BTN_ID + '.nvp-live::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--realce, #9ee2b8)}',
     '#' + BTN_ID + '.nvp-live:not(.nvp-netflix):not(.nvp-crunchy):not(.nvp-disney):not(.nvp-youtube):not(.nvp-iris){color:var(--realce, #9ee2b8)}',
     /* Panel: columna acoplada al borde derecho, altura completa (el contenido
-       se encoge; nada queda tapado, como la barra de Teleparty) */
-    '#nvp-panel{flex:0 0 302px;width:302px;min-width:0;display:flex;flex-direction:column;min-height:0;background:var(--bg-2,#121217);border-left:1px solid var(--line,#26262d);overflow:hidden}',
+       se encoge; nada queda tapado) */
+    '#nvp-panel{position:relative;flex:0 0 320px;width:320px;min-width:0;display:flex;flex-direction:column;min-height:0;background:var(--bg-2,#121217);border-left:1px solid var(--line,#26262d);overflow:hidden}',
     '#nvp-panel.hidden{display:none!important}',
-    '.nvp-head{display:flex;align-items:center;gap:8px;padding:13px 14px;border-bottom:1px solid var(--line,#26262d);flex:none}',
-    '.nvp-head .ico{display:inline-flex;width:16px;height:16px;color:var(--realce, #b98cff)}',
-    '.nvp-head .ico svg{width:16px;height:16px}',
-    '.nvp-head .t{font-size:13.5px;font-weight:700;color:var(--text,#ececef)}',
-    '.nvp-x{margin-left:auto;border:none;background:none;color:var(--muted,#8b8d94);cursor:pointer;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:6px}',
-    '.nvp-x:hover{background:rgba(128,128,140,.14);color:var(--text,#ececef)}',
-    '.nvp-x svg{width:14px;height:14px}',
+    '.nvp-x{position:absolute;z-index:2;right:10px;top:10px;width:38px;height:38px;border:none;border-radius:50%;background:var(--nvp-boton);color:var(--text,#ececef);cursor:pointer;display:grid;place-items:center;transition:background .12s}',
+    '#nvp-panel{--nvp-boton:color-mix(in srgb,var(--text,#ececef) 11%,transparent)}',
+    '.nvp-x:hover{background:color-mix(in srgb,var(--text,#ececef) 20%,transparent)}',
+    '.nvp-x svg{width:16px;height:16px}',
     '#nvp-body{flex:1;display:flex;flex-direction:column;min-height:0}',
-    /* Formulario (fuera de sala) */
-    '.nvp-setup{padding:14px 16px 18px;overflow-y:auto}',
-    '.nvp-lbl{margin:16px 2px 8px;font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--dim,#5c5e64)}',
-    '.nvp-lbl:first-child{margin-top:2px}',
-    '.nvp-hint{font-size:12.5px;color:var(--muted,#8b8d94);line-height:1.6;margin:2px 2px 6px}',
-    '.nvp-row{display:flex;gap:8px}',
-    '.nvp-in{flex:1;min-width:0;background:var(--bg,#0a0a0c);color:var(--text,#ececef);border:1px solid var(--line-2,#2c2c33);border-radius:10px;padding:11px 13px;font-size:13px;outline:none;transition:border-color .12s}',
-    '.nvp-in:focus{border-color:var(--realce, #b98cff)}',
-    '.nvp-in::placeholder{color:var(--dim,#5c5e64)}',
-    '.nvp-in.code{text-transform:uppercase;font-family:var(--mono,ui-monospace,monospace);letter-spacing:3px;font-weight:700}',
-    '.nvp-cta{width:100%;margin-top:14px;border:none;border-radius:10px;padding:12px 16px;font-size:13px;font-weight:700;cursor:pointer;background:var(--realce, #b98cff);color:var(--accent-fg, #0a0a0c);transition:filter .12s}',
-    '.nvp-cta:hover{filter:brightness(1.08)}',
-    '.nvp-cta:disabled{background:var(--line-2,#2c2c33);color:var(--dim,#5c5e64);cursor:default;filter:none}',
-    '.nvp-btn{border:none;border-radius:10px;padding:11px 14px;font-size:12.5px;font-weight:700;cursor:pointer;background:rgba(128,128,140,.14);color:var(--text,#ececef);flex:0 0 auto;transition:background .12s}',
-    '.nvp-btn:hover{background:rgba(128,128,140,.24)}',
-    '.nvp-btn:disabled{color:var(--dim,#5c5e64);cursor:default;background:rgba(128,128,140,.07)}',
-    /* Cabecera de sala */
-    '.nvp-room{padding:12px 14px;border-bottom:1px solid var(--line,#26262d);flex:none}',
-    '.nvp-coderow{display:flex;align-items:center;gap:8px}',
-    '.nvp-code{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;background:none;border:1px dashed var(--line-2,#2c2c33);border-radius:9px;cursor:pointer;font-family:var(--mono,ui-monospace,monospace);font-size:17px;font-weight:800;letter-spacing:6px;color:var(--text,#ececef);transition:background .12s,border-color .12s}',
-    '.nvp-code:hover{background:rgba(128,128,140,.1);border-color:var(--muted,#8b8d94)}',
-    '.nvp-code svg{width:13px;height:13px;color:var(--muted,#8b8d94);letter-spacing:0}',
-    '.nvp-leave{margin-left:auto;border:none;background:none;color:var(--danger, #e6a9b4);font-size:11.5px;font-weight:700;cursor:pointer;padding:6px 8px;border-radius:8px}',
-    '.nvp-leave:hover{background:color-mix(in srgb, var(--danger, #e6a9b4) 10%, transparent)}',
-    '.nvp-status{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:11.5px;color:var(--muted,#8b8d94)}',
-    '.nvp-status .dot{width:7px;height:7px;border-radius:50%;background:var(--realce, #9ee2b8);flex:none}',
+    '#nvp-panel button:focus-visible,#nvp-panel label:focus-within{outline:2px solid var(--text,#ececef);outline-offset:2px}',
+    /* La tarjeta azul: el mismo gesto de los widgets del inicio, con la esquina
+       recogida alrededor del botón redondo. Ancho fijo: lo pide el recorte. */
+    '.nvp-carta{flex:none;box-sizing:border-box;width:300px;height:128px;margin:10px 9px 0 10px;padding:14px 14px 14px 17px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;background:radial-gradient(75% 130% at 100% 20%,#a9c8ff,#3f74ff 42%,#3f74ff00 78%) #1226e6;clip-path:path("M18 0H241a13 13 0 0 1 13 13V26a20 20 0 0 0 20 20H287a13 13 0 0 1 13 13V110a18 18 0 0 1 -18 18H18a18 18 0 0 1 -18 -18V18a18 18 0 0 1 18 -18Z")}',
+    '.nvp-marca{display:flex;align-items:center;gap:9px;font-size:14.5px;font-weight:600}',
+    '.nvp-marca svg{width:22px;height:22px}',
+    '.nvp-fila{display:flex;align-items:center;justify-content:space-between;gap:10px}',
+    '.nvp-code{min-width:0;padding:0;border:none;background:none;color:#fff;cursor:pointer;font-family:Manrope,var(--font,system-ui),sans-serif;font-size:39px;font-weight:600;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}',
+    '.nvp-code.largo{font-size:22px}',
+    '.nvp-pild{flex:none;display:flex;align-items:center;gap:7px;height:38px;padding:0 15px;border:none;border-radius:19px;background:#fff;color:#0b1a8c;font-size:13px;font-weight:700;cursor:pointer;transition:background .12s}',
+    '.nvp-pild:hover{background:#e3ecff}.nvp-pild:disabled{background:#ffffff40;color:#ffffffc4;cursor:default}',
+    '.nvp-pild svg{width:16px;height:16px}',
+    '.nvp-carta .t{font-size:27px;font-weight:600;letter-spacing:-.04em;line-height:1.05}',
+    /* Quién está en la sala */
+    '.nvp-gente{display:flex;flex-wrap:wrap;gap:12px 0;max-height:176px;overflow-y:auto;flex:none;padding:16px 10px 4px}',
+    '.nvp-p{box-sizing:border-box;width:25%;padding:0 3px;border:none;background:none;display:flex;flex-direction:column;align-items:center;font:inherit;font-size:11px;line-height:1.35;color:var(--muted,#8b8d94)}',
+    '.nvp-p b{max-width:100%;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:600;color:var(--text,#ececef)}',
+    '.nvp-p .nvp-av,.nvp-mas{width:46px;height:46px;font-size:17px}',
+    '.nvp-mas{border-radius:50%;display:grid;place-items:center;background:var(--nvp-boton);color:var(--text,#ececef);font-weight:600;transition:background .12s}',
+    'button.nvp-p{cursor:pointer}button.nvp-p:hover .nvp-mas{background:color-mix(in srgb,var(--text,#ececef) 20%,transparent)}',
+    '.nvp-mas svg{width:20px;height:20px}',
+    /* Estado, permisos y salir */
+    '.nvp-room{flex:none;padding:0 14px 10px;border-bottom:1px solid var(--line,#26262d)}',
+    '.nvp-status{margin-top:8px;text-align:center;font-size:11.5px;color:var(--muted,#8b8d94)}',
     '.nvp-status.err{color:var(--danger, #e6a9b4)}',
-    '.nvp-status.err .dot{background:var(--danger, #e6a9b4)}',
-    '.nvp-watch{margin-top:7px;font-size:11.5px;color:var(--dim,#5c5e64);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.nvp-watch{margin-top:2px;text-align:center;font-size:11.5px;color:var(--muted,#8b8d94);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.nvp-ops{display:flex;gap:7px;margin-top:11px}',
+    '.nvp-lock,.nvp-leave{box-sizing:border-box;position:relative;min-width:0;height:44px;border:none;border-radius:15px;background:var(--nvp-boton);color:var(--muted,#8b8d94);cursor:pointer;user-select:none;transition:background .12s}',
+    '.nvp-lock{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 12px;font-size:10.5px;line-height:1.3}',
+    '.nvp-lock b{font-size:12.5px;font-weight:600;color:var(--text,#ececef);white-space:nowrap}',
+    '.nvp-lock input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}',
+    '.nvp-lock:has(input:checked){background:var(--text,#ececef);color:color-mix(in srgb,var(--bg-2,#121217) 72%,var(--text,#ececef))}',
+    '.nvp-lock:has(input:checked) b{color:var(--bg-2,#121217)}',
+    '.nvp-leave{flex:none;padding:0 15px;color:var(--danger, #e6a9b4);font-size:12.5px;font-weight:700}',
+    '.nvp-leave.solo{flex:1}',
+    '.nvp-leave:hover{background:color-mix(in srgb, var(--danger, #e6a9b4) 16%, transparent)}',
     /* Fuera de sintonía: el invitado no está en el video del anfitrión */
-    '.nvp-ir{display:none;width:100%;margin-top:9px;border:1px solid var(--realce, #b98cff);background:none;color:var(--realce, #b98cff);border-radius:9px;padding:8px 10px;font-size:12px;font-weight:700;cursor:pointer;transition:background .12s}',
-    '.nvp-ir:hover{background:color-mix(in srgb, var(--realce, #b98cff) 12%, transparent)}',
+    '.nvp-ir{display:none;width:100%;margin-top:10px;height:40px;border:none;border-radius:20px;background:#1226e6;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;transition:background .12s}',
+    '.nvp-ir:hover{background:#2b43f5}',
     '.nvp-ir.visible{display:block}',
-    '.nvp-lock{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:11.8px;color:var(--muted,#8b8d94);cursor:pointer;user-select:none}',
-    '.nvp-lock:hover{color:var(--text,#ececef)}',
-    '.nvp-lock input{accent-color:var(--realce, #b98cff);margin:0}',
-    /* Chat: ocupa todo el alto; mensajes con avatar (estilo Teleparty) */
+    /* Formulario (fuera de sala) */
+    '.nvp-setup{padding:0 0 18px;overflow-y:auto}',
+    '.nvp-campos{padding:4px 14px 0}',
+    '.nvp-lbl{margin:16px 4px 7px;font-size:12.5px;font-weight:600;color:var(--text,#ececef)}',
+    '.nvp-hint{font-size:12.5px;color:var(--muted,#8b8d94);line-height:1.55;margin:18px 4px 0}',
+    '.nvp-row{display:flex;gap:8px;align-items:center}',
+    '.nvp-in{box-sizing:border-box;flex:1;min-width:0;height:44px;background:var(--nvp-boton);color:var(--text,#ececef);border:1px solid transparent;border-radius:22px;padding:0 18px;font:inherit;font-size:13px;outline:none;transition:border-color .12s}',
+    '.nvp-in:focus{border-color:color-mix(in srgb,var(--text,#ececef) 55%,transparent)}',
+    '.nvp-in::placeholder{color:var(--muted,#8b8d94);letter-spacing:0;font-weight:400;text-transform:none}',
+    '.nvp-in.code{text-transform:uppercase;letter-spacing:.12em;font-weight:700}',
+    '.nvp-btn{flex:none;height:44px;border:none;border-radius:22px;padding:0 18px;font-size:13px;font-weight:700;cursor:pointer;background:var(--text,#ececef);color:var(--bg-2,#121217)}',
+    '.nvp-btn:hover{opacity:.88}',
+    /* Chat: los demás a la izquierda con su cara, lo tuyo a la derecha y lo que
+       pasa en la sala, centrado */
+    '.nvp-chat,.nvp-gente{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text,#ececef) 26%,transparent) transparent}',
     '.nvp-chat{flex:1;min-height:0;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:11px}',
+    '.nvp-chat>:first-child{margin-top:auto}',
     '.nvp-msg{display:flex;gap:9px;align-items:flex-start}',
-    '.nvp-av{width:28px;height:28px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:rgba(10,10,14,.78);overflow:hidden}',
+    '.nvp-av{width:30px;height:30px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:rgba(10,10,14,.78);overflow:hidden}',
     '.nvp-av img{width:100%;height:100%;object-fit:cover;display:block}',
-    '.nvp-mb{min-width:0;flex:1;padding-top:1px}',
-    '.nvp-who{font-size:12.5px;font-weight:700;color:var(--text,#ececef);line-height:1.4}',
-    '.nvp-act{font-size:12px;color:var(--muted,#8b8d94);line-height:1.5}',
-    '.nvp-tx{font-size:12.8px;color:var(--text,#ececef);line-height:1.55;word-wrap:break-word;padding:1px 0}',
-    '.nvp-sys{display:flex;align-items:center;gap:8px;color:var(--dim,#5c5e64);font-size:11px;line-height:1.5}',
-    '.nvp-sys::before,.nvp-sys::after{content:"";flex:1;height:1px;background:var(--line,#26262d)}',
-    '.nvp-sys span{flex:0 1 auto;text-align:center}',
-    '.nvp-empty{margin:auto;text-align:center;color:var(--dim,#5c5e64);font-size:12px;line-height:1.7;padding:0 18px}',
+    '.nvp-mb{min-width:0;flex:1}',
+    '.nvp-who{font-size:11.5px;font-weight:600;color:var(--muted,#8b8d94);line-height:1.4}',
+    '.nvp-tx{font-size:13px;color:var(--text,#ececef);line-height:1.5;overflow-wrap:anywhere}',
+    '.nvp-yo .nvp-mb{display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding-left:44px}',
+    '.nvp-yo .nvp-tx{padding:7px 13px;border-radius:16px 16px 5px 16px;background:var(--text,#ececef);color:var(--bg-2,#121217)}',
+    '.nvp-sys{color:var(--muted,#8b8d94);font-size:11.5px;line-height:1.5;text-align:center;padding:0 14px}',
+    '.nvp-empty{margin:auto;text-align:center;color:var(--muted,#8b8d94);font-size:12.5px;line-height:1.7;padding:0 18px;white-space:pre-line}',
     /* Entrada de mensaje fija abajo */
-    '.nvp-compose{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line,#26262d);flex:none}',
-    '.nvp-compose .nvp-in{border-radius:999px;padding:10px 15px}',
-    '.nvp-send{flex:none;width:38px;height:38px;border:none;border-radius:50%;cursor:pointer;background:var(--realce, #b98cff);color:var(--accent-fg, #0a0a0c);display:flex;align-items:center;justify-content:center;transition:filter .12s}',
-    '.nvp-send:hover{filter:brightness(1.08)}',
-    '.nvp-send svg{width:15px;height:15px}'
+    '.nvp-compose{flex:none;position:relative;padding:0 12px 12px}',
+    '.nvp-compose .nvp-in{width:100%;height:48px;border-radius:24px;padding-right:56px}',
+    '.nvp-send{position:absolute;right:17px;top:5px;width:38px;height:38px;border:none;border-radius:50%;cursor:pointer;background:var(--text,#ececef);color:var(--bg-2,#121217);display:grid;place-items:center}',
+    '.nvp-send:hover{opacity:.88}',
+    '.nvp-send svg{width:17px;height:17px}'
   ].join('\n');
   document.head.appendChild(css);
 
@@ -267,6 +287,19 @@
   }
   function apuntaFoto(who, f) { if (who && fotoValida(f)) fotos[who] = f; }
   function apuntaAv(who, av) { if (who && AVATARES.indexOf(av) !== -1) avs[who] = av; }
+  /* Quién está en la sala. El relay dice cuántos son y quién entra o sale, pero
+     no manda la lista: se va armando con cada nombre que llega. Quien ya estaba
+     y aún no ha dicho nada sale contado en el «+N». */
+  function apuntaGente(who, manda) {
+    if (!party || !who) return;
+    if (manda) party.manda = who;
+    if (who !== party.name && party.gente.indexOf(who) === -1) party.gente.push(who);
+  }
+  function quitaGente(who) {
+    if (!party) return;
+    party.gente = party.gente.filter(function (x) { return x !== who; });
+    if (party.manda === who) party.manda = '';
+  }
   function nameColor(name) {
     var h = 0; for (var i = 0; i < (name || '?').length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
     return 'hsl(' + (h % 360) + ', 55%, 72%)';
@@ -277,8 +310,7 @@
   panel.id = 'nvp-panel';
   panel.className = 'hidden';
   panel.innerHTML =
-    '<div class="nvp-head"><span class="ico" id="nvp-ico"></span><span class="t">Watch Party</span>' +
-    '<button id="nvp-close" class="nvp-x" title="Cerrar"></button></div>' +
+    '<button id="nvp-close" class="nvp-x" title="Cerrar" aria-label="Cerrar"></button>' +
     '<div id="nvp-body"></div>';
   var appRow = document.getElementById('app-row');
   if (appRow) appRow.appendChild(panel);
@@ -287,9 +319,10 @@
   // Iconos propios inline para no depender del core.
   var ICON_EYE = '<svg viewBox="0 0 16 16" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M0 8L3.07945 4.30466C4.29638 2.84434 6.09909 2 8 2C9.90091 2 11.7036 2.84434 12.9206 4.30466L16 8L12.9206 11.6953C11.7036 13.1557 9.90091 14 8 14C6.09909 14 4.29638 13.1557 3.07945 11.6953L0 8ZM8 11C9.65685 11 11 9.65685 11 8C11 6.34315 9.65685 5 8 5C6.34315 5 5 6.34315 5 8C5 9.65685 6.34315 11 8 11Z" fill="currentColor"/></svg>';
   var ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18L18 6M6 6L18 18"/></svg>';
-  var ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H9.75"/></svg>';
-  var ICON_SEND = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.478 2.404a.75.75 0 0 0-.926.941l2.432 7.905H13.5a.75.75 0 0 1 0 1.5H4.984l-2.432 7.905a.75.75 0 0 0 .926.94 60.519 60.519 0 0 0 18.445-8.986.75.75 0 0 0 0-1.218A60.517 60.517 0 0 0 3.478 2.404Z"/></svg>';
-  panel.querySelector('#nvp-ico').innerHTML = ICON_EYE;
+  var LINEA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">';
+  var ICON_COPY = LINEA + '<rect x="8" y="8" width="14" height="14" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+  var ICON_MAS = LINEA + '<path d="M5 12h14M12 5v14"/></svg>';
+  var ICON_SEND = LINEA + '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>';
   panel.querySelector('#nvp-close').innerHTML = ICON_X;
 
   /* ---------- Sitios e identidad del video ---------- */
@@ -599,7 +632,7 @@
       || (asHost ? 'Anfitrión' : 'Invitado')).slice(0, 32);
     party = {
       code: code, host: asHost, wv: null, ws: null, sid: nuevoSid(),
-      n: 1, status: 'Conectando…', ok: false, everOk: false, msgs: [], name: name,
+      n: 1, gente: [], manda: '', status: 'Conectando…', ok: false, everOk: false, msgs: [], name: name,
       lock: false, navLock: true,          // por defecto SOLO el anfitrión cambia el video
       site: activeSite(), ultimoEp: null,
       hostUrl: '', hostTit: '',            // lo que ve el anfitrión (del latido)
@@ -688,8 +721,10 @@
         var quien = m.t === 'peers' ? m.who : m.from;
         if (quien && m.av) apuntaAv(quien, m.av);
         if (quien && m.foto) apuntaFoto(quien, m.foto);
+        if (m.from) apuntaGente(m.from, m.host === true);
         if (m.t === 'perfil' && quien && fotos[quien]) repintaCara(quien);
         if (m.t === 'joined') {
+          party.gente = [];   // al volver tras un corte, la lista vieja ya no vale
           var volvia = party.everOk;
           party.ok = true; party.everOk = true; party.n = m.n; party.status = 'En la sala';
           // Un relay anterior a la clave no la manda y repite el `host` pedido.
@@ -714,8 +749,8 @@
         else if (m.t === 'peers') {
           party.n = m.n;
           // Al que acaba de entrar le llega la foto de los que ya estaban.
-          if (m.joined && m.who) { logAct(m.who, m.again ? 'volvió a conectarse' : 'se unió a la sala'); mandaPerfil(); }
-          else if (m.left && m.who) logAct(m.who, 'salió de la sala');
+          if (m.joined && m.who) { apuntaGente(m.who); logAct(m.who, m.again ? 'volvió a conectarse' : 'se unió a la sala'); mandaPerfil(); }
+          else if (m.left && m.who) { quitaGente(m.who); logAct(m.who, 'salió de la sala'); }
         }
         else if (m.t === 'ev') applyRemote(m);
         else if (m.t === 'beat') {
@@ -777,15 +812,15 @@
     var site = activeSite();
     if (modoActual === 'fuera') {
       if (ui.hint) ui.hint.textContent = site
-        ? 'Listo: la sala usará ' + (SITIOS[site] || '') + ' en esta pestaña. Crea una sala y comparte el código, o únete con uno.'
-        : 'Para crear una sala, abre el video en ' + LISTA_SITIOS + ' (el botón se ilumina con el color del sitio). Para unirte basta el código: la pestaña saltará sola a lo que vea el anfitrión.';
+        ? 'La sala usará ' + (SITIOS[site] || '') + ' en esta pestaña.'
+        : 'Para crear una sala, abre antes el video en ' + LISTA_SITIOS + '. Para unirte basta el código: el video se abre solo.';
       if (ui.crear) ui.crear.disabled = !site;
       return;
     }
     if (!party) return;
-    if (ui.code) ui.code.firstChild.textContent = party.code;
+    pintaGente();
     if (ui.estado) {
-      ui.estado.parentNode.className = 'nvp-status' + (party.ok ? '' : ' err');
+      ui.estado.className = 'nvp-status' + (party.ok ? '' : ' err');
       ui.estado.textContent = party.n + (party.n === 1 ? ' persona' : ' personas')
         + ' · ' + (party.host ? 'eres el anfitrión' : 'invitado') + ' · ' + party.status;
     }
@@ -797,9 +832,38 @@
       ui.viendo.style.display = texto ? '' : 'none';
     }
     if (ui.ir) ui.ir.classList.toggle('visible', !!party.desync && !!party.hostUrl);
-    if (ui.lock && ui.lock.checked !== !!party.lock) ui.lock.checked = !!party.lock;
-    if (ui.navLock && ui.navLock.checked !== !!party.navLock) ui.navLock.checked = !!party.navLock;
+    if (ui.lock) ponPermiso(ui.lock, party.lock);
+    if (ui.navLock) ponPermiso(ui.navLock, party.navLock);
     pintarChat();
+  }
+  function ponPermiso(cb, si) { cb.checked = !!si; cb.parentNode.querySelector('b').textContent = si ? 'Solo tú' : 'Todos'; }
+  function copia(texto, aviso) { navigator.clipboard.writeText(texto).then(function () { naviris.toast(aviso); }).catch(function () {}); }
+  function pintaGente() {
+    if (!ui.gente) return;
+    var lista = [party.name].concat(party.gente), faltan = Math.max(0, party.n - lista.length);
+    var firma = JSON.stringify([lista, faltan, party.host, party.manda, lista.map(function (w) { return avs[w] || (fotos[w] || '').length; })]);
+    if (firma === ui.firmaGente) return;   // nada de rehacer botones bajo el ratón
+    ui.firmaGente = firma;
+    var ficha = function (cara, nombre, pie, tag) {
+      var p = document.createElement(tag || 'div'); p.className = 'nvp-p';
+      var b = document.createElement('b'); b.textContent = nombre;
+      p.appendChild(cara); p.appendChild(b); p.appendChild(document.createTextNode(pie));
+      return p;
+    };
+    var redondo = function (texto, icono) {
+      var s = document.createElement('span'); s.className = 'nvp-mas';
+      if (icono) s.innerHTML = icono; else s.textContent = texto;
+      return s;
+    };
+    var todos = lista.map(function (w, i) {
+      var manda = i ? !party.host && w === party.manda : party.host;
+      var p = ficha(avatar(w), i ? w : 'Tú', manda ? 'Anfitrión' : 'Invitado'); p.title = w; return p;
+    });
+    if (faltan) todos.push(ficha(redondo('+' + faltan), 'Más', 'En la sala'));
+    var inv = ficha(redondo('', ICON_MAS), 'Invitar', '', 'button'); inv.type = 'button'; inv.title = 'Copiar una invitación con el código';
+    inv.addEventListener('click', function () { copia('Vamos a ver algo a la vez en Naviris. Abre Watch Party y únete con el código ' + party.code, 'Invitación copiada: pégala en el chat que quieras'); });
+    todos.push(inv);
+    ui.gente.replaceChildren.apply(ui.gente, todos);
   }
   function avatar(who) {
     var av = document.createElement('span'); av.className = 'nvp-av'; av.dataset.who = who || '';
@@ -835,7 +899,7 @@
   // se cambian las caras de esa persona que ya están en el chat.
   function repintaCara(who) {
     if (!ui.chat) return;
-    ui.chat.querySelectorAll('.nvp-av').forEach(function (el) { if (el.dataset.who === who) el.replaceWith(avatar(who)); });
+    panel.querySelectorAll('.nvp-av').forEach(function (el) { if (el.dataset.who === who) el.replaceWith(avatar(who)); });
   }
   // Chat incremental: solo añade lo nuevo (no se rehace, así no se pierde el
   // scroll ni el foco mientras escribes). Mensajes seguidos de la misma
@@ -855,26 +919,27 @@
     var pegado = ui.chat.scrollHeight - ui.chat.scrollTop - ui.chat.clientHeight < 40;
     for (var i = ui.pintados || 0; i < party.msgs.length; i++) {
       var m = party.msgs[i];
-      if (m.sys) {
+      // Lo que pasa en la sala (entró, pausó…) va centrado, sin cara.
+      if (m.sys || m.act) {
         ui.grp = null; ui.lastWho = null;
         var sysLine = document.createElement('div'); sysLine.className = 'nvp-sys';
-        var sp = document.createElement('span'); sp.textContent = m.text; sysLine.appendChild(sp);
+        var sp = document.createElement('span'); sp.textContent = m.act ? m.who + ' ' + m.text : m.text; sysLine.appendChild(sp);
         ui.chat.appendChild(sysLine);
         continue;
       }
-      // Acción o chat: mismo bloque avatar+nombre; solo cambia el estilo del texto.
       var nuevoGrupo = !ui.grp || m.who !== ui.lastWho || (m.t || 0) - (ui.lastT || 0) > 180000;
       if (nuevoGrupo) {
-        var msg = document.createElement('div'); msg.className = 'nvp-msg';
-        msg.appendChild(avatar(m.who));
+        var mio = m.who === party.name;
+        var msg = document.createElement('div'); msg.className = 'nvp-msg' + (mio ? ' nvp-yo' : '');
+        if (!mio) msg.appendChild(avatar(m.who));
         var mb = document.createElement('div'); mb.className = 'nvp-mb';
         var who = document.createElement('div'); who.className = 'nvp-who'; who.textContent = m.who;
-        mb.appendChild(who);
+        if (!mio) mb.appendChild(who);
         msg.appendChild(mb);
         ui.chat.appendChild(msg);
         ui.grp = mb;
       }
-      var tx = document.createElement('div'); tx.className = m.act ? 'nvp-act' : 'nvp-tx'; tx.textContent = m.text;
+      var tx = document.createElement('div'); tx.className = 'nvp-tx'; tx.textContent = m.text;
       ui.grp.appendChild(tx);
       ui.lastWho = m.who; ui.lastT = m.t || 0;
     }
@@ -882,57 +947,63 @@
     if (pegado) ui.chat.scrollTop = ui.chat.scrollHeight;
   }
 
+  function nodo(tag, clase, texto) { var e = document.createElement(tag); if (clase) e.className = clase; if (texto) e.textContent = texto; return e; }
+  function carta(izq, der) {
+    var c = nodo('div', 'nvp-carta'), m = nodo('div', 'nvp-marca'), f = nodo('div', 'nvp-fila');
+    m.innerHTML = ICON_EYE; m.appendChild(document.createTextNode('Watch Party'));
+    f.appendChild(izq); f.appendChild(der); c.appendChild(m); c.appendChild(f);
+    return c;
+  }
+  // Un permiso del anfitrión: un botón de dos posiciones («Todos» / «Solo tú»).
+  function permiso(nombre, titulo, si, alCambiar) {
+    var l = nodo('label', 'nvp-lock', nombre), cb = document.createElement('input'); l.title = titulo;
+    cb.type = 'checkbox'; cb.setAttribute('aria-label', titulo);
+    l.appendChild(nodo('b')); l.appendChild(cb); ponPermiso(cb, si);
+    cb.addEventListener('change', function () { ponPermiso(cb, cb.checked); alCambiar(cb.checked); });
+    return cb;
+  }
   function construir() {
     body.innerHTML = '';
     var site = activeSite();
     if (!party) {
-      var setup = document.createElement('div'); setup.className = 'nvp-setup';
-      var hint = document.createElement('div'); hint.className = 'nvp-hint';
-      ui.hint = hint; setup.appendChild(hint);
-      var lblN = document.createElement('div'); lblN.className = 'nvp-lbl'; lblN.textContent = 'Tu nombre'; setup.appendChild(lblN);
-      var nameRow = document.createElement('div'); nameRow.className = 'nvp-row';
-      var nameIn = document.createElement('input'); nameIn.id = 'nvp-name'; nameIn.className = 'nvp-in'; nameIn.maxLength = 32;
+      var setup = nodo('div', 'nvp-setup'), campos = nodo('div', 'nvp-campos');
+      var nameIn = nodo('input', 'nvp-in'); nameIn.id = 'nvp-name'; nameIn.maxLength = 32;
       nameIn.placeholder = 'Cómo te verán en la sala'; nameIn.value = localStorage.__navPartyName || '';
       nameIn.addEventListener('change', function () { localStorage.__navPartyName = nameIn.value.trim(); });
-      nameRow.appendChild(nameIn); setup.appendChild(nameRow);
-      var go = document.createElement('button'); go.className = 'nvp-cta'; go.disabled = !site;
-      go.textContent = 'Crear sala';
+      var go = nodo('button', 'nvp-pild nvp-cta', 'Crear sala'); go.disabled = !site;
       go.addEventListener('click', function () { localStorage.__navPartyName = nameIn.value.trim(); start(randomCode(), true); });
-      setup.appendChild(go); ui.crear = go;
-      var lbl = document.createElement('div'); lbl.className = 'nvp-lbl'; lbl.textContent = 'O únete a una sala'; setup.appendChild(lbl);
-      var joinRow = document.createElement('div'); joinRow.className = 'nvp-row';
-      var codeIn = document.createElement('input'); codeIn.id = 'nvp-codein'; codeIn.className = 'nvp-in code'; codeIn.maxLength = 12; codeIn.placeholder = 'Código';
-      var joinBtn = document.createElement('button'); joinBtn.className = 'nvp-btn'; joinBtn.textContent = 'Unirse'; ui.unirse = joinBtn;
+      ui.crear = go; setup.appendChild(carta(nodo('div', 't', 'Ver juntos'), go));
+      campos.appendChild(nodo('div', 'nvp-lbl', 'Tu nombre'));
+      var nameRow = nodo('div', 'nvp-row'); nameRow.appendChild(nameIn); campos.appendChild(nameRow);
+      campos.appendChild(nodo('div', 'nvp-lbl', '¿Te pasaron un código?'));
+      var joinRow = nodo('div', 'nvp-row');
+      var codeIn = nodo('input', 'nvp-in code'); codeIn.id = 'nvp-codein'; codeIn.maxLength = 12; codeIn.placeholder = 'Código de la sala';
+      var joinBtn = nodo('button', 'nvp-btn', 'Unirse'); ui.unirse = joinBtn;
       var doJoin = function () {
         var c = codeIn.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!c) return;
         localStorage.__navPartyName = nameIn.value.trim(); start(c, false);
       };
       joinBtn.addEventListener('click', doJoin);
       codeIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') doJoin(); });
-      joinRow.appendChild(codeIn); joinRow.appendChild(joinBtn); setup.appendChild(joinRow);
-      body.appendChild(setup);
+      joinRow.appendChild(codeIn); joinRow.appendChild(joinBtn); campos.appendChild(joinRow);
+      ui.hint = nodo('div', 'nvp-hint'); campos.appendChild(ui.hint);
+      setup.appendChild(campos); body.appendChild(setup);
     } else {
-      // Cabecera de sala: código (copiar al tocar), salir, estado y qué se ve.
-      var room = document.createElement('div'); room.className = 'nvp-room';
-      var codeRow = document.createElement('div'); codeRow.className = 'nvp-coderow';
-      var code = document.createElement('button'); code.className = 'nvp-code'; code.title = 'Copiar el código de la sala';
-      code.appendChild(document.createTextNode(party.code));
-      var cIco = document.createElement('span'); cIco.innerHTML = ICON_COPY; code.appendChild(cIco.firstChild);
-      code.addEventListener('click', function () { navigator.clipboard.writeText(party.code).then(function () { naviris.toast('Código copiado: ' + party.code); }).catch(function () {}); });
-      codeRow.appendChild(code); ui.code = code;
-      var lv = document.createElement('button'); lv.className = 'nvp-leave'; lv.textContent = 'Salir';
-      lv.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); leave(false); });
-      codeRow.appendChild(lv);
-      room.appendChild(codeRow);
-      var st = document.createElement('div'); st.className = 'nvp-status';
-      st.innerHTML = '<span class="dot"></span><span></span>';
-      ui.estado = st.lastChild;
-      room.appendChild(st);
-      var w = document.createElement('div'); w.className = 'nvp-watch';
-      room.appendChild(w); ui.viendo = w;
+      // La tarjeta con el código; debajo, la gente, el estado y los permisos.
+      var copiaCodigo = function () { copia(party.code, 'Código copiado: ' + party.code); };
+      var code = nodo('button', 'nvp-code' + (party.code.length > 7 ? ' largo' : ''), party.code); code.title = 'Copiar el código de la sala';
+      code.addEventListener('click', copiaCodigo);
+      var cp = nodo('button', 'nvp-pild'); cp.innerHTML = ICON_COPY; cp.appendChild(document.createTextNode('Copiar'));
+      cp.addEventListener('click', copiaCodigo);
+      body.appendChild(carta(code, cp));
+      ui.gente = nodo('div', 'nvp-gente'); body.appendChild(ui.gente);
+      var room = nodo('div', 'nvp-room');
+      ui.estado = nodo('div', 'nvp-status'); room.appendChild(ui.estado);
+      ui.viendo = nodo('div', 'nvp-watch'); room.appendChild(ui.viendo);
+      var ops = nodo('div', 'nvp-ops');
       if (!party.host) {
         // Solo sale cuando la pestaña no llegó al video del anfitrión.
-        var ir = document.createElement('button'); ir.className = 'nvp-ir'; ir.textContent = 'Ir al video del anfitrión';
+        var ir = nodo('button', 'nvp-ir', 'Ir al video del anfitrión');
         ir.addEventListener('click', function () {
           if (!party || !party.hostUrl) return;
           party.objetivo = epIdOf(party.hostUrl); party.intento = Date.now(); marcaDesync(false);
@@ -940,32 +1011,27 @@
           irA(party.hostUrl);
         });
         room.appendChild(ir); ui.ir = ir;
-      }
-      if (party.host) {
+      } else {
         // Dos permisos distintos: quién controla la reproducción y quién puede
         // cambiar el video que ve la sala.
-        var lockRow = document.createElement('label'); lockRow.className = 'nvp-lock';
-        var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!party.lock;
-        cb.addEventListener('change', function () { party.lock = cb.checked; logSys(cb.checked ? 'Control exclusivo: solo tú puedes dar play, pausar y saltar' : 'Control exclusivo desactivado: todos pueden controlar'); });
-        lockRow.appendChild(cb); lockRow.appendChild(document.createTextNode('Solo el anfitrión controla la reproducción'));
-        room.appendChild(lockRow); ui.lock = cb;
-
-        var navRow = document.createElement('label'); navRow.className = 'nvp-lock';
-        var cb2 = document.createElement('input'); cb2.type = 'checkbox'; cb2.checked = !!party.navLock;
-        cb2.addEventListener('change', function () {
-          party.navLock = cb2.checked;
-          logSys(cb2.checked ? 'Solo tú puedes cambiar el video de la sala' : 'Cualquiera puede cambiar el video de la sala');
+        ui.lock = permiso('Play y pausa', 'Que solo tú puedas dar play, pausar y saltar', party.lock, function (si) {
+          party.lock = si; logSys(si ? 'Control exclusivo: solo tú puedes dar play, pausar y saltar' : 'Control exclusivo desactivado: todos pueden controlar');
         });
-        navRow.appendChild(cb2); navRow.appendChild(document.createTextNode('Solo el anfitrión cambia el video'));
-        room.appendChild(navRow); ui.navLock = cb2;
+        ui.navLock = permiso('Cambiar video', 'Que solo tú puedas cambiar el video de la sala', party.navLock, function (si) {
+          party.navLock = si; logSys(si ? 'Solo tú puedes cambiar el video de la sala' : 'Cualquiera puede cambiar el video de la sala');
+        });
+        ops.appendChild(ui.lock.parentNode); ops.appendChild(ui.navLock.parentNode);
       }
+      var lv = nodo('button', 'nvp-leave' + (party.host ? '' : ' solo'), 'Salir');
+      lv.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); leave(false); });
+      ops.appendChild(lv); room.appendChild(ops);
       body.appendChild(room);
       // Chat a toda altura + entrada fija abajo.
       var chat = document.createElement('div'); chat.className = 'nvp-chat';
       body.appendChild(chat);
       ui.chat = chat; ui.pintados = 0; ui.grp = null; ui.lastWho = null; ui.lastT = 0;
       var compose = document.createElement('div'); compose.className = 'nvp-compose';
-      var chatIn = document.createElement('input'); chatIn.id = 'nvp-chatin'; chatIn.className = 'nvp-in'; chatIn.maxLength = 300; chatIn.placeholder = 'Escribe un mensaje…';
+      var chatIn = document.createElement('input'); chatIn.id = 'nvp-chatin'; chatIn.className = 'nvp-in'; chatIn.maxLength = 300; chatIn.placeholder = 'Escribe a la sala';
       var sendBtn = document.createElement('button'); sendBtn.className = 'nvp-send'; sendBtn.title = 'Enviar';
       sendBtn.innerHTML = ICON_SEND;
       // Se vacía el campo ANTES de registrar el mensaje: logChat dispara el
