@@ -6,7 +6,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)], $ = (s, r = document
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const enlace = u => /^(https?:\/\/|mailto:|#|\.?\/)/i.test(String(u || '').trim()) ? String(u).trim() : '#';
 const lee = (o, r) => r.split('.').reduce((a, k) => a == null ? a : a[k], o), n = (v, d) => Number.isFinite(+v) && v !== '' && v != null ? +v : d, lim = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-let C, limpia = [];
+let C, limpia = [], rels = null;
 const ico = k => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ''}</svg>`;
 const DS = 'M138 0H226A138 138 0 0 1 364 138V226A138 138 0 0 1 226 364H138A138 138 0 0 1 0 226V138A138 138 0 0 1 138 0ZM47.83 204.8L159.2 316.17A111 111 0 0 0 316.17 159.2L204.8 47.83A111 111 0 0 0 47.83 204.8Z';
 const sim = `<svg class="sim" viewBox="0 0 364 364" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${DS}"/></svg>`, firma = `<span class="firma0">${sim}NAVIRIS</span>`;
@@ -15,7 +15,9 @@ const estilo = m => { const f = [n(m.gris ? 1 : 0, 0) && 'grayscale(1)', n(m.osc
 const PEQ = /^(img\/(curva|(haz|tema)-(mono|rojo|azul|rosanegro|oscuro|claro|rosa)|c-(alba|alba-inv|pliegue|orbita|foco|foco-inv|papel|alza|ondas|paginas|nieve|fondo|cielo|alba2|hielo|dos|humo)|video-nubes)|pant\/(inicio-ancho|inicio-alto|mapa)|portatil\/(azul|clara))\.webp$/;
 // Las rutas de las imágenes cuelgan de la carpeta de este archivo: la página puede estar en otro sitio (naviris.site la sirve desde la raíz).
 const BASE = document.currentScript?.src ? new URL('.', document.currentScript.src).href : '';
-const img = u => { const k = chico && PEQ.test(u) ? u.replace('.webp', '-m.webp') : u; return window.IMAGENES?.[k] || window.IMAGENES?.[u] || (/^(https?:|data:|blob:)/.test(k) ? k : BASE + k); };
+// Lo último publicado desde el panel y las imágenes subidas en él (m/…), que ya vienen con su versión para móvil
+const NUBE = 'https://naviris-web.studio-iris2026.workers.dev/';
+const img = u => { const k = chico && (PEQ.test(u) || /^m\/.+\.webp$/.test(u)) ? u.replace(/\.webp$/, '-m.webp') : u; return window.IMAGENES?.[k] || window.IMAGENES?.[u] || (/^m\//.test(k) ? NUBE + k : /^(https?:|data:|blob:)/.test(k) ? k : BASE + k); };
 const dentro = m => !m.src ? '' : /\.(mp4|webm)$/i.test(m.src) ? `<video src="${esc(img(m.src))}" autoplay muted loop playsinline></video>` : `<img src="${esc(img(m.src))}" alt="" decoding="async">`;
 const medio = r => { const m = lee(C, r) || {}; return `<div class="m" data-img="${r}" data-src="${esc(m.src)}" style="${estilo(m)}">${dentro(m)}</div>`; };
 const tx = (t, r, c = '', x = '') => { const v = lee(C, r); return v || EDITA ? `<${t} class="${c}" data-txt="${r}" ${x}>${esc(v)}</${t}>` : ''; };
@@ -138,22 +140,41 @@ function pinta(c, ed) {
   }
   const pasaTema = () => { tA = (tA + 1) % tis.length; tis.forEach((e, i) => { e.classList.toggle('on', i === tA); e.classList.toggle('der', i > tA); }); };
   tis.forEach((e, i) => e.classList.toggle('der', i > 0));
-  addEventListener('scroll', despierta, { passive: true }); document.addEventListener('visibilitychange', despierta); despierta();
+  addEventListener('scroll', despierta, { passive: true }); document.addEventListener('visibilitychange', despierta); limpia.push(() => document.removeEventListener('visibilitychange', despierta)); despierta(); versiones();
 }
 function cambia(c, r) {
   C = c; const v = lee(C, r);
   $$(`[data-txt="${r}"]`).forEach(e => { if (e.isContentEditable) return; if (r === 'frase.texto') e.innerHTML = palabras(v); else e.textContent = v; });
   $$(`[data-img="${r}"]`).forEach(e => { e.style.cssText = estilo(v); if (e.dataset.src !== (v.src || '')) { e.dataset.src = v.src || ''; e.innerHTML = dentro(v); } });
 }
-window.Naviris = { pinta, cambia };
-if (window.CONTENIDO) pinta(window.CONTENIDO, EDITA);
-if (!EDITA) fetch('https://api.github.com/repos/DosaAKA2A/Naviris/releases?per_page=30').then(r => r.ok ? r.json() : null).then(l => {
-  const est = l?.find(r => !r.prerelease && !r.draft), dev = l?.find(r => r.prerelease && !r.draft), re = { exe: /setup.*\.exe$/i, dev: /setup.*\.exe$/i, apk: /\.apk$/i };
+/* Los botones de descarga, a lo último publicado en GitHub */
+function versiones() {
+  const est = rels?.find(r => !r.prerelease && !r.draft), dev = rels?.find(r => r.prerelease && !r.draft), re = { exe: /setup.*\.exe$/i, dev: /setup.*\.exe$/i, apk: /\.apk$/i };
   for (const [k, rel] of [['exe', est], ['dev', dev], ['apk', est]]) {
     const a = rel?.assets?.filter(a => re[k].test(a.name)).pop(); if (!a) continue;
     $$(`[data-baja=${k}]`).forEach(e => e.href = a.browser_download_url);
     $$(`[data-ver=${k}]`).forEach(e => e.textContent = `${(a.name.match(/\d+\.\d+\.\d+(-dev\.\d+)?/) || [''])[0]} · ${Math.round(a.size / 1e6)} MB`);
   }
   if (est && dev && dev.published_at < est.published_at) $$('.ddev').forEach(e => e.hidden = true);   // una Dev más vieja que la estable no se ofrece
-}).catch(() => {});
+}
+// La forma la pone la web: si trae alguna parte nueva que un contenido publicado antes no tenía, o viene algo que no es lo que toca, vale lo de serie
+const completa = (base, x) => { if (base == null) return x; if (x == null || typeof x !== typeof base || Array.isArray(x) !== Array.isArray(base)) return base; if (Array.isArray(base)) return base.map((b, i) => completa(b, x[i])); if (typeof base !== 'object') return x; const o = { ...x }; for (const k in base) o[k] = completa(base[k], x[k]); return o; };
+/* La página lleva dentro el contenido del día que se subió (CONTENIDO y su número, CONTENIDO_REV). Si desde el panel se ha publicado algo
+   después, se pone eso. Se espera un instante para no cambiarlo a la vista; si tarda más, se guarda para la próxima, y si el servicio no
+   contesta, la web sale igual. Sin CONTENIDO_REV (en local) no se pregunta nada. */
+async function arranca() {
+  const base = window.CONTENIDO, mia = window.CONTENIDO_REV || 0, pide = +new URLSearchParams(location.search).get('rev') || 0; let ult = null;
+  if (EDITA || !mia) return pinta(base, EDITA);
+  try { ult = JSON.parse(localStorage.getItem('naviris.web')); } catch { /* sin sitio donde guardar */ } if (!(ult?.rev > mia && ult.c)) ult = null;
+  const dibuja = () => { try { if (ult) return pinta(completa(base, ult.c), false); } catch (e) { console.error(e); } pinta(base, false); };
+  const llega = fetch(`${NUBE}contenido${pide ? '?rev=' + pide : ''}`, { signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).then(d => {
+    if (!(d?.rev > (ult?.rev || mia)) || !d.c) return false; ult = d; try { localStorage.setItem('naviris.web', JSON.stringify(d)); } catch { /* sin sitio */ } return true;
+  }).catch(() => false), espera = pide > (ult?.rev || mia) ? 4000 : ult ? 0 : 300;
+  const nuevo = espera && await Promise.race([llega, new Promise(ok => setTimeout(ok, espera, false))]);
+  dibuja(); if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
+  if (!nuevo) llega.then(si => { if (si && scrollY < innerHeight / 2) dibuja(); });
+}
+window.Naviris = { pinta, cambia };
+if (window.CONTENIDO) arranca();
+if (!EDITA) fetch('https://api.github.com/repos/DosaAKA2A/Naviris/releases?per_page=30').then(r => r.ok ? r.json() : null).then(l => { rels = l; versiones(); }).catch(() => {});
 })();

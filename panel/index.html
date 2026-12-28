@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https://naviris-web.studio-iris2026.workers.dev; media-src 'self' blob: https://naviris-web.studio-iris2026.workers.dev; connect-src 'self' https://naviris-web.studio-iris2026.workers.dev; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Panel de naviris.site</title>
+<meta name="theme-color" content="#101218">
+<link rel="icon" href="../web/icono.svg" type="image/svg+xml">
+<link rel="stylesheet" href="panel.css?v=d51c145b04">
+</head>
+<body data-pantalla="cargando">
+
+<form id="puerta" novalidate>
+  <div class="caja">
+    <span class="logo"><img src="../web/icono.svg" alt="" width="34" height="34">NAVIRIS</span>
+    <h1 id="p-tit">Panel de la web</h1>
+    <p id="p-txt" class="gris"></p>
+    <input type="text" name="usuario" value="naviris.site" autocomplete="username" hidden>
+    <label class="clave" id="p-campo"><span id="p-nom">Contraseña</span><span class="dentro"><input id="clave" type="password" name="clave" autocomplete="current-password" maxlength="200" aria-describedby="p-mal" required><button type="button" id="ojo" aria-pressed="false">Ver</button></span></label>
+    <p id="p-mal" role="alert"></p>
+    <button class="pri" id="p-ok">Entrar</button>
+  </div>
+</form>
+
+<div id="taller">
+  <header class="barra">
+    <a class="marca" href="../" target="_blank" rel="noopener" title="Abrir naviris.site"><img src="../web/icono.svg" alt="Abrir naviris.site" width="28" height="28"><b>Panel</b></a>
+    <div class="grupo-b">
+      <button id="des" class="ico" title="Deshacer (Ctrl+Z)" aria-label="Deshacer"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></svg></button>
+      <button id="reh" class="ico" title="Rehacer (Ctrl+Y)" aria-label="Rehacer"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.500a5.500 5.500 0 0 0 0 11H13"/></svg></button>
+    </div>
+    <div class="grupo-b seg" id="vista" role="group" aria-label="Tamaño de la vista previa"><button data-w="1440">Ordenador</button><button data-w="834">Tableta</button><button data-w="390">Móvil</button></div>
+    <span id="estado" role="status"></span>
+    <div class="grupo-b">
+      <button id="mas" class="ico" aria-label="Más opciones" popovertarget="menu"><svg viewBox="0 0 24 24" class="pts"><circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/></svg></button>
+      <button id="publicar" class="pri">Publicar</button>
+    </div>
+  </header>
+  <aside id="hoja" data-alto="medio" aria-label="Partes de la web">
+    <button id="tirador" aria-expanded="true" aria-controls="panel"><i></i><span>Partes de la web</span></button>
+    <div id="panel"></div>
+  </aside>
+  <main id="lienzo"><iframe id="v" title="Vista previa de la web"></iframe></main>
+</div>
+
+<div id="menu" popover>
+  <button data-hace="ver">Abrir naviris.site</button>
+  <button data-hace="anim">Ver la animación de entrada</button>
+  <button data-hace="versiones">Versiones anteriores</button>
+  <button data-hace="descartar">Descartar el borrador</button>
+  <hr>
+  <button data-hace="clave">Cambiar la contraseña</button>
+  <button data-hace="salir">Cerrar sesión</button>
+</div>
+
+<dialog id="bib" aria-labelledby="bib-t"><div class="cab"><b id="bib-t" tabindex="-1" autofocus>Imágenes y videos</b><button id="subirb" class="pri">Subir</button><button data-cierra>Cerrar</button></div><div id="rej"></div></dialog>
+<dialog id="ver" aria-labelledby="ver-t"><div class="cab"><b id="ver-t" tabindex="-1" autofocus>Versiones anteriores</b><button data-cierra>Cerrar</button></div><p class="gris">Al elegir una se pone como borrador. La web no cambia hasta que la publiques.</p><div id="vers"></div></dialog>
+<dialog id="cam" class="chico" aria-labelledby="cam-t"><form method="dialog" id="cam-f" novalidate><b id="cam-t">Cambiar la contraseña</b><input type="text" name="usuario" value="naviris.site" autocomplete="username" hidden><label>La de ahora<input id="c-antes" type="password" autocomplete="current-password" maxlength="200"></label><label>La nueva, con 10 caracteres o más<input id="c-nueva" type="password" autocomplete="new-password" maxlength="200"></label><p id="c-mal" role="alert"></p><div class="fila"><button class="pri" value="ok">Cambiarla</button><button type="button" data-cierra>Cancelar</button></div></form></dialog>
+<dialog id="cho" class="chico" aria-labelledby="cho-t"><b id="cho-t">Hay cambios hechos desde otro aparato</b><p class="gris">¿Con cuáles te quedas?</p><div class="fila"><button class="pri" data-elige="mio">Los de este aparato</button><button data-elige="otro">Los del otro</button></div></dialog>
+<input type="file" id="file" hidden accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm">
+<div id="aviso" role="status" popover="manual"></div>
+<noscript>El panel necesita JavaScript.</noscript>
+<script src="panel.js?v=d51c145b04"></script>
+</body></html>
