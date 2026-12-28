@@ -1,7 +1,7 @@
 /* Naviris addon: Sound Booster v1.1.0
    Amplifica el volumen de la pestaña activa por encima del 100% (hasta 500%)
-   con la Web Audio API (GainNode). Un medidor de barras que se arrastra y
-   niveles rápidos; el tramo del tope va en color de acento. */
+   con la Web Audio API (GainNode). Una sola línea: icono, barra que se
+   arrastra y número; el tramo del tope va en color de acento. */
 (function () {
   let pop = null;
   let btnRef = null;
@@ -14,7 +14,7 @@
   const T = { line2: 'var(--line-2, #2c2c32)', text: 'var(--text, #ececef)', muted: 'var(--muted, #8b8d94)', dim: 'var(--dim, #5c5e64)', realce: 'var(--realce, #b98cff)' };
   // El acento del rediseño (el mismo azul de Watch Party y Rat Tool). Pendiente: el del tema elegido.
   const ACENTO = '#3f74ff';
-  const BARRAS = 33, TOPE = 5;   // barras del medidor y cuántas son "el tope"
+  const TOPE = 80;   // desde qué punto de la barra (en %) es "el tope"
 
   // Código que se inyecta en la página: crea un AudioContext con un GainNode y
   // encamina cada <video>/<audio> por él. gain 1 = 100%. createMediaElementSource
@@ -64,12 +64,10 @@
   }
   function pintaNivel() {
     if (!pop) return;
-    const tope = level >= 500, llenas = Math.round((level - 100) / 400 * (BARRAS - 1)) + 1;
-    pop.style.setProperty('--nvb-c', tope ? ACENTO : T.text);
-    pop.querySelector('#nvb-pct').firstChild.data = level;
-    pop.querySelector('#nvb-est').textContent = tope ? 'Al máximo' : level > 100 ? 'Más alto de lo normal' : 'Volumen normal';
-    pop.querySelectorAll('.nvb-b').forEach((b, k) => b.classList.toggle('si', k < llenas));
-    pop.querySelectorAll('[data-nvb]').forEach((b) => b.classList.toggle('si', +b.dataset.nvb === level));
+    const v = 8 + (level - 100) / 400 * 92;   // al 100 % queda un resto de barra: es volumen normal, no silencio
+    pop.querySelector('.nvb-si').style.width = Math.min(v, TOPE) + '%';
+    pop.querySelector('.nvb-top').style.setProperty('--v', Math.max(0, (v - TOPE) / (100 - TOPE) * 100) + '%');
+    const p = pop.querySelector('#nvb-pct'); p.textContent = level + '%'; p.classList.toggle('max', level >= 500);
   }
   function pintaBoton() {
     const b = document.getElementById('adt-sound-booster');
@@ -87,26 +85,19 @@
   function closePop() { if (pop) { pop.remove(); pop = null; document.removeEventListener('mousedown', onAway, true); } }
   function onAway(e) { if (pop && !pop.contains(e.target) && (!btnRef || !btnRef.contains(e.target))) closePop(); }
 
-  const CSS = '#nvb-pop{position:fixed;z-index:99999;width:300px;padding:14px;box-sizing:border-box;border-radius:12px;background:var(--bg-3,#17171b);border:1px solid ' + T.line2 + ';box-shadow:0 16px 44px var(--shadow-pop,rgba(0,0,0,.55));color:' + T.text + ';--nvb-f:color-mix(in srgb,' + T.text + ' 9%,transparent)}' +
-    '#nvb-pop .nvb-t{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:650}#nvb-pop .nvb-t svg{width:17px;height:17px;display:block}' +
-    '#nvb-pop .nvb-n{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:14px 0 10px}#nvb-pct{font-size:44px;line-height:1;font-weight:650;letter-spacing:-.045em;font-variant-numeric:tabular-nums;color:var(--nvb-c)}#nvb-pct small{font-size:20px;margin-left:4px;letter-spacing:0}#nvb-est{font-size:12px;color:' + T.muted + '}' +
-    '#nvb-pop .nvb-m{position:relative;display:flex;align-items:flex-end;gap:3px;height:54px;border-radius:6px}#nvb-pop .nvb-b{flex:1;border-radius:2px;background:color-mix(in srgb,' + T.text + ' 17%,transparent)}#nvb-pop .nvb-b.si{background:' + T.text + '}#nvb-pop .nvb-b.top{background:color-mix(in srgb,' + ACENTO + ' 42%,transparent)}#nvb-pop .nvb-b.top.si{background:' + ACENTO + '}' +
-    '#nvb-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}#nvb-pop .nvb-m:focus-within{outline:2px solid var(--focus,#4c4c4c);outline-offset:5px}' +
-    '#nvb-pop .nvb-q{display:flex;gap:6px;margin-top:14px}#nvb-pop .nvb-q button{flex:1;height:36px;padding:0;border:0;border-radius:8px;background:var(--nvb-f);color:' + T.text + ';font:600 12.5px/1 inherit;font-family:inherit;cursor:pointer}#nvb-pop .nvb-q button:hover{background:color-mix(in srgb,' + T.text + ' 15%,transparent)}' +
-    '#nvb-pop .nvb-q button.si{background:' + T.text + ';color:var(--bg,#0b0b0d)}#nvb-pop .nvb-q button.max{background:color-mix(in srgb,' + ACENTO + ' 24%,transparent)}#nvb-pop .nvb-q button.max.si{background:' + ACENTO + ';color:#fff}' +
-    '#nvb-pop .nvb-p{margin-top:11px;font-size:11px;line-height:1.45;color:' + T.muted + '}';
+  const CSS = '#nvb-pop{position:fixed;z-index:99999;width:300px;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--bg-3,#17171b);border:1px solid ' + T.line2 + ';box-shadow:0 16px 44px var(--shadow-pop,rgba(0,0,0,.55));color:' + T.text + '}' +
+    '#nvb-pop svg{width:19px;height:19px;display:block;flex:none}' +
+    '#nvb-pop .nvb-m{position:relative;flex:1;height:26px;border-radius:8px;overflow:hidden;background:color-mix(in srgb,' + T.text + ' 13%,transparent)}#nvb-pop .nvb-m:focus-within{outline:2px solid var(--focus,#4c4c4c);outline-offset:3px}' +
+    '#nvb-pop .nvb-si{position:absolute;inset:0 auto 0 0;background:' + T.text + '}' +
+    '#nvb-pop .nvb-top{position:absolute;inset:0 0 0 ' + TOPE + '%;background:linear-gradient(90deg,' + ACENTO + ' var(--v),color-mix(in srgb,' + ACENTO + ' 45%,transparent) var(--v))}' +
+    '#nvb-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}' +
+    '#nvb-pct{min-width:46px;text-align:right;font-size:15px;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums}#nvb-pct.max{color:' + ACENTO + '}';
   function render() {
     if (!pop) return;
-    let barras = '';
-    for (let k = 0; k < BARRAS; k++) barras += '<i class="nvb-b' + (k >= BARRAS - TOPE ? ' top' : '') + '" style="height:' + Math.round(16 + 84 * Math.pow(k / (BARRAS - 1), 1.35)) + '%"></i>';
-    pop.innerHTML = '<style>' + CSS + '</style>' +
-      '<div class="nvb-t">' + window.icon('speaker-wave') + 'Sound Booster</div>' +
-      '<div class="nvb-n"><span id="nvb-pct">' + level + '<small>%</small></span><span id="nvb-est"></span></div>' +
-      '<div class="nvb-m">' + barras + '<input id="nvb-range" type="range" min="100" max="500" step="10" value="' + level + '" aria-label="Volumen de esta pestaña"></div>' +
-      '<div class="nvb-q">' + [100, 200, 300, 400, 500].map((q) => '<button data-nvb="' + q + '"' + (q === 500 ? ' class="max"' : '') + '>' + (q === 500 ? 'Máx.' : q + '%') + '</button>').join('') + '</div>' +
-      '<div class="nvb-p">Solo cambia esta pestaña. Algunas webs protegen su audio y no lo permiten.</div>';
+    pop.innerHTML = '<style>' + CSS + '</style>' + window.icon('speaker-wave') +
+      '<div class="nvb-m"><i class="nvb-si"></i><i class="nvb-top"></i><input id="nvb-range" type="range" min="100" max="500" step="10" value="' + level + '" aria-label="Volumen de esta pestaña"></div>' +
+      '<span id="nvb-pct"></span>';
     pop.querySelector('#nvb-range').addEventListener('input', (e) => setLevel(+e.target.value, true));
-    pop.querySelectorAll('[data-nvb]').forEach((b) => b.addEventListener('click', () => setLevel(+b.dataset.nvb)));
     pintaNivel();
   }
 
