@@ -526,22 +526,21 @@
 
   <!-- ===== Rat Tool (descarga vídeo/audio · modo Twitch) ===== -->
   <div id="rat-pop" class="hidden">
-    <div class="rat-head"><span class="rat-brand">Rat Tool</span><span class="rat-sub" id="rat-headsub">Descargar video o audio</span></div>
-
-    <!-- Modo normal: descarga -->
-    <div id="rat-normal">
-      <div id="rat-detect" class="rat-detect hidden"><span id="rat-detect-logo"></span><div class="rat-detect-info"><div id="rat-detect-name"></div><div id="rat-detect-url"></div></div></div>
-      <input id="rat-url" type="text" spellcheck="false" placeholder="Pega un enlace de YouTube, Instagram, X, TikTok…" />
-      <div class="rat-plat" id="rat-plat"></div>
-      <label id="rat-qrow" class="rat-qrow hidden"><span>Resolución</span><select id="rat-quality"><option value="">Máxima</option></select></label>
-      <div class="rat-btns">
-        <button id="rat-video" class="rat-btn"><span data-ico="film"></span> Video MP4</button>
-        <button id="rat-audio" class="rat-btn"><span data-ico="musical-note"></span> Audio MP3</button>
-      </div>
-      <label id="rat-xtoggle" class="rat-xrow hidden"><span>Mostrar contenido sensible en X</span><span class="switch"><input type="checkbox" id="rat-xcheck" /><span class="slider"></span></span></label>
-      <div class="rat-note" id="rat-note"></div>
+    <div id="rat-foto" class="rat-foto">
+      <img id="rat-img" class="hidden" alt="" />
+      <div class="rat-marca"><span data-ico="mouse"></span>Rat Tool</div>
+      <button id="rat-close" class="rat-x" data-ico="x-mark" title="Cerrar"></button>
+      <div class="rat-pie"><div class="rat-de"><span id="rat-logo"></span><span id="rat-sitio"></span></div><div id="rat-tit"></div></div>
     </div>
-
+    <div id="rat-fila" class="rat-fila">
+      <label class="rat-cal"><span>Calidad</span><select id="rat-quality"><option value="">Máxima</option></select><i data-ico="chevron-down"></i></label>
+      <button id="rat-video" class="rat-btn fuerte" title="Descargar el video en MP4"><span data-ico="arrow-down-tray"></span>Video</button>
+      <button id="rat-audio" class="rat-btn" title="Descargar solo el audio en MP3"><span data-ico="musical-note"></span>Audio</button>
+    </div>
+    <label class="rat-enlace"><span data-ico="link"></span><input id="rat-url" type="text" spellcheck="false" placeholder="Pega un enlace de YouTube, TikTok, X…" aria-label="Enlace del video" /></label>
+    <div class="rat-plat" id="rat-plat"></div>
+    <label id="rat-xtoggle" class="rat-xrow hidden"><span>Mostrar contenido sensible en X</span><span class="switch"><input type="checkbox" id="rat-xcheck" /><span class="slider"></span></span></label>
+    <div class="rat-note" id="rat-note"></div>
   </div>
 
   <!-- ===== Panel recursos gráficos ===== -->

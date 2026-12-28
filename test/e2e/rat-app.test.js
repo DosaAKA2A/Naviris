@@ -105,12 +105,12 @@ test('el panel carga rat.js y reconoce plataformas y videos', opt, async () => {
 
 test('el texto del panel según el enlace', opt, async () => {
   const texto = (u) => evalua(`(() => { const i = document.getElementById('rat-url'); i.value = ${JSON.stringify(u)};
-    i.dispatchEvent(new Event('input')); return document.getElementById('rat-plat').textContent; })()`);
-  assert.equal(await texto('https://www.twitch.tv/videos/2915087502'), 'Plataforma: Twitch');
-  assert.equal(await texto('https://vimeo.com/98044508'), 'Plataforma: Vimeo');
+    i.dispatchEvent(new Event('input')); return document.getElementById('rat-plat').textContent || document.getElementById('rat-sitio').textContent; })()`);
+  assert.equal(await texto('https://www.twitch.tv/videos/2915087502'), 'Twitch');
+  assert.equal(await texto('https://vimeo.com/98044508'), 'Vimeo');
   assert.match(await texto('https://www.youtube.com/playlist?list=PLM6OA8eOe83s'), /^Es una lista de reproducción/);
   assert.match(await texto('https://www.tiktok.com/foryou'), /^Abre un video concreto/);
-  assert.equal(await texto('https://otro-sitio.example/algo'), 'Se intentará con yt-dlp.');
+  assert.equal(await texto('https://otro-sitio.example/algo'), 'otro-sitio.example');
   await texto('');
 });
 
@@ -125,6 +125,8 @@ test('motor listo y yt-dlp revisado contra GitHub sin errores', opt, async () =>
 test('calidades reales en el selector (YouTube con Deno) y ninguna para una lista', opt, async () => {
   const q = await evalua(`window.navirisApp.ytFormats('https://www.youtube.com/watch?v=aqz-KE-bpKQ')`);
   assert.ok(q.includes(1080) && q.includes(720), JSON.stringify(q));
+  const f = await evalua(`window.navirisApp.ytFicha('https://www.youtube.com/watch?v=aqz-KE-bpKQ')`);
+  assert.match(f.titulo, /Big Buck Bunny/); assert.match(f.imagen, /^https:/); assert.ok(f.calidades.includes(1080));
   assert.deepEqual(await evalua(`window.navirisApp.ytFormats('https://www.youtube.com/playlist?list=PLM6OA8eOe83s')`), []);
 });
 

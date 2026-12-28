@@ -4309,26 +4309,29 @@ ipcMain.handle('import:bookmarks', soloUI((_e, key) => {
 
 // Calidades disponibles (1080, 720, …) para el selector: el lado corto de cada
 // formato, como las nombra YouTube (un Short de 1080x1920 es 1080p).
-ipcMain.handle('yt:formats', soloUI(async (_e, url) => {
-  if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || rat.esLista(url) || rat.esDirecto(url) || !fs.existsSync(ytDlpPath())) return [];
+const FICHA_VACIA = { titulo: '', imagen: '', calidades: [] };
+async function fichaDeVideo(url) {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || rat.esLista(url) || rat.esDirecto(url) || !fs.existsSync(ytDlpPath())) return FICHA_VACIA;
   // Mismas cookies, user agent y Deno que la descarga: si no, Instagram y X no
   // enseñan calidades para un vídeo que luego sí bajaría, y YouTube sin Deno no
   // enseña 1080p. YouTube, sin cookies salvo que pida sesión (un reintento).
   const lee = (cookies) => new Promise((resolve) => {
     const child = spawn(ytDlpPath(), rat.argsFormatos({ url, deno: denoSiHay(), ua: UA_LIMPIO, cookies }), { windowsHide: true });
     let out = '', err = '';
-    const fin = (r) => { clearTimeout(timer); borraCookies(cookies); resolve(r); };
-    const timer = setTimeout(() => { try { child.kill(); } catch { /* ya acabó */ } fin({ calidades: [], err }); }, 30000);
+    const fin = (f) => { clearTimeout(timer); borraCookies(cookies); resolve({ f, err }); };
+    const timer = setTimeout(() => { try { child.kill(); } catch { /* ya acabó */ } fin(FICHA_VACIA); }, 30000);
     child.stdout.on('data', (d) => { out += d.toString('utf8'); });
     child.stderr.on('data', (d) => { err += d.toString('utf8'); });
-    child.on('error', () => fin({ calidades: [], err }));
-    child.on('close', () => { try { fin({ calidades: rat.calidades(JSON.parse(out)), err }); } catch { fin({ calidades: [], err }); } });
+    child.on('error', () => fin(FICHA_VACIA));
+    child.on('close', () => { try { fin(rat.ficha(JSON.parse(out))); } catch { fin(FICHA_VACIA); } });
   });
   const r = await lee(rat.cookiesDeEntrada(url) ? await cookiesParaYtDlp(url) : null);
-  if (r.calidades.length || rat.cookiesDeEntrada(url) || !rat.reintentaConCookies(r.err, url)) return r.calidades;
+  if (r.f.calidades.length || rat.cookiesDeEntrada(url) || !rat.reintentaConCookies(r.err, url)) return r.f;
   const cookies = await cookiesParaYtDlp(url);
-  return cookies ? (await lee(cookies)).calidades : [];
-}));
+  return cookies ? (await lee(cookies)).f : FICHA_VACIA;
+}
+ipcMain.handle('yt:ficha', soloUI((_e, url) => fichaDeVideo(url)));
+ipcMain.handle('yt:formats', soloUI(async (_e, url) => (await fichaDeVideo(url)).calidades));
 /* Pausar, reanudar y reintentar (2026-11-03). Solo las descargas del navegador:
    las del Rat Tool son yt-dlp y no se pueden pausar. Reintentar una que falló
    o se canceló la pide de nuevo en su misma sesión (contenedor o privada). */

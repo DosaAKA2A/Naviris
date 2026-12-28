@@ -921,32 +921,41 @@ html.vtabs #vtabs-slot .tab-hueco { flex: none; width: 100%; height: 34px; margi
 #res-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: min(52vh, 420px); overflow-y: auto; padding-right: 2px; }
 
 /* Rat Tool */
-#rat-pop { left: calc(var(--sidebar-w) + 8px); bottom: 92px; width: 300px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-.rat-head { display: flex; align-items: baseline; gap: 8px; }
-.rat-brand { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
-.rat-sub { font-size: 11px; color: var(--text-dim); }
-#rat-url { height: 34px; border-radius: 8px; border: 1px solid var(--line-3); background: var(--bg); color: var(--text); padding: 0 11px; font-size: 12.5px; outline: none; }
-#rat-url:focus { border-color: var(--focus); box-shadow: 0 0 0 3px var(--wash); }
-.rat-plat { font-size: 11px; color: var(--text-dim); min-height: 14px; }
-.rat-plat b { color: var(--ok); font-weight: 600; }
-.rat-detect { display: flex; align-items: center; gap: 11px; padding: 10px; border-radius: 10px; background: var(--bg-2); border: 1px solid var(--line); }
-.rat-detect-logo, #rat-detect-logo { width: 30px; height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--text); }
-#rat-detect-logo svg { width: 22px; height: 22px; }
-.rat-detect-info { min-width: 0; flex: 1; }
-#rat-detect-name { font-size: 12.5px; font-weight: 600; }
-#rat-detect-url { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rat-pop { left: calc(var(--sidebar-w) + 8px); bottom: 92px; --rat-b: color-mix(in srgb, var(--text) 9%, transparent); --rat-h: color-mix(in srgb, var(--text) 15%, transparent); width: 320px; padding: 9px; display: flex; flex-direction: column; gap: 8px; }
+/* La imagen del video hace de cabecera; sin imagen queda la tarjeta azul de Watch Party.
+   El texto va siempre sobre foto o azul: blanco en todos los temas. */
+.rat-foto { position: relative; flex: none; aspect-ratio: 16 / 9; border-radius: var(--r-s); overflow: hidden; isolation: isolate; color: #fff; background: radial-gradient(75% 130% at 100% 20%, #a9c8ff, #3f74ff 42%, #3f74ff00 78%) #1226e6; }
+.rat-foto img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.rat-foto.con::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#000000c7, #0003 34%, #0003 42%, #000000e6 88%); }
+.rat-foto.vacia { aspect-ratio: auto; height: 124px; }
+.rat-marca { position: absolute; left: 13px; top: 12px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; }
+.rat-marca span { display: flex; } .rat-marca svg { width: 21px; height: 21px; }
+.rat-x { position: absolute; right: 7px; top: 7px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: #141416; color: #fff; display: grid; place-items: center; cursor: pointer; }
+.rat-x:hover { background: #2c2c31; } .rat-x svg { width: 14px; height: 14px; }
+.rat-pie { position: absolute; left: 13px; right: 13px; bottom: 11px; }
+.rat-de { display: flex; align-items: center; gap: 7px; min-height: 17px; font-size: 12px; font-weight: 550; } .rat-de span { display: flex; } .rat-de svg { width: 16px; height: 16px; }
+#rat-tit { margin-top: 3px; font-size: 17px; font-weight: 650; line-height: 1.25; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.rat-fila { display: grid; grid-template-columns: 1fr 1.12fr 1fr; gap: 7px; }
+.rat-cal { position: relative; height: 44px; border-radius: var(--r-s); background: var(--rat-b); cursor: pointer; }
+.rat-cal:hover { background: var(--rat-h); }
+.rat-cal > span { position: absolute; left: 11px; top: 5px; font-size: 10.5px; color: var(--text-dim); pointer-events: none; }
+.rat-cal select { appearance: none; width: 100%; height: 100%; padding: 15px 24px 0 11px; border: 0; border-radius: inherit; background: none; color: var(--text); font-family: inherit; font-size: 13px; font-weight: 600; text-overflow: ellipsis; outline: none; cursor: pointer; }
+.rat-cal option { background: var(--bg-3); color: var(--text); }
+.rat-cal i { position: absolute; right: 9px; top: 21px; display: flex; color: var(--text-dim); pointer-events: none; } .rat-cal svg { width: 13px; height: 13px; }
+.rat-btn { height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: var(--r-s); background: var(--rat-b); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; transition: background var(--dur-1); }
+.rat-btn span { display: flex; } .rat-btn svg { width: 16px; height: 16px; }
+.rat-btn:hover { background: var(--rat-h); }
+.rat-btn.fuerte { background: var(--text); color: var(--bg); } .rat-btn.fuerte:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
+.rat-cal select:focus-visible, .rat-btn:focus-visible, .rat-x:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rat-enlace { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 12px; border-radius: var(--r-s); background: var(--bg); color: var(--text-dim); cursor: text; }
+.rat-enlace:focus-within { box-shadow: 0 0 0 1.5px var(--focus); }
+.rat-enlace span { display: flex; } .rat-enlace svg { width: 15px; height: 15px; }
+#rat-url { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--text-dim); font-family: inherit; font-size: 12.5px; text-overflow: ellipsis; outline: none; }
+#rat-url:focus { color: var(--text); }
+.rat-plat { padding: 0 4px 2px; font-size: 11.5px; line-height: 1.45; color: var(--text-dim); } .rat-plat:empty, .rat-note:empty { display: none; }
+.rat-plat b { font-weight: 600; }
 .rat-xrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--text-dim); padding: 4px 2px; cursor: pointer; }
-.rat-qrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--text-dim); padding: 2px 2px; }
-.rat-qrow select { height: 30px; border-radius: 8px; border: 1px solid var(--line-3); background: var(--bg); color: var(--text); padding: 0 8px; font-size: 12.5px; outline: none; cursor: pointer; min-width: 130px; }
-.rat-qrow select:focus { border-color: var(--focus); box-shadow: 0 0 0 3px var(--wash); }
-.rat-btns { display: flex; gap: 8px; }
-.rat-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--line); background: var(--bg-2); color: var(--text); font-size: 12.5px; padding: 10px; border-radius: 9px; cursor: pointer; transition: background var(--dur-1), border-color var(--dur-1); }
-.rat-btn svg { width: 15px; height: 15px; color: var(--text-dim); }
-.rat-btn:hover { background: var(--hover); border-color: var(--line-3); }
 .rat-note { font-size: 11px; color: var(--dim); line-height: 1.5; }
-/* Rat Tool: modo normal / modo Twitch comparten la disposición en columna */
-#rat-normal { display: flex; flex-direction: column; gap: 10px; }
-/* Rat Tool detecta Twitch en la pestaña activa: acento sutil */
 .sb-btn { position: relative; }
 
 /* Switch */

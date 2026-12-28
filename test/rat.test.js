@@ -190,6 +190,18 @@ test('calidades: lado corto, sin audio ni storyboards, de mayor a menor', () => 
   assert.deepEqual(rat.calidades(null), []);
 });
 
+test('ficha: título, imagen solo por https y calidades', () => {
+  assert.deepEqual(rat.ficha({ title: ' Hola ', thumbnail: 'http://i.example/a.jpg', formats: [{ vcodec: 'avc1', width: 1280, height: 720 }] }), { titulo: 'Hola', imagen: 'https://i.example/a.jpg', calidades: [720] });
+  assert.deepEqual(rat.ficha({ thumbnail: 'javascript:alert(1)' }), { titulo: '', imagen: '', calidades: [] });
+  assert.deepEqual(rat.ficha(null), { titulo: '', imagen: '', calidades: [] });
+});
+
+test('imagen de YouTube por el enlace; del resto, ninguna', () => {
+  const img = 'https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg';
+  for (const u of ['https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=3', 'https://youtu.be/aqz-KE-bpKQ?si=x', 'https://www.youtube.com/shorts/aqz-KE-bpKQ']) assert.equal(rat.imagenDe(u), img);
+  for (const u of ['https://vimeo.com/76979871', 'https://www.youtube.com/', 'https://www.youtube.com/watch?v=../x', 'nada']) assert.equal(rat.imagenDe(u), '');
+});
+
 test('lee el progreso, el nombre y la ruta final de la salida de yt-dlp', () => {
   assert.deepEqual(rat.leeLinea('[download]  45.2% of   10.00MiB at  1.00MiB/s ETA 00:05'), { tipo: 'progreso', percent: 45.2, total: 10485760 });
   assert.deepEqual(rat.leeLinea('[download]  12.0% of ~  5.50MiB at  1.00MiB/s ETA 00:10 (frag 3/25)'), { tipo: 'progreso', percent: 12, total: 5767168 });

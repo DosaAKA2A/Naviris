@@ -306,7 +306,7 @@ function abreRatCon(url) {
   ratPedida = url;
   if (els.ratPop.classList.contains('hidden')) { els.sbRat.click(); return; }
   ratPedida = null;
-  els.ratUrl.value = url; updateRatPlat(); els.ratQrow.classList.add('hidden'); loadRatQualities();
+  els.ratUrl.value = url; updateRatPlat(); cargaFichaRat();
 }
 els.sbRat.addEventListener('click', async (e) => {
   e.stopPropagation();
@@ -314,7 +314,6 @@ els.sbRat.addEventListener('click', async (e) => {
   if (!open) return;
   anclarPop(els.ratPop, els.sbRat);
   const tab = activeTab();
-  els.ratHeadsub.textContent = 'Descargar video o audio';
   const pedida = ratPedida; ratPedida = null;
   let url = pedida || (tab?.kind === 'web' ? tab.url : '');
   if (!pedida) {
@@ -327,46 +326,66 @@ els.sbRat.addEventListener('click', async (e) => {
   }
   els.ratUrl.value = url; updateRatPlat();
   els.ratXcheck.checked = !!settings.xRevealSensitive;
-  els.ratQrow.classList.add('hidden'); loadRatQualities();
+  cargaFichaRat();
   const ok = await window.navirisApp.ytAvailable();
-  els.ratNote.textContent = ok ? 'Se guarda en Descargas. En TikTok abre un video concreto; se baja sin marca de agua.' : 'No se pudo preparar el descargador. Reinicia Naviris e inténtalo de nuevo.';
+  els.ratNote.textContent = ok ? '' : 'No se pudo preparar el descargador. Reinicia Naviris e inténtalo de nuevo.';
 });
 
+let ratQualityToken = 0, ratQualityTimer = null;
+function ponFotoRat(src) {
+  els.ratImg.classList.toggle('hidden', !src); els.ratFoto.classList.toggle('con', !!src);
+  if (src) els.ratImg.src = src; else els.ratImg.removeAttribute('src');
+}
 function updateRatPlat() {
+  ratQualityToken++; // lo que venga de camino era de otro enlace
   const url = els.ratUrl.value.trim(); const p = window.ratTool.plataforma(url);
   const tab = activeTab(); const onSite = tab?.kind === 'web' && p && hostOf(tab.url) === hostOf(url);
   const looksVideo = window.ratTool.esVideo(url);
-  // Tarjeta de detección con logo + URL cuando estás en la web y es un video
-  // (en el feed decía a la vez "Video detectado" y "Abre un video concreto")
-  if (p && onSite && looksVideo) {
-    els.ratDetect.classList.remove('hidden');
-    els.ratDetectLogo.innerHTML = p.marca ? window.brandIcon(p.marca) : window.icon('film');
-    els.ratDetectName.textContent = 'Video en ' + p.nombre + ' detectado';
-    els.ratDetectUrl.textContent = url;
-  } else els.ratDetect.classList.add('hidden');
+  const lista = window.ratTool.esLista(url), directo = window.ratTool.esDirecto(url), vale = /^https?:\/\/\S/.test(url);
+  // Cabecera: lo que se sabe sin preguntar. El título y la imagen reales llegan
+  // después (cargaFichaRat); mientras, el título de la pestaña si es ese video.
+  const hay = vale && !lista && !directo && (looksVideo || !p);
+  ponFotoRat(hay ? window.ratTool.imagenDe(url) : '');
+  els.ratFoto.classList.toggle('vacia', !hay);
+  els.ratLogo.innerHTML = hay ? (p?.marca ? window.brandIcon(p.marca) : window.icon('film')) : '';
+  els.ratSitio.textContent = hay ? (p ? p.nombre : hostOf(url)) : '';
+  const deTab = hay && tab?.url === url ? String(tab.title || '').replace(/^\(\d+\)\s*/, '').replace(/ [-–|] YouTube$/, '') : '';
+  els.ratTit.textContent = hay ? (deTab || 'Leyendo el video…') : 'Descarga video o audio';
+  els.ratFila.classList.toggle('hidden', !vale || lista || directo);
   // Toggle de sensibilidad solo en X
   const onX = p && p.id === 'x' && onSite;
   els.ratXtoggle.classList.toggle('hidden', !onX);
   if (window.ratTool.esLista(url)) els.ratPlat.innerHTML = `<b style="color:var(--danger)">Es una lista de reproducción</b>: abre uno de sus videos para descargarlo.`;
   else if (window.ratTool.esDirecto(url)) els.ratPlat.innerHTML = `<b style="color:var(--danger)">Es un directo</b>: cuando acabe, descarga el video desde la pestaña Videos del canal.`;
   else if (p && !looksVideo) els.ratPlat.innerHTML = `<b style="color:var(--danger)">Abre un video concreto</b> o pega su enlace (en el feed no se detecta).`;
-  else els.ratPlat.innerHTML = p ? `Plataforma: <b>${p.nombre}</b>` : (url ? 'Se intentará con yt-dlp.' : '');
+  else els.ratPlat.textContent = '';
 }
-let ratQualityToken = 0, ratQualityTimer = null;
-async function loadRatQualities() {
+// Título, imagen y calidades del enlace (yt-dlp tarda unos segundos). Se puede
+// descargar sin esperar: «Máxima» ya está puesta.
+async function cargaFichaRat() {
   const url = els.ratUrl.value.trim();
-  if (!/^https?:\/\//.test(url)) { els.ratQrow.classList.add('hidden'); return; }
   const token = ++ratQualityToken;
-  els.ratQrow.classList.remove('hidden');
-  els.ratQuality.innerHTML = '<option value="">Cargando resoluciones…</option>';
-  let heights = [];
-  try { heights = await window.navirisApp.ytFormats(url); } catch {}
+  els.ratQuality.innerHTML = '<option value="">Máxima</option>';
+  if (!/^https?:\/\//.test(url)) return;
+  let f = null;
+  try { f = await window.navirisApp.ytFicha(url); } catch {}
   if (token !== ratQualityToken) return; // llegó otra petición más nueva
-  if (!heights.length) { els.ratQuality.innerHTML = '<option value="">Máxima calidad</option>'; return; }
-  els.ratQuality.innerHTML = '<option value="">Máxima calidad</option>';
-  heights.forEach((h) => { const o = document.createElement('option'); o.value = String(h); o.textContent = h + 'p'; els.ratQuality.appendChild(o); });
+  pintaFichaRat(f || { titulo: '', imagen: '', calidades: [] });
 }
-els.ratUrl.addEventListener('input', () => { updateRatPlat(); clearTimeout(ratQualityTimer); ratQualityTimer = setTimeout(loadRatQualities, 700); });
+function pintaFichaRat(f) {
+  if (f.titulo) { els.ratFoto.classList.remove('vacia'); els.ratTit.textContent = f.titulo; }
+  else if (els.ratTit.textContent === 'Leyendo el video…') els.ratTit.textContent = 'Video de ' + els.ratSitio.textContent;
+  if (f.titulo && !els.ratSitio.textContent) els.ratSitio.textContent = hostOf(els.ratUrl.value.trim());
+  if (f.imagen) ponFotoRat(f.imagen);
+  const antes = els.ratQuality.value;
+  f.calidades.forEach((h) => { const o = document.createElement('option'); o.value = String(h); o.textContent = h === 2160 ? '4K' : h === 4320 ? '8K' : h + 'p'; els.ratQuality.appendChild(o); });
+  els.ratQuality.value = antes;
+  if (!els.ratPop.classList.contains('hidden')) anclarPop(els.ratPop, els.sbRat); // pudo crecer
+}
+els.ratUrl.addEventListener('input', () => { updateRatPlat(); clearTimeout(ratQualityTimer); ratQualityTimer = setTimeout(cargaFichaRat, 700); });
+els.ratUrl.addEventListener('focus', () => els.ratUrl.select());
+els.ratClose.addEventListener('click', () => { els.ratPop.classList.add('hidden'); els.sbRat.classList.remove('open'); });
+els.ratImg.addEventListener('error', () => ponFotoRat(''));
 els.ratXcheck.addEventListener('change', async () => { settings = await window.navirisApp.setSettings({ xRevealSensitive: els.ratXcheck.checked }); const tab = activeTab(); if (tab?.kind === 'web' && /(^|\.)(x\.com|twitter\.com)$/.test(hostOf(tab.url))) tab.webview.reload(); toast(els.ratXcheck.checked ? 'Contenido sensible visible en X' : 'Sensibilidad de X restaurada'); });
 async function ratGrab(mode) { const url = els.ratUrl.value.trim(); if (!/^https?:/.test(url)) { toast('Pega un enlace válido'); return; } const quality = mode === 'video' ? els.ratQuality.value : ''; els.ratPop.classList.add('hidden'); els.sbRat.classList.remove('open'); toggleDownloads(true); await window.navirisApp.ytDownload(url, mode, quality); toast(mode === 'audio' ? 'Extrayendo MP3…' : (quality ? `Descargando video (${quality}p)…` : 'Descargando video…')); }
 els.ratVideo.addEventListener('click', () => ratGrab('video'));
