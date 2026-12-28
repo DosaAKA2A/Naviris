@@ -79,6 +79,31 @@ function togglePerf(force) {
 }
 
 const perfFilas = new Map();   // id de pestaña → su fila del panel
+/* El anillo: un trozo por proceso, en el orden de la lista. Las que comparten
+   proceso llevan el mismo color y cuentan una vez. Con color propio, las cuatro
+   primeras; el resto, uno común. */
+const PERF_TONOS = ['var(--text-strong)', '#7ba3ff', '#3f74ff', '#1226e6'], PERF_RESTO = 'color-mix(in srgb, var(--text) 38%, transparent)';
+function pintaAnillo(restoMb, mbPestanas, porId) {
+  const L = 2 * Math.PI * 52, total = Math.max(1, mbPestanas + restoMb), deProceso = new Map(), trozos = [];
+  const filas = [...perfFilas].sort(([, a], [, b]) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  for (const [id, fila] of filas) {
+    const f = porId.get(id), hay = f && f.mb !== null && f.mb !== undefined;
+    let tono = 'var(--track)';
+    if (hay) {
+      if (!deProceso.has(f.pid)) { deProceso.set(f.pid, PERF_TONOS[deProceso.size] || PERF_RESTO); trozos.push([f.mb, deProceso.get(f.pid)]); }
+      tono = deProceso.get(f.pid);
+    }
+    fila.querySelector('.perf-pt').style.background = tono;
+  }
+  trozos.push([restoMb, 'var(--track)']);
+  let va = 0;
+  const arcos = trozos.map(([mb, tono]) => {
+    const parte = mb / total * L, arco = `<circle r="52" cx="70" cy="70" style="stroke:${tono}" stroke-dasharray="${Math.max(1, parte - 3).toFixed(2)} ${L.toFixed(2)}" stroke-dashoffset="${(-va).toFixed(2)}"/>`;
+    va += parte; return arco;
+  }).join('');
+  const [n, u] = perfMB(mbPestanas + restoMb).split(' ');
+  els.perfResumen.innerHTML = `<svg viewBox="0 0 140 140" aria-hidden="true"><g transform="rotate(-90 70 70)" fill="none" stroke-width="17">${arcos}</g></svg><div class="perf-n"><b>${n.replace('.', ',')}</b><span>${u} en uso</span></div>`;
+}
 async function pintaPerf(reordena) {
   if (!els.perfPanel || els.perfPanel.classList.contains('hidden')) return;
   const web = tabs.filter((t) => t.kind === 'web');
@@ -92,16 +117,12 @@ async function pintaPerf(reordena) {
 
   const porId = new Map(d.filas.map((f) => [f.id, f]));
   const conDato = d.filas.filter((f) => f.mb !== null);
-  const pico = Math.max(1, ...conDato.map((f) => f.mb));
   const dePestanas = new Set();
   let mbPestanas = 0;
   for (const f of conDato) { if (!dePestanas.has(f.pid)) { dePestanas.add(f.pid); mbPestanas += f.mb; } }
 
-  const caja = (k, v, sub) => `<div class="perf-caja"><span class="perf-k">${k}</span><span class="perf-v">${v}</span><span class="perf-s">${sub}</span></div>`;
-  els.perfResumen.innerHTML =
-    caja('Naviris', perfMB(d.totalMb), d.totalCpu + ' % de CPU')
-    + caja('Pestañas', perfMB(mbPestanas), web.length + (web.length === 1 ? ' abierta' : ' abiertas'))
-    + caja('Interfaz', perfMB(d.restoMb), d.procesos + ' procesos');
+  els.perfTotalCpu.textContent = String(d.totalCpu).replace('.', ',') + ' % de CPU';
+  els.perfInterfaz.querySelector('.perf-mb').textContent = perfMB(d.restoMb);
 
   /* Las filas se REUTILIZAN y solo cambian sus datos: rehacerlas cada 2 s se
      comía el clic que caía en medio (el botón ya era otro) y las movía bajo el
@@ -115,8 +136,8 @@ async function pintaPerf(reordena) {
     if (!fila) {
       fila = document.createElement('div');
       fila.innerHTML = `
-        <img class="perf-fav" alt="" />
-        <div class="perf-info"><div class="perf-tit"></div><div class="perf-sub"></div><div class="perf-barra"><i></i></div></div>
+        <i class="perf-pt"></i>
+        <div class="perf-info"><div class="perf-tit"></div><div class="perf-sub"></div></div>
         <div class="perf-num"><div class="perf-mb"></div><div class="perf-cpu"></div></div>
         <button class="perf-acc"></button>`;
       fila.addEventListener('click', (e) => { if (!e.target.closest('.perf-acc')) activateTab(t.id); });
@@ -127,8 +148,6 @@ async function pintaPerf(reordena) {
         if (t.autoLoot) { toast('AutoClaim la mantiene despierta para seguir contando'); return; }
         duermePestana(t); renderTabs(); pintaPerf();
       });
-      const img = fila.querySelector('.perf-fav');
-      img.addEventListener('error', () => { img.style.visibility = 'hidden'; });
       perfFilas.set(t.id, fila);
       els.perfList.appendChild(fila);
     } else if (reordena) els.perfList.appendChild(fila);   // al final, en el orden nuevo
@@ -136,27 +155,21 @@ async function pintaPerf(reordena) {
     // De un espacio protegido que no se ha abierto en esta sesión no se enseña ni el título ni el dominio.
     const cerrado = (() => { const e = espacioDeTab(t); return e && e.bloqueado && !espDesbloqueados.has(e.id) ? e : null; })();
     const host = cerrado ? '' : hostDeTab(t);
-    const sub = t.asleep ? 'Dormida — no gasta nada'
-      : f.comparten > 1 ? `${host} — comparte proceso con ${f.comparten - 1} más`
-        : host;
+    const sub = t.asleep ? 'Dormida' : f.comparten > 1 ? `Comparte proceso con ${f.comparten - 1} más` : '';
     const hayMb = f.mb !== null && f.mb !== undefined;
     fila.querySelector('.perf-tit').textContent = cerrado ? 'Pestaña en ' + cerrado.nombre : (t.title || host || 'Pestaña');
     fila.querySelector('.perf-sub').textContent = sub;
-    const barra = fila.querySelector('.perf-barra');
-    barra.style.display = hayMb ? '' : 'none';
-    if (hayMb) barra.firstElementChild.style.width = Math.round((f.mb / pico) * 100) + '%';
+    fila.title = host;
     fila.querySelector('.perf-mb').textContent = hayMb ? perfMB(f.mb) : '—';
     const cpu = fila.querySelector('.perf-cpu');
-    cpu.textContent = f.cpu !== null && f.cpu !== undefined ? f.cpu + ' %' : '';
-    cpu.classList.toggle('alta', (f.cpu || 0) >= 15);
+    // El procesador solo se enseña cuando esa pestaña está tirando de él.
+    const alta = (f.cpu || 0) >= 15;
+    cpu.textContent = alta ? String(f.cpu).replace('.', ',') + ' % de CPU' : '';
+    cpu.classList.toggle('alta', alta);
     const acc = fila.querySelector('.perf-acc'), accTit = t.asleep ? 'Despertar' : 'Dormir esta pestaña';
-    if (acc.title !== accTit) { acc.title = accTit; acc.innerHTML = window.icon(t.asleep ? 'arrow-path' : 'moon-zzz'); }
-    const favImg = fila.querySelector('.perf-fav'), fav = t.favicon && !cerrado ? t.favicon : '';
-    if ((favImg.getAttribute('src') || '') !== fav) {   // por .src, NUNCA interpolado en el HTML
-      favImg.style.visibility = '';
-      if (fav) favImg.src = fav; else favImg.removeAttribute('src');
-    }
+    if (acc.title !== accTit) { acc.title = accTit; acc.innerHTML = window.icon(t.asleep ? 'arrow-path' : 'moon'); }
   }
+  pintaAnillo(d.restoMb, mbPestanas, porId);
   els.perfNota.textContent = 'Dormir una pestaña libera su proceso entero. Naviris ya lo hace solo a los 30 minutos sin usarla.';
 }
 

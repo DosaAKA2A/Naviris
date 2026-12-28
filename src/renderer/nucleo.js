@@ -48,7 +48,7 @@ const els = {};
   'prompt-ok', 'prompt-cancel',   'perm-bar', 'perm-text', 'perm-remember', 'perm-allow', 'perm-block', 'perm-modal', 'perm-list', 'perm-clear-all', 'perm-modal-close',
   'pw-bar', 'pw-text', 'pw-no', 'pw-yes',
   'find-bar', 'find-input', 'find-count', 'find-prev', 'find-next', 'find-close',
-  'sb-perf', 'hub-dock', 'perf-panel', 'perf-close', 'perf-resumen', 'perf-list', 'perf-nota', 'find-otras',
+  'sb-perf', 'hub-dock', 'perf-panel', 'perf-close', 'perf-total-cpu', 'perf-interfaz', 'perf-resumen', 'perf-list', 'perf-nota', 'find-otras',
   'vtabs-col', 'vtabs-slot', 'vtabs-new', 'opt-vtabs', 'div-barra', 'div-salir', 'sb-espacios', 'esp-pop',
   'opt-buscador', 'opt-preguntar-descargas', 'tab-dialogo', 'td-tit', 'td-texto', 'td-url', 'td-valor', 'td-certs', 'td-silencio', 'td-silenciar', 'td-cancelar', 'td-aceptar',
   'datos-modal', 'datos-periodo', 'datos-historial', 'datos-cookies', 'datos-cache', 'datos-cancelar', 'datos-borrar'
