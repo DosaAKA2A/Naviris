@@ -1,5 +1,5 @@
 /* Naviris addon: Watch Party v2.10.0
-   Ver video a la vez con amigos en Crunchyroll, Netflix, Disney+, YouTube y
+   Ver video a la vez con amigos en Crunchyroll, Netflix, HBO Max, Disney+, YouTube y
    MOOVIN (moovin.live).
    NO transmite video: cada quien reproduce su propia copia con su propia
    cuenta; solo se sincronizan las señales de control (play/pausa/seek) y un
@@ -28,6 +28,7 @@
    quien está en la sala, los permisos en dos botones y tus mensajes a la
    derecha. El protocolo no cambia: la lista de personas se arma con lo que ya
    llegaba (quién entra, sale o manda algo) y, si falta alguien, se dice cuántos.
+   Se añade HBO Max (hbomax.com/video/watch/<id>; max.com redirige ahí).
    v2.9.1 (2026-12-25): si pausabas justo después de una orden del otro (o de
    un ajuste automático), tu pausa se tomaba por eco: no salía de tu equipo y
    el video volvía a arrancar solo.
@@ -166,11 +167,12 @@
     '#' + BTN_ID + '.nvp-netflix{color:#e50914}',
     '#' + BTN_ID + '.nvp-crunchy{color:#f47521}',
     '#' + BTN_ID + '.nvp-disney{color:#3aa0ff}',
+    '#' + BTN_ID + '.nvp-hbo{color:#a78bfa}',
     '#' + BTN_ID + '.nvp-youtube{color:#ff4444}',
     '#' + BTN_ID + '.nvp-iris{color:#dc402a}',
     '#' + BTN_ID + '{position:relative}',
     '#' + BTN_ID + '.nvp-live::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--realce, #9ee2b8)}',
-    '#' + BTN_ID + '.nvp-live:not(.nvp-netflix):not(.nvp-crunchy):not(.nvp-disney):not(.nvp-youtube):not(.nvp-iris){color:var(--realce, #9ee2b8)}',
+    '#' + BTN_ID + '.nvp-live:not(.nvp-netflix):not(.nvp-crunchy):not(.nvp-disney):not(.nvp-hbo):not(.nvp-youtube):not(.nvp-iris){color:var(--realce, #9ee2b8)}',
     /* Panel: columna acoplada al borde derecho, altura completa (el contenido
        se encoge; nada queda tapado) */
     '#nvp-panel{position:relative;flex:0 0 320px;width:320px;min-width:0;display:flex;flex-direction:column;min-height:0;background:var(--bg-2,#121217);border-left:1px solid var(--line,#26262d);overflow:hidden}',
@@ -326,13 +328,14 @@
   panel.querySelector('#nvp-close').innerHTML = ICON_X;
 
   /* ---------- Sitios e identidad del video ---------- */
-  var SITIOS = { netflix: 'Netflix', crunchy: 'Crunchyroll', disney: 'Disney+', youtube: 'YouTube', iris: 'MOOVIN' };
-  var LISTA_SITIOS = 'Crunchyroll, Netflix, Disney+, YouTube o MOOVIN';
+  var SITIOS = { netflix: 'Netflix', crunchy: 'Crunchyroll', disney: 'Disney+', hbo: 'HBO Max', youtube: 'YouTube', iris: 'MOOVIN' };
+  var LISTA_SITIOS = 'Crunchyroll, Netflix, HBO Max, Disney+, YouTube o MOOVIN';
   function siteOf(url) {
     var h = ''; try { h = new URL(url).hostname; } catch (e) { return null; }
     if (/(^|\.)netflix\.com$/.test(h)) return 'netflix';
     if (/(^|\.)crunchyroll\.com$/.test(h)) return 'crunchy';
     if (/(^|\.)disneyplus\.com$/.test(h)) return 'disney';
+    if (/(^|\.)(hbomax|max)\.com$/.test(h)) return 'hbo';
     if (/(^|\.)(youtube\.com|youtu\.be)$/.test(h)) return 'youtube';
     // MOOVIN: solo moovin.live. El dominio viejo de IRIS caducó y hoy es un aparcado: lo
     // que llegue de la sala apuntando ahí no se abre.
@@ -349,6 +352,9 @@
     // Disney+: /video/<uuid> (y /play/<uuid> en algunos flujos)
     m = /disneyplus\.com\/(?:[a-z-]+\/)?(?:video|play)\/([a-f0-9-]{8,})/i.exec(url || '');
     if (m) return 'dp:' + m[1].toLowerCase();
+    // HBO Max: /video/watch/<id>[/<edición>], con o sin país e idioma delante
+    m = /(?:\/\/|\.)(?:hbomax|max)\.com\/(?:[a-z-]+\/){0,2}video\/watch\/([\w-]{8,})/i.exec(url || '');
+    if (m) return 'hb:' + m[1].toLowerCase();
     // YouTube: watch?v=ID, youtu.be/ID, /live/ID, /embed/ID, /shorts/ID
     m = /[?&]v=([\w-]{6,})/.exec(url || '');
     if (m && /youtube\.com|youtu\.be/.test(url)) return 'yt:' + m[1];
@@ -370,7 +376,7 @@
     var id = ep.slice(3);
     if (ep.indexOf('nf:') === 0) return 'https://www.netflix.com/watch/' + id;
     if (ep.indexOf('yt:') === 0) return 'https://www.youtube.com/watch?v=' + id;
-    if (ep.indexOf('cr:') === 0 || ep.indexOf('dp:') === 0) return url.split(/[?#]/)[0];
+    if (ep.indexOf('cr:') === 0 || ep.indexOf('dp:') === 0 || ep.indexOf('hb:') === 0) return url.split(/[?#]/)[0];
     return url;   // MOOVIN: origen + ruta + ?v= ya es la forma canónica
   }
   /* Lo que llega de la sala lo ha mandado otra persona y el relay lo reenvía
@@ -378,7 +384,7 @@
   function urlSegura(u) {
     try { return typeof u === 'string' && new URL(u).protocol === 'https:' && !!siteOf(u); } catch (e) { return false; }
   }
-  function tituloLimpio(t) { return String(t || '').replace(/ - Crunchyroll.*$| - Netflix.*$| - YouTube$| — MOOVIN$/i, ''); }
+  function tituloLimpio(t) { return String(t || '').replace(/ - Crunchyroll.*$| - Netflix.*$| - YouTube$| — MOOVIN$| [•|·-] (?:HBO )?Max$/i, ''); }
   function fmtT(s) {
     if (typeof s !== 'number' || !isFinite(s)) return '';
     s = Math.max(0, Math.round(s));
@@ -1070,6 +1076,7 @@
     b.classList.toggle('nvp-netflix', site === 'netflix');
     b.classList.toggle('nvp-crunchy', site === 'crunchy');
     b.classList.toggle('nvp-disney', site === 'disney');
+    b.classList.toggle('nvp-hbo', site === 'hbo');
     b.classList.toggle('nvp-youtube', site === 'youtube');
     b.classList.toggle('nvp-iris', site === 'iris');
   }
