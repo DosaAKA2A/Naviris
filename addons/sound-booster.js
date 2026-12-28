@@ -85,13 +85,13 @@
   function closePop() { if (pop) { pop.remove(); pop = null; document.removeEventListener('mousedown', onAway, true); } }
   function onAway(e) { if (pop && !pop.contains(e.target) && (!btnRef || !btnRef.contains(e.target))) closePop(); }
 
-  const CSS = '#nvb-pop{position:fixed;z-index:99999;width:300px;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--bg-3,#17171b);border:1px solid ' + T.line2 + ';box-shadow:0 16px 44px var(--shadow-pop,rgba(0,0,0,.55));color:' + T.text + '}' +
-    '#nvb-pop svg{width:19px;height:19px;display:block;flex:none}' +
-    '#nvb-pop .nvb-m{position:relative;flex:1;height:26px;border-radius:8px;overflow:hidden;background:color-mix(in srgb,' + T.text + ' 13%,transparent)}#nvb-pop .nvb-m:focus-within{outline:2px solid var(--focus,#4c4c4c);outline-offset:3px}' +
+  const CSS = '#nvb-pop{position:fixed;z-index:99999;width:320px;box-sizing:border-box;display:flex;align-items:center;gap:13px;padding:16px;border-radius:12px;background:var(--bg-3,#17171b);border:1px solid ' + T.line2 + ';box-shadow:0 16px 44px var(--shadow-pop,rgba(0,0,0,.55));color:' + T.text + '}' +
+    '#nvb-pop svg{width:22px;height:22px;display:block;flex:none}' +
+    '#nvb-pop .nvb-m{position:relative;flex:1;height:36px;border-radius:9px;overflow:hidden;background:color-mix(in srgb,' + T.text + ' 13%,transparent)}#nvb-pop .nvb-m:focus-within{outline:2px solid var(--focus,#4c4c4c);outline-offset:3px}' +
     '#nvb-pop .nvb-si{position:absolute;inset:0 auto 0 0;background:' + T.text + '}' +
     '#nvb-pop .nvb-top{position:absolute;inset:0 0 0 ' + TOPE + '%;background:linear-gradient(90deg,' + ACENTO + ' var(--v),color-mix(in srgb,' + ACENTO + ' 45%,transparent) var(--v))}' +
     '#nvb-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}' +
-    '#nvb-pct{min-width:46px;text-align:right;font-size:15px;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums}#nvb-pct.max{color:' + ACENTO + '}';
+    '#nvb-pct{min-width:55px;text-align:right;font-size:18px;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums}#nvb-pct.max{color:' + ACENTO + '}';
   function render() {
     if (!pop) return;
     pop.innerHTML = '<style>' + CSS + '</style>' + window.icon('speaker-wave') +
