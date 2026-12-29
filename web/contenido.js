@@ -1,7 +1,7 @@
 window.CONTENIDO={
  "ajustes": {
-  "titulo": "Naviris, el navegador que ya viene con todo",
-  "descripcion": "Descargas, drops de Twitch, salas para ver juntos y bloqueador de anuncios, sin instalar extensiones. Gratis para Windows y Android.",
+  "titulo": "Naviris hace lo que tu navegador no",
+  "descripcion": "Baja videos, reclama por ti los drops de Twitch, pone la misma peli en casa de tus amigos y se come los anuncios. Sin extensiones y gratis en Windows y Android.",
   "compartir": {
    "src": "img/compartir.jpg",
    "x": 50,
@@ -41,7 +41,7 @@ window.CONTENIDO={
  },
  "frase": {
   "visible": true,
-  "texto": "Cada herramienta era una extensión. Ahora todas vienen dentro.",
+  "texto": "Cada herramienta era una extensión. Ahora todas vienen incluidas.",
   "fondo": {
    "src": "",
    "x": 50,
@@ -58,7 +58,7 @@ window.CONTENIDO={
   "lista": [
    {
     "n": "",
-    "t": "Un símbolo, siete colores",
+    "t": "Un símbolo, diferentes personalidades.",
     "fondo": {
      "src": "img/haz-azul.webp",
      "x": 50,
@@ -97,7 +97,7 @@ window.CONTENIDO={
    },
    {
     "n": "100 MB",
-    "t": "ocupa el instalador",
+    "t": "Peso reducido de instalador",
     "fondo": {
      "src": "",
      "x": 50,
@@ -152,14 +152,14 @@ window.CONTENIDO={
  "funciones": {
   "visible": true,
   "grupos": [
-   "Ver, bajar y compartir",
+   "Mira lo  que quieras con tus amigos",
    "Privado de fábrica",
    "Todo a mano"
   ],
   "lista": [
    {
     "titulo": "Rat Tool",
-    "texto": "Pega un enlace y llévate el video o el audio.",
+    "texto": "Descarga absolutamente todo.",
     "fondo": {
      "src": "img/video-nubes.webp",
      "x": 50,
@@ -172,7 +172,7 @@ window.CONTENIDO={
    },
    {
     "titulo": "AutoClaim",
-    "texto": "Reclama por ti los puntos y los drops de Twitch.",
+    "texto": "Reclama por ti los puntos y los drops de tu canales de Twitch.",
     "fondo": {
      "src": "img/c-nieve.webp",
      "x": 50,
@@ -198,7 +198,7 @@ window.CONTENIDO={
    },
    {
     "titulo": "Más volumen",
-    "texto": "Sube el sonido de una pestaña hasta el 500 %.",
+    "texto": "Potencia el sonido de cualquier pestaña",
     "fondo": {
      "src": "img/c-ondas.webp",
      "x": 50,
@@ -342,7 +342,7 @@ window.CONTENIDO={
    "Sincronización"
   ],
   "video": {
-   "src": "img/video-tierra.webp",
+   "src": "m/1384649-a11b0679.webp",
    "x": 50,
    "y": 50,
    "zoom": 100,
@@ -352,11 +352,11 @@ window.CONTENIDO={
   },
   "caras": [
    {
-    "nombre": "Tú",
+    "nombre": "Dosa",
     "foto": {
-     "src": "img/cara-tu.webp",
+     "src": "m/b4437cfab070df39291140342aedb4ea-f41ddf19.webp",
      "x": 50,
-     "y": 50,
+     "y": 0,
      "zoom": 100,
      "oscuro": 0,
      "blur": 0,
@@ -366,7 +366,7 @@ window.CONTENIDO={
    {
     "nombre": "Leo",
     "foto": {
-     "src": "img/cara-leo.webp",
+     "src": "m/aca8f1b00bc52f4d6424865f33de1b6b-b6d31a6d.webp",
      "x": 50,
      "y": 50,
      "zoom": 100,
@@ -378,7 +378,7 @@ window.CONTENIDO={
    {
     "nombre": "Nora",
     "foto": {
-     "src": "img/cara-nora.webp",
+     "src": "m/2866aa5940d61dc7e2b8ac59f6c6e5fc-26e9184e.webp",
      "x": 50,
      "y": 50,
      "zoom": 100,
@@ -387,6 +387,12 @@ window.CONTENIDO={
      "gris": false
     }
    }
+  ],
+  "chat": [
+   "Buenas, ¿qué vemos hoy?",
+   "Noche en calma",
+   "¿Listos? Yo ya tengo las palomitas",
+   "Empezamos"
   ]
  },
  "temas": {
@@ -556,4 +562,4 @@ window.CONTENIDO={
   }
  }
 };
-window.CONTENIDO_REV=1;
+window.CONTENIDO_REV=8;
