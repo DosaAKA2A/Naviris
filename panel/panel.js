@@ -203,7 +203,7 @@ function campo(c) {
   }
   if (c.t === 'img') return campoImg(c);
   if (c.t === 'nota') return el('p', { className: 'nota' }, c.n);
-  return el('div', { className: 'campo' }, el('span', {}, 'Foto'), el('div', { className: 'formas' }, ...[['azul', 'Portátil azul'], ['clara', 'Monitor claro']].map(([k, n]) => el('button', { className: C.escena.foto === k ? 'si' : '', 'aria-pressed': C.escena.foto === k, onclick: () => { if (C.escena.foto !== k) estructura(() => C.escena.foto = k); } }, n))));
+  return el('div', { className: 'campo' }, el('span', {}, 'Foto'), el('div', { className: 'formas' }, ...[['azul', 'Portátil blanco'], ['clara', 'Monitor claro']].map(([k, n]) => el('button', { className: C.escena.foto === k ? 'si' : '', 'aria-pressed': C.escena.foto === k, onclick: () => { if (C.escena.foto !== k) estructura(() => C.escena.foto = k); } }, n))));
 }
 const donde = src => (src.startsWith('m/') ? NUBE + '/' : '../web/') + src;
 const vista = src => /\.(mp4|webm)$/i.test(src) ? el('video', { src: donde(src) + '#t=0.1', muted: true, playsInline: true, preload: 'metadata' }) : el('img', { loading: 'lazy', decoding: 'async', alt: '', src: donde(src) });
