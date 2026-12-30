@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const { coloca, seguidas, pisa, camara, punto } = require('../src/ruta-vpn');
+const { coloca, seguidas, pisa, camara, punto, alza, baja } = require('../src/ruta-vpn');
 
 const caja = {}; vm.createContext(caja);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/renderer/tor-mapa.js'), 'utf8') + ';globalThis.M = TOR_MAPA', caja);
@@ -28,9 +28,18 @@ test('las longitudes se cortan por donde no hay nadie', () => {
 
 test('el centro del mapa cae donde dice la cámara', () => {
   const c = camara(1216, 692, [C.es, C.se, C.ro, C.de]);
-  assert.deepEqual(punto(c, c.lon, c.lat), [c.x, c.y]);
+  const [x, y] = punto(c, c.lon, baja(c.alto)); assert.ok(Math.hypot(x - c.x, y - c.y) < 1e-6, [x, y].join());
   assert.ok(c.esc > 12, 'Europa se ve de cerca');
   assert.ok(camara(1216, 692, [C.es, C.us, C.jp, C.au]).esc < 6, 'medio mundo, de lejos');
+});
+
+// «Mapa mundo deformado» (Dosa, 2026-12-28): la forma de los países dependía de por dónde pasara la ruta.
+test('el mundo tiene siempre la misma forma, pase por donde pase la ruta', () => {
+  for (const l of [-55, -20, 0, 35, 60, 80]) assert.ok(Math.abs(baja(alza(l)) - l) < 1e-9, String(l));
+  assert.ok(Math.abs(alza(60) - 68.57) < .01 && Math.abs(alza(-60) + alza(60)) < 1e-9, 'la de Miller: ' + alza(60));
+  const forma = (sitios) => { const c = camara(1216, 692, sitios), [x0, y0] = punto(c, -17, 37), [x1, y1] = punto(c, 51, -35); return (x1 - x0) / (y1 - y0); };   // África, de punta a punta
+  const norte = forma([C.es, C.de, C.fi, C.jp]), sur = forma([C.br, C.au, C.nz]);
+  assert.ok(Math.abs(norte - sur) < 1e-9 && norte > .85 && norte < 1, `${norte} y ${sur}`);
 });
 
 test('con 3.000 rutas al azar y seis tamaños de ventana, nada se pisa ni se sale', () => {
