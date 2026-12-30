@@ -1,7 +1,7 @@
-/* Naviris addon: Sound Booster v1.0.1
+/* Naviris addon: Sound Booster v1.1.0
    Amplifica el volumen de la pestaña activa por encima del 100% (hasta 500%)
-   con la Web Audio API (GainNode). Control con deslizador y niveles rápidos.
-   UI minimalista monocroma, sin emojis. */
+   con la Web Audio API (GainNode). Una sola línea: icono, barra que se
+   arrastra y número; el tramo del tope va en color de acento. */
 (function () {
   let pop = null;
   let btnRef = null;
@@ -12,6 +12,10 @@
   // Colores del tema, con el valor de siempre de respaldo: el panel se ve como el
   // resto de Naviris en los temas claros y no mete lila en el monocromo.
   const T = { line2: 'var(--line-2, #2c2c32)', text: 'var(--text, #ececef)', muted: 'var(--muted, #8b8d94)', dim: 'var(--dim, #5c5e64)', realce: 'var(--realce, #b98cff)' };
+  // El tope, en el acento del tema; lo demás, en el color del texto (más apagado si el acento ya es blanco).
+  // Los dos nombres son de la 3.0.2: en las versiones anteriores, el realce y el texto de siempre.
+  const ACENTO = 'var(--acento-linea, var(--realce, #3f74ff))', BARRA = 'var(--junto-al-acento, ' + T.text + ')';
+  const TOPE = 80;   // desde qué punto de la barra (en %) es "el tope"
 
   // Código que se inyecta en la página: crea un AudioContext con un GainNode y
   // encamina cada <video>/<audio> por él. gain 1 = 100%. createMediaElementSource
@@ -61,14 +65,10 @@
   }
   function pintaNivel() {
     if (!pop) return;
-    const p = pop.querySelector('#nvb-pct');
-    if (p) { p.textContent = level + '%'; p.style.color = level > 100 ? T.realce : T.muted; }
-    pop.querySelectorAll('[data-nvb]').forEach((b) => {
-      const sel = +b.dataset.nvb === level;
-      b.style.borderColor = sel ? T.realce : T.line2;
-      b.style.background = sel ? 'color-mix(in srgb, ' + T.realce + ' 15%, transparent)' : 'none';
-      b.style.color = sel ? T.text : T.muted;
-    });
+    const v = 8 + (level - 100) / 400 * 92;   // al 100 % queda un resto de barra: es volumen normal, no silencio
+    pop.querySelector('.nvb-si').style.width = Math.min(v, TOPE) + '%';
+    pop.querySelector('.nvb-top').style.setProperty('--v', Math.max(0, (v - TOPE) / (100 - TOPE) * 100) + '%');
+    const p = pop.querySelector('#nvb-pct'); p.textContent = level + '%'; p.classList.toggle('max', level >= 500);
   }
   function pintaBoton() {
     const b = document.getElementById('adt-sound-booster');
@@ -86,22 +86,20 @@
   function closePop() { if (pop) { pop.remove(); pop = null; document.removeEventListener('mousedown', onAway, true); } }
   function onAway(e) { if (pop && !pop.contains(e.target) && (!btnRef || !btnRef.contains(e.target))) closePop(); }
 
+  const CSS = '#nvb-pop{position:fixed;z-index:99999;width:320px;box-sizing:border-box;display:flex;align-items:center;gap:13px;padding:16px;border-radius:12px;background:var(--bg-3,#17171b);border:1px solid ' + T.line2 + ';box-shadow:0 16px 44px var(--shadow-pop,rgba(0,0,0,.55));color:' + T.text + '}' +
+    '#nvb-pop svg{width:22px;height:22px;display:block;flex:none}' +
+    '#nvb-pop .nvb-m{position:relative;flex:1;height:36px;border-radius:9px;overflow:hidden;background:var(--acento-riel,color-mix(in srgb,' + T.text + ' 13%,transparent))}#nvb-pop .nvb-m:focus-within{outline:2px solid var(--focus,#4c4c4c);outline-offset:3px}' +
+    '#nvb-pop .nvb-si{position:absolute;inset:0 auto 0 0;background:' + BARRA + '}' +
+    '#nvb-pop .nvb-top{position:absolute;inset:0 0 0 ' + TOPE + '%;background:linear-gradient(90deg,' + ACENTO + ' var(--v),color-mix(in srgb,' + ACENTO + ' var(--acento-espera, 45%),transparent) var(--v))}' +
+    '#nvb-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}' +
+    '#nvb-pct{min-width:55px;text-align:right;font-size:18px;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums}#nvb-pct.max{color:' + ACENTO + '}';
   function render() {
     if (!pop) return;
-    const quick = [100, 150, 200, 300, 500];
-    pop.innerHTML =
-      '<div style="display:flex;align-items:center;gap:8px;margin:0 2px 12px">' +
-        '<span style="display:inline-flex;width:15px;height:15px;color:' + T.realce + '">' + window.icon('speaker-wave') + '</span>' +
-        '<span style="font-size:13px;font-weight:600;color:' + T.text + '">Sound Booster</span>' +
-        '<span id="nvb-pct" style="margin-left:auto;font-family:ui-monospace,monospace;font-size:13px;color:' + (level > 100 ? T.realce : T.muted) + '">' + level + '%</span>' +
-      '</div>' +
-      '<input id="nvb-range" type="range" min="100" max="500" step="10" value="' + level + '" style="width:100%;accent-color:' + T.realce + '">' +
-      '<div style="display:flex;gap:6px;margin-top:12px">' +
-        quick.map((q) => '<button data-nvb="' + q + '" style="flex:1;padding:6px 0;border:1px solid ' + (q === level ? T.realce : T.line2) + ';border-radius:8px;font-size:11px;cursor:pointer;background:' + (q === level ? 'color-mix(in srgb, ' + T.realce + ' 15%, transparent)' : 'none') + ';color:' + (q === level ? T.text : T.muted) + '">' + q + '%</button>').join('') +
-      '</div>' +
-      '<div style="font-size:10.5px;color:' + T.dim + ';margin-top:11px;line-height:1.5">Amplifica solo esta pestaña. Algunos sitios con audio protegido pueden no permitirlo.</div>';
+    pop.innerHTML = '<style>' + CSS + '</style>' + window.icon('speaker-wave') +
+      '<div class="nvb-m"><i class="nvb-si"></i><i class="nvb-top"></i><input id="nvb-range" type="range" min="100" max="500" step="10" value="' + level + '" aria-label="Volumen de esta pestaña"></div>' +
+      '<span id="nvb-pct"></span>';
     pop.querySelector('#nvb-range').addEventListener('input', (e) => setLevel(+e.target.value, true));
-    pop.querySelectorAll('[data-nvb]').forEach((b) => b.addEventListener('click', () => setLevel(+b.dataset.nvb)));
+    pintaNivel();
   }
 
   function openPop(btn) {
@@ -109,12 +107,12 @@
     btnRef = btn;
     const r = btn.getBoundingClientRect();
     pop = document.createElement('div');
-    pop.style.cssText = 'position:fixed;left:' + Math.round(r.right + 10) + 'px;top:' + Math.round(Math.min(r.top, innerHeight - 200)) + 'px;' +
-      'z-index:99999;background:var(--bg-3, #17171b);border:1px solid ' + T.line2 + ';border-radius:12px;padding:13px;width:250px;' +
-      'box-shadow:0 16px 44px var(--shadow-pop, rgba(0,0,0,.55));color:' + T.text + ';';
+    pop.id = 'nvb-pop';
+    pop.style.left = Math.round(r.right + 10) + 'px';
     document.body.appendChild(pop);
     document.addEventListener('mousedown', onAway, true);
     render();
+    pop.style.top = Math.round(Math.max(8, Math.min(r.top, innerHeight - pop.offsetHeight - 12))) + 'px';
   }
 
   naviris.registerTool({

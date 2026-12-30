@@ -13,22 +13,22 @@
     {
       "id": "sound-booster",
       "name": "Sound Booster",
-      "version": "1.0.1",
+      "version": "1.1.0",
       "kind": "tool",
       "icon": "speaker-wave",
-      "description": "Sube el volumen de la pestaña activa hasta el 500% cuando el audio original se queda corto: deslizador preciso, niveles rápidos de un toque y vuelta al 100% al instante. Ideal para videos y directos que suenan demasiado bajo. Requiere Naviris 2.5 o superior.",
+      "description": "Sube el volumen de la pestaña activa hasta el 500% cuando el audio original se queda corto: una barra que arrastras y el número al lado. Ideal para videos y directos que suenan demasiado bajo. Requiere Naviris 2.5 o superior.",
       "entry": "https://naviris.site/addons/sound-booster.js",
-      "sha256": "89f35036af1263840a162a67f5665f9f527924b8afb4a86703bee7979e859855"
+      "sha256": "bf6e1208955891aed76a4a246f6cad7554e8d60da9270a2cf1fa7eb2f3255fc6"
     },
     {
       "id": "watch-party",
       "name": "Watch Party",
-      "version": "2.9.1",
+      "version": "2.10.0",
       "kind": "tool",
       "icon": "eye-fill",
-      "description": "Crea una sala, comparte el código y vean lo mismo a la vez en Crunchyroll, Netflix, Disney+, YouTube y MOOVIN (moovin.live), el reproductor de Irios Studio. Para unirte basta el código, desde cualquier pestaña: se abre solo el video del anfitrión y desde ahí todo va sincronizado, incluidos los cambios de capítulo. El chat acompaña al video en un panel lateral y narra cada acción, y el anfitrión decide quién controla y quién puede cambiar el video. Nadie transmite nada: cada persona reproduce con su propia cuenta. Requiere Naviris 2.8.0 o superior.",
+      "description": "Crea una sala, comparte el código y vean lo mismo a la vez en Crunchyroll, Netflix, Disney+, HBO Max, YouTube y MOOVIN (moovin.live), el reproductor de Irios Studio. Para unirte basta el código, desde cualquier pestaña: se abre solo el video del anfitrión y desde ahí todo va sincronizado, incluidos los cambios de capítulo. El chat acompaña al video en un panel lateral y narra cada acción, y el anfitrión decide quién controla y quién puede cambiar el video. Nadie transmite nada: cada persona reproduce con su propia cuenta. Requiere Naviris 2.8.0 o superior.",
       "entry": "https://naviris.site/addons/watch-party.js",
-      "sha256": "716ca6cd0d4faaeecf907f7bc62d825248833b42167fe6ea8505ad242312e139"
+      "sha256": "341f4e04aeb8cd06dcd2ffe150abc2d4add6b44e04685c738eb8a680cec9062f"
     },
     {
       "id": "design-lens",
