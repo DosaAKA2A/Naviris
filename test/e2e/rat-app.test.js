@@ -176,6 +176,29 @@ test('cancelar no deja nada en Descargas ni en la carpeta temporal', opt, async 
   assert.deepEqual(nuevos, [], 'quedó la carpeta temporal');
 });
 
+// Con Dailymotion: YouTube a ratos pide a la conexión que demuestre que no es un robot, y aquí se prueba el panel
+test('desde el panel, la descarga sale debajo, se ve cómo va y se cancela ahí mismo', opt, async () => {
+  const antes = tempsRat();
+  await evalua(`els.sbRat.click(); els.ratUrl.value = 'https://www.dailymotion.com/video/x5kesuj'; els.ratQuality.value = ''; els.ratVideo.click(); els.ratVideo.click(); 1`);
+  const id = await hasta(() => evalua('[...ratFilas.keys()].at(-1) || ""'), 20000, 'su fila debajo del panel');
+  // Ni se cierra el panel ni se abre el de descargas, las dos piezas caben en la ventana y dos toques seguidos son uno
+  await espera(1500);
+  assert.deepEqual(await evalua(`[els.ratPop.classList.contains('hidden'), els.dlPanel.classList.contains('hidden'), els.ratBajas.children.length, els.ratPop.getBoundingClientRect().bottom <= innerHeight]`), [false, true, 1, true]);
+  const m = await hasta(async () => { const u = await ultimo(id); return u && (u.percent > 0 || u.state !== 'progressing') && u; }, 90000, 'que empiece a bajar');
+  assert.equal(m.state, 'progressing', m.error);
+  assert.match(await evalua('els.ratBajas.textContent'), /Office Christmas Party.*\d+%/);
+  const carpeta = await evalua(`window.navirisApp.downloadPath(${JSON.stringify(id)})`);
+  await evalua(`els.ratBajas.querySelector('.dl-act:not(.dl-act2)').click(); 1`);
+  await espera(6000);
+  assert.equal((await ultimo(id)).state, 'cancelled');
+  assert.match(await evalua('els.ratBajas.textContent'), /Cancelada/);
+  assert.ok(!fs.existsSync(path.join(carpeta, m.name)), 'quedó el archivo en Descargas');
+  assert.deepEqual([...tempsRat()].filter((d) => !antes.has(d)), [], 'quedó la carpeta temporal');
+  await evalua(`els.ratClose.click(); els.sbRat.click(); 1`);
+  assert.equal(await evalua('els.ratBajas.children.length'), 0, 'al volver a abrirlo, las que ya acabaron no están');
+  await evalua(`els.ratClose.click(); 1`);
+});
+
 test('al arrancar borra solo los restos viejos del Rat Tool', opt, async () => {
   await hasta(() => !fs.existsSync(enTemp(RESTOS.viejo)) && !fs.existsSync(enTemp(RESTOS.cookies)), 15000, 'el barrido de restos');
   assert.ok(fs.existsSync(enTemp(RESTOS.reciente)), 'borró una carpeta reciente (podía ser una descarga en marcha)');
