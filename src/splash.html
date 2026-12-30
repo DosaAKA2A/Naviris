@@ -26,6 +26,7 @@
       font-display: block;
       src: url('fonts/inter-var.woff2') format('woff2');
     }
+    @font-face { font-family: 'Naviris Logotipo'; font-weight: 800; font-display: block; src: url('fonts/logotipo.woff2') format('woff2'); }
     :root {
       /* Tokens del tema Naviris (mono) y, en .claro, los del tema claro (styles.css) */
       --tarjeta: #151515; --borde: rgba(255,255,255,.07); --marca: #f2f2f2; --tenue: #9a9a9a; --apagado: #2e2e2e;
@@ -76,8 +77,8 @@
     /* ---------- FIRMA ---------- */
     [data-v="firma"] .tarjeta { width: 404px; height: 164px; border-radius: 16px; gap: 22px; }
     [data-v="firma"] .logo { width: 52px; height: 52px; }
-    /* El nombre con la medida del logotipo de naviris.site (700, +.04em) */
-    [data-v="firma"] .nombre { font-size: 30px; font-weight: 700; letter-spacing: .04em; color: var(--marca);
+    /* El nombre, en la letra del logotipo (ver styles.css) */
+    [data-v="firma"] .nombre { font: 800 30px 'Naviris Logotipo', sans-serif; text-transform: uppercase; color: var(--marca);
       clip-path: inset(0 100% 0 0); transform: translateX(-8px); }
     [data-v="firma"] .trazo { fill: none; stroke: var(--marca); stroke-width: 1.4px; vector-effect: non-scaling-stroke;
       stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; }

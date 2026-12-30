@@ -48,7 +48,7 @@ loadToolAddons();
   if (IS_TOR) { els.privateBadge.classList.remove('hidden'); pintaTor(); }
   else if (IS_PRIVATE) { els.privateBadge.classList.remove('hidden'); els.privateBadge.innerHTML = window.icon('eye-slash') + '<span>Privado</span>'; }
   // (el fondo ya lo puso applyTheme: cada tema recuerda el suyo)
-  window.navirisApp.version().then((v) => { const el = document.getElementById('hub-version'); if (el) el.textContent = 'Naviris v' + v; });
+  window.navirisApp.version().then((v) => { document.getElementById('hub-version-n').textContent = v; });
   els.optRestore.checked = settings.restoreSession !== false;
   renderBookmarksBar(); renderHub();
   if (!IS_PRIVATE) accBootSync(); // cuenta Naviris: baja preferencias si el servidor tiene algo más nuevo

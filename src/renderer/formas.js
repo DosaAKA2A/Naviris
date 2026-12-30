@@ -128,11 +128,11 @@
   };
   window.renderWalletW = function (body) {
     body.classList.add('ho', 'ho-tar'); body.innerHTML = TAR[suya(body, ['siempre', 'funda']) + suf(body)]();
-    const tj = body.querySelector('.tj0'), nv = body.querySelector('.nv'), pu = body.querySelector('.pu'); nv.textContent = 'Naviris';
+    const tj = body.querySelector('.tj0'), nv = body.querySelector('.nv'), pu = body.querySelector('.pu'); nv.textContent = 'Naviris'; nv.classList.add('logotipo');
     body.onclick = async (e) => { e.stopPropagation(); if (editando()) return; const i = await window.navirisApp.pwAvailable(); if (!i.encryption) { toast('El cifrado seguro no está disponible en este sistema'); return; } switchPwTab(true); togglePwPanel(true); };
     window.navirisApp.cardsList().then((l) => { const c = l && l[0], tn = body.querySelector('.tn'); if (tn) tn.textContent = c ? (l.length === 1 ? '1 tarjeta guardada' : l.length + ' tarjetas guardadas') : 'Sin tarjetas guardadas'; if (!c || !body.isConnected) return; const m = TARJETAS[c.brand];
       if (m) { tj.style.background = m.bg; tj.style.color = m.fg; }
-      nv.innerHTML = m && m.mc ? `<span class="wl-logo">${LOGO_MC}</span>` : escapeHtml((m && m.word) || c.brand); nv.classList.toggle('visa', !!(m && m.cls === 'visa')); if (body.classList.contains('t-1x1')) { nv.style.bottom = 'auto'; nv.style.top = '14px'; }
+      nv.classList.remove('logotipo'); nv.innerHTML = m && m.mc ? `<span class="wl-logo">${LOGO_MC}</span>` : escapeHtml((m && m.word) || c.brand); nv.classList.toggle('visa', !!(m && m.cls === 'visa')); if (body.classList.contains('t-1x1')) { nv.style.bottom = 'auto'; nv.style.top = '14px'; }
       pu.innerHTML = `<i>••••</i><b>${escapeHtml(c.last4)}</b>${pu.dataset.n === '3' ? `<small>${String(c.expMonth).padStart(2, '0')}/${String(c.expYear).slice(-2)}</small>` : ''}`; }).catch(() => {});
   };
 
