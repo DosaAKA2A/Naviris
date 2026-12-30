@@ -131,9 +131,11 @@ test('la interfaz vive en naviris://app y carga todo lo suyo', async () => {
   assert.ok(piezas.length > 30, 'scripts y estilos');
   assert.deepEqual(piezas.filter(([u, s]) => !u.startsWith('naviris://app/') || s !== 200), []);
   assert.equal(await app.ui.evalua(`typeof aplicaTema + typeof renderHub + typeof toggleDownloads + typeof showAbout`), 'functionfunctionfunctionfunction');
-  assert.deepEqual(await app.ui.evalua(`document.fonts.ready.then(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family).sort())`), ['Inter Var', 'Manrope']);
+  assert.deepEqual(await app.ui.evalua(`document.fonts.ready.then(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family).sort())`), ['Inter Var', 'Manrope', 'Naviris Logotipo']);
   assert.ok(await app.ui.evalua(`new Promise((ok) => { const a = new Audio('sonidos/cristal/aviso.ogg'); a.onloadedmetadata = () => ok(a.duration); a.onerror = () => ok(0); })`) > 0, 'sonido');
   assert.equal(await app.ui.evalua(`new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth); i.onerror = () => ok(0); i.src = 'temas/oscuro/1.jpg'; })`), 1024);
+  // Los fondos de fábrica: la luz, su grano y la miniatura de «Aspecto del hub»
+  assert.deepEqual(await app.ui.evalua(`Promise.all(['haz-azul', 'grano', 'mini/ondas-rosa'].map((n) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth); i.onerror = () => ok(0); i.src = 'fondos/' + n + '.webp'; })))`), [1600, 256, 240]);
   // Lo del proceso principal no se sirve, ni saliéndose de la carpeta.
   for (const u of ['main.js', 'app-key.js', 'preload.js', '../package.json', 'renderer/%2e%2e/main.js', 'renderer%2f..%2fmain.js', 'datos/naviris-settings.json']) {
     assert.notEqual(await app.ui.evalua(`fetch(${JSON.stringify(u)}).then((r) => r.status, () => 'falla')`), 200, u);
