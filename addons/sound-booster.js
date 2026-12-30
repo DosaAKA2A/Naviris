@@ -12,8 +12,9 @@
   // Colores del tema, con el valor de siempre de respaldo: el panel se ve como el
   // resto de Naviris en los temas claros y no mete lila en el monocromo.
   const T = { line2: 'var(--line-2, #2c2c32)', text: 'var(--text, #ececef)', muted: 'var(--muted, #8b8d94)', dim: 'var(--dim, #5c5e64)', realce: 'var(--realce, #b98cff)' };
-  // El acento del rediseño (el mismo azul de Watch Party y Rat Tool). Pendiente: el del tema elegido.
-  const ACENTO = '#3f74ff';
+  // El tope, en el acento del tema; lo demás, en el color del texto (más apagado si el acento ya es blanco).
+  // Los dos nombres son de la 3.0.2: en las versiones anteriores, el realce y el texto de siempre.
+  const ACENTO = 'var(--acento-linea, var(--realce, #3f74ff))', BARRA = 'var(--junto-al-acento, ' + T.text + ')';
   const TOPE = 80;   // desde qué punto de la barra (en %) es "el tope"
 
   // Código que se inyecta en la página: crea un AudioContext con un GainNode y
@@ -87,9 +88,9 @@
 
   const CSS = '#nvb-pop{position:fixed;z-index:99999;width:320px;box-sizing:border-box;display:flex;align-items:center;gap:13px;padding:16px;border-radius:12px;background:var(--bg-3,#17171b);border:1px solid ' + T.line2 + ';box-shadow:0 16px 44px var(--shadow-pop,rgba(0,0,0,.55));color:' + T.text + '}' +
     '#nvb-pop svg{width:22px;height:22px;display:block;flex:none}' +
-    '#nvb-pop .nvb-m{position:relative;flex:1;height:36px;border-radius:9px;overflow:hidden;background:color-mix(in srgb,' + T.text + ' 13%,transparent)}#nvb-pop .nvb-m:focus-within{outline:2px solid var(--focus,#4c4c4c);outline-offset:3px}' +
-    '#nvb-pop .nvb-si{position:absolute;inset:0 auto 0 0;background:' + T.text + '}' +
-    '#nvb-pop .nvb-top{position:absolute;inset:0 0 0 ' + TOPE + '%;background:linear-gradient(90deg,' + ACENTO + ' var(--v),color-mix(in srgb,' + ACENTO + ' 45%,transparent) var(--v))}' +
+    '#nvb-pop .nvb-m{position:relative;flex:1;height:36px;border-radius:9px;overflow:hidden;background:var(--acento-riel,color-mix(in srgb,' + T.text + ' 13%,transparent))}#nvb-pop .nvb-m:focus-within{outline:2px solid var(--focus,#4c4c4c);outline-offset:3px}' +
+    '#nvb-pop .nvb-si{position:absolute;inset:0 auto 0 0;background:' + BARRA + '}' +
+    '#nvb-pop .nvb-top{position:absolute;inset:0 0 0 ' + TOPE + '%;background:linear-gradient(90deg,' + ACENTO + ' var(--v),color-mix(in srgb,' + ACENTO + ' var(--acento-espera, 45%),transparent) var(--v))}' +
     '#nvb-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}' +
     '#nvb-pct{min-width:55px;text-align:right;font-size:18px;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums}#nvb-pct.max{color:' + ACENTO + '}';
   function render() {

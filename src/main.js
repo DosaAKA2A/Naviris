@@ -2991,7 +2991,7 @@ ipcMain.on('arrastre:empieza', soloUI((e, d) => {
   // La pestaña sale con su contenedor (su id; la otra ventana lo busca en los ajustes).
   const contenedor = typeof d.contenedor === 'string' && /^[a-z0-9]{1,24}$/.test(d.contenedor) ? d.contenedor : null;
   // Con AutoClaim puesto, se va con él: el modo, lo reclamado y desde cuándo.
-  const claim = d.claim ? { viendo: !!d.claim.viendo, n: Number(d.claim.n) || 0, desde: Number(d.claim.desde) || Date.now() } : null;
+  const claim = d.claim ? { viendo: !!d.claim.viendo, n: Number(d.claim.n) || 0, drops: Number(d.claim.drops) || 0, desde: Number(d.claim.desde) || Date.now() } : null;
   const a = arrastrePestana = {
     origen, privada: esVentanaPrivada(e.sender), sola: !!d.sola, encima: null, dentro: false,
     datos: { url: d.url, contenedor, claim, wc: Number(d.wc) || null, historial: d.historial || null },

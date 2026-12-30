@@ -82,7 +82,7 @@ const perfFilas = new Map();   // id de pestaña → su fila del panel
 /* El anillo: un trozo por proceso, en el orden de la lista. Las que comparten
    proceso llevan el mismo color y cuentan una vez. Con color propio, las cuatro
    primeras; el resto, uno común. */
-const PERF_TONOS = ['var(--text-strong)', '#7ba3ff', '#3f74ff', '#1226e6'], PERF_RESTO = 'color-mix(in srgb, var(--text) 38%, transparent)';
+const PERF_TONOS = ['var(--tono-1)', 'var(--tono-2)', 'var(--tono-3)', 'var(--tono-4)'], PERF_RESTO = 'color-mix(in srgb, var(--text) 38%, transparent)';
 function pintaAnillo(restoMb, mbPestanas, porId) {
   const L = 2 * Math.PI * 52, total = Math.max(1, mbPestanas + restoMb), deProceso = new Map(), trozos = [];
   const filas = [...perfFilas].sort(([, a], [, b]) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));

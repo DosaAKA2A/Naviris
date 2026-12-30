@@ -24,7 +24,7 @@
    es iris:moovin. Esos identificadores son protocolo compartido: no cambiar.
 
    v2.10.0 (2026-12-28): panel nuevo (Dosa eligió la D, «Entrada»): el código en
-   una tarjeta azul que se recoge alrededor del botón de cerrar, las caras de
+   una tarjeta en el color del tema que se recoge alrededor del botón de cerrar, las caras de
    quien está en la sala, los permisos en dos botones y tus mensajes a la
    derecha. El protocolo no cambia: la lista de personas se arma con lo que ya
    llegaba (quién entra, sale o manda algo) y, si falta alguien, se dice cuántos.
@@ -178,21 +178,24 @@
     '#nvp-panel{position:relative;flex:0 0 320px;width:320px;min-width:0;display:flex;flex-direction:column;min-height:0;background:var(--bg-2,#121217);border-left:1px solid var(--line,#26262d);overflow:hidden}',
     '#nvp-panel.hidden{display:none!important}',
     '.nvp-x{position:absolute;z-index:2;right:10px;top:10px;width:38px;height:38px;border:none;border-radius:50%;background:var(--nvp-boton);color:var(--text,#ececef);cursor:pointer;display:grid;place-items:center;transition:background .12s}',
-    '#nvp-panel{--nvp-boton:color-mix(in srgb,var(--text,#ececef) 11%,transparent)}',
+    '#nvp-panel{--nvp-boton:color-mix(in srgb,var(--text,#ececef) 11%,transparent);' +
+      /* El acento del tema elegido, en los tonos que da Naviris desde la 3.0.2; antes, el degradado que ya tenía cada tema */
+      '--nvp-luz:var(--luz,var(--grad-realce,radial-gradient(75% 130% at 100% 20%,#a9c8ff,#3f74ff 42%,#3f74ff00 78%) #1226e6));--nvp-sobre:var(--sobre-acento,var(--grad-fg,#fff));' +
+      '--nvp-pil:var(--acento-pildora,var(--nvp-sobre));--nvp-tinta:var(--acento-tinta,var(--realce,#0b1a8c));--nvp-lleno:var(--acento-boton,var(--realce,#1226e6));--nvp-en-lleno:var(--sobre-boton,var(--accent-fg,#fff));--nvp-fuerte:var(--fuerte,var(--text,#ececef));--nvp-en-fuerte:var(--sobre-fuerte,var(--bg-2,#121217))}',
     '.nvp-x:hover{background:color-mix(in srgb,var(--text,#ececef) 20%,transparent)}',
     '.nvp-x svg{width:16px;height:16px}',
     '#nvp-body{flex:1;display:flex;flex-direction:column;min-height:0}',
     '#nvp-panel button:focus-visible,#nvp-panel label:focus-within{outline:2px solid var(--text,#ececef);outline-offset:2px}',
-    /* La tarjeta azul: el mismo gesto de los widgets del inicio, con la esquina
-       recogida alrededor del botón redondo. Ancho fijo: lo pide el recorte. */
-    '.nvp-carta{flex:none;box-sizing:border-box;width:300px;height:128px;margin:10px 9px 0 10px;padding:14px 14px 14px 17px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;background:radial-gradient(75% 130% at 100% 20%,#a9c8ff,#3f74ff 42%,#3f74ff00 78%) #1226e6;clip-path:path("M18 0H241a13 13 0 0 1 13 13V26a20 20 0 0 0 20 20H287a13 13 0 0 1 13 13V110a18 18 0 0 1 -18 18H18a18 18 0 0 1 -18 -18V18a18 18 0 0 1 18 -18Z")}',
+    /* La tarjeta: el mismo gesto de los widgets del inicio, con la esquina recogida
+       alrededor del botón redondo. Ancho fijo: lo pide el recorte. */
+    '.nvp-carta{flex:none;box-sizing:border-box;width:300px;height:128px;margin:10px 9px 0 10px;padding:14px 14px 14px 17px;display:flex;flex-direction:column;justify-content:space-between;color:var(--nvp-sobre);background:var(--nvp-luz);clip-path:path("M18 0H241a13 13 0 0 1 13 13V26a20 20 0 0 0 20 20H287a13 13 0 0 1 13 13V110a18 18 0 0 1 -18 18H18a18 18 0 0 1 -18 -18V18a18 18 0 0 1 18 -18Z")}',
     '.nvp-marca{display:flex;align-items:center;gap:9px;font-size:14.5px;font-weight:600}',
     '.nvp-marca svg{width:22px;height:22px}',
     '.nvp-fila{display:flex;align-items:center;justify-content:space-between;gap:10px}',
-    '.nvp-code{min-width:0;padding:0;border:none;background:none;color:#fff;cursor:pointer;font-family:Manrope,var(--font,system-ui),sans-serif;font-size:39px;font-weight:600;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}',
+    '.nvp-code{min-width:0;padding:0;border:none;background:none;color:inherit;cursor:pointer;font-family:Manrope,var(--font,system-ui),sans-serif;font-size:39px;font-weight:600;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}',
     '.nvp-code.largo{font-size:22px}',
-    '.nvp-pild{flex:none;display:flex;align-items:center;gap:7px;height:38px;padding:0 15px;border:none;border-radius:19px;background:#fff;color:#0b1a8c;font-size:13px;font-weight:700;cursor:pointer;transition:background .12s}',
-    '.nvp-pild:hover{background:#e3ecff}.nvp-pild:disabled{background:#ffffff40;color:#ffffffc4;cursor:default}',
+    '.nvp-pild{flex:none;display:flex;align-items:center;gap:7px;height:38px;padding:0 15px;border:none;border-radius:19px;background:var(--nvp-pil);color:var(--nvp-tinta);font-size:13px;font-weight:700;cursor:pointer;transition:background .12s}',
+    '.nvp-pild:hover{background:color-mix(in srgb,var(--nvp-pil) 86%,var(--nvp-tinta))}.nvp-pild:disabled{background:color-mix(in srgb,var(--nvp-sobre) 24%,transparent);color:color-mix(in srgb,var(--nvp-sobre) 78%,transparent);cursor:default}',
     '.nvp-pild svg{width:16px;height:16px}',
     '.nvp-carta .t{font-size:27px;font-weight:600;letter-spacing:-.04em;line-height:1.05}',
     /* Quién está en la sala */
@@ -213,14 +216,14 @@
     '.nvp-lock{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 12px;font-size:10.5px;line-height:1.3}',
     '.nvp-lock b{font-size:12.5px;font-weight:600;color:var(--text,#ececef);white-space:nowrap}',
     '.nvp-lock input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}',
-    '.nvp-lock:has(input:checked){background:var(--text,#ececef);color:color-mix(in srgb,var(--bg-2,#121217) 72%,var(--text,#ececef))}',
-    '.nvp-lock:has(input:checked) b{color:var(--bg-2,#121217)}',
+    '.nvp-lock:has(input:checked){background:var(--nvp-fuerte);color:color-mix(in srgb,var(--nvp-en-fuerte) 76%,var(--nvp-fuerte))}',
+    '.nvp-lock:has(input:checked) b{color:var(--nvp-en-fuerte)}',
     '.nvp-leave{flex:none;padding:0 15px;color:var(--danger, #e6a9b4);font-size:12.5px;font-weight:700}',
     '.nvp-leave.solo{flex:1}',
     '.nvp-leave:hover{background:color-mix(in srgb, var(--danger, #e6a9b4) 16%, transparent)}',
     /* Fuera de sintonía: el invitado no está en el video del anfitrión */
-    '.nvp-ir{display:none;width:100%;margin-top:10px;height:40px;border:none;border-radius:20px;background:#1226e6;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;transition:background .12s}',
-    '.nvp-ir:hover{background:#2b43f5}',
+    '.nvp-ir{display:none;width:100%;margin-top:10px;height:40px;border:none;border-radius:20px;background:var(--nvp-lleno);color:var(--nvp-en-lleno);font-size:12.5px;font-weight:700;cursor:pointer;transition:background .12s}',
+    '.nvp-ir:hover{background:color-mix(in srgb,var(--nvp-lleno) 88%,var(--nvp-en-lleno))}',
     '.nvp-ir.visible{display:block}',
     /* Formulario (fuera de sala) */
     '.nvp-setup{padding:0 0 18px;overflow-y:auto}',
@@ -232,7 +235,7 @@
     '.nvp-in:focus{border-color:color-mix(in srgb,var(--text,#ececef) 55%,transparent)}',
     '.nvp-in::placeholder{color:var(--muted,#8b8d94);letter-spacing:0;font-weight:400;text-transform:none}',
     '.nvp-in.code{text-transform:uppercase;letter-spacing:.12em;font-weight:700}',
-    '.nvp-btn{flex:none;height:44px;border:none;border-radius:22px;padding:0 18px;font-size:13px;font-weight:700;cursor:pointer;background:var(--text,#ececef);color:var(--bg-2,#121217)}',
+    '.nvp-btn{flex:none;height:44px;border:none;border-radius:22px;padding:0 18px;font-size:13px;font-weight:700;cursor:pointer;background:var(--nvp-fuerte);color:var(--nvp-en-fuerte)}',
     '.nvp-btn:hover{opacity:.88}',
     /* Chat: los demás a la izquierda con su cara, lo tuyo a la derecha y lo que
        pasa en la sala, centrado */
@@ -246,13 +249,13 @@
     '.nvp-who{font-size:11.5px;font-weight:600;color:var(--muted,#8b8d94);line-height:1.4}',
     '.nvp-tx{font-size:13px;color:var(--text,#ececef);line-height:1.5;overflow-wrap:anywhere}',
     '.nvp-yo .nvp-mb{display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding-left:44px}',
-    '.nvp-yo .nvp-tx{padding:7px 13px;border-radius:16px 16px 5px 16px;background:var(--text,#ececef);color:var(--bg-2,#121217)}',
+    '.nvp-yo .nvp-tx{padding:7px 13px;border-radius:16px 16px 5px 16px;background:var(--nvp-fuerte);color:var(--nvp-en-fuerte)}',
     '.nvp-sys{color:var(--muted,#8b8d94);font-size:11.5px;line-height:1.5;text-align:center;padding:0 14px}',
     '.nvp-empty{margin:auto;text-align:center;color:var(--muted,#8b8d94);font-size:12.5px;line-height:1.7;padding:0 18px;white-space:pre-line}',
     /* Entrada de mensaje fija abajo */
     '.nvp-compose{flex:none;position:relative;padding:0 12px 12px}',
     '.nvp-compose .nvp-in{width:100%;height:48px;border-radius:24px;padding-right:56px}',
-    '.nvp-send{position:absolute;right:17px;top:5px;width:38px;height:38px;border:none;border-radius:50%;cursor:pointer;background:var(--text,#ececef);color:var(--bg-2,#121217);display:grid;place-items:center}',
+    '.nvp-send{position:absolute;right:17px;top:5px;width:38px;height:38px;border:none;border-radius:50%;cursor:pointer;background:var(--nvp-fuerte);color:var(--nvp-en-fuerte);display:grid;place-items:center}',
     '.nvp-send:hover{opacity:.88}',
     '.nvp-send svg{width:17px;height:17px}'
   ].join('\n');

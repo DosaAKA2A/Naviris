@@ -1,15 +1,8 @@
-/* Herramientas del riel: anclaje de popovers, AutoLoot, Rat Tool, resoluciones, etiqueta de los botones, inicio y ajustes. */
+/* Herramientas del riel: anclaje de popovers, AutoClaim, Rat Tool, resoluciones, etiqueta de los botones, inicio y ajustes. */
 
 /* Ancla un popover de herramienta JUNTO a su botón del sidebar. Antes iban
    clavados abajo por CSS (de cuando sus botones vivían abajo) y se abrían
    lejos del botón — queja del usuario 2026-08-11. */
-function anclarPanelIzq(panel, btn) {
-  const r = btn.getBoundingClientRect();
-  panel.style.top = '0px';
-  const h = panel.offsetHeight;
-  panel.style.top = Math.max(8, Math.min(Math.round(r.top - 8), window.innerHeight - h - 12)) + 'px';
-  panel.style.left = Math.round(r.right + 12) + 'px';
-}
 function anclarPop(pop, btn) {
   const r = btn.getBoundingClientRect();
   pop.style.left = Math.round(r.right + 14) + 'px';
@@ -32,162 +25,42 @@ function cerrarPopsHerramientas() {
   if (!els.espPop.classList.contains('hidden')) alternaEspacios();
 }
 
-/* ============ Loot: registro de recompensas del auto-reclamo ============ */
+/* ============ AutoClaim ============
+   Aquí, qué reclama, cómo y lo que se ha ganado. El panel, en autoclaim.js. */
+// Lo ganado, lo último primero: { t, kind: 'points' | 'drop', channel: 'twitch.tv/canal', name, balance }
 let loot = store.get('naviris.loot', []);
-function recordLoot(kind, channel, info) {
-  info = info || {};
-  loot.unshift({ t: Date.now(), kind: kind === 'drop' ? 'drop' : 'points', channel: channel || '', name: info.name || '', balance: (typeof info.balance === 'number' ? info.balance : null) });
-  if (loot.length > 500) loot = loot.slice(0, 500);
-  store.set('naviris.loot', loot);
+function ponLoot(l) {
+  loot = l.slice(0, 500);
+  if (!IS_PRIVATE) store.set('naviris.loot', loot);   // la privada no deja en el disco qué canales se han visto
   updateLootUI();
 }
+function recordLoot(kind, channel, info) {
+  info = info || {};
+  ponLoot([{ t: Date.now(), kind: kind === 'drop' ? 'drop' : 'points', channel: channel || '', name: info.name || '', balance: (typeof info.balance === 'number' ? info.balance : null) }, ...loot]);
+}
 
-/* ============ Panel de AutoLoot (integrado en el core) ============ */
-let lootView = 'ses'; // 'ses' | 'hist'
-// Ilumina el botón del sidebar cuando hay sesiones recolectando y refresca el
-// panel si está abierto.
-function updateLootUI() {
-  const active = tabs.some((t) => t.autoLoot);
-  els.sbLoot.classList.toggle('collecting', active);
-  if (!els.lootPanel.classList.contains('hidden')) renderLootPanel();
-}
-let lootTimer = null;
-function fmtDur(ms) {
-  if (!ms || ms < 0) return '0s';
-  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-  if (h) return h + 'h ' + m + 'm';
-  if (m) return m + 'm';
-  return (s % 60) + 's';
-}
-function toggleLootPanel(force) {
-  const open = force !== undefined ? force : els.lootPanel.classList.contains('hidden');
-  if (open) {
-    closeRightPanels(); els.lootPanel.classList.remove('hidden'); els.sbLoot.classList.add('open'); renderLootPanel();
-    // Mientras el panel esté abierto, refresca el temporizador de cada sesión.
-    if (!lootTimer) lootTimer = setInterval(() => {
-      if (els.lootPanel.classList.contains('hidden')) { clearInterval(lootTimer); lootTimer = null; return; }
-      if (lootView !== 'ses') return;
-      // Solo cambian el tiempo y la cuenta: rehacer el panel entero se comía los clics en sus botones.
-      const ss = sesionesClaim(), filas = [...els.lootBody.querySelectorAll('.loot-ses')];
-      if (ss.map((s) => s.id).join() !== filas.map((r) => r.dataset.id).join()) { renderLootPanel(); return; }   // alguna empezó o acabó por otro lado
-      ss.forEach((s, i) => ponFilaClaim(filas[i], s));
-    }, 10000);
-  } else {
-    els.lootPanel.classList.add('hidden'); els.sbLoot.classList.remove('open');
-    if (lootTimer) { clearInterval(lootTimer); lootTimer = null; }
-  }
-}
-function renderLootPanel() {
-  pintaLootPanel();
-  anclarPanelIzq(els.lootPanel, els.sbLoot);   // pegado a SU botón, y si ha crecido, sin salirse por abajo
-}
-function pintaLootPanel() {
-  els.lootTabSes.classList.toggle('active', lootView === 'ses');
-  els.lootTabHist.classList.toggle('active', lootView === 'hist');
-  const twitch = activeIsTwitch();
-  const body = els.lootBody; body.innerHTML = '';
-  if (lootView === 'ses') {
-    const ss = sesionesClaim(), aqui = ss.some((s) => s.id === activeId);   // aqui: el canal de delante ya reclama
-    const repite = !aqui && twitch && ss.find((s) => mismoCanal(s, activeTab()));
-    if (ss.length) body.appendChild(lootLabel(ss.length > 1 ? 'RECLAMANDO EN DOS CANALES' : aqui ? 'RECLAMANDO EN ESTE CANAL' : 'RECLAMANDO EN OTRA PESTAÑA'));
-    // Cada canal, con sus dos modos justo debajo si lo tienes a la vista (en pantalla dividida, los dos).
-    for (const s of ss) { body.appendChild(filaClaim(s)); if (tabALaVista(s)) body.appendChild(selectorModoClaim(s, true)); }
-    if (!aqui && !repite && twitch && ss.length >= MAX_CLAIM) {
-      // Ya hay dos: se elige a cuál sustituye, y cada botón dice lo que pasa. Entra sin tocar lo que ves.
-      body.appendChild(lootLabel('CAMBIAR A ESTE CANAL'));
-      const caja = document.createElement('div'); caja.className = 'loot-modos';
-      for (const s of ss) {
-        const b = tarjetaClaim('gift', 'En lugar de ' + canalClaim(s), 'Ese canal deja de reclamar', () => activateAutoLoot(activeTab(), 'viendo', s));
-        b.dataset.enLugarDe = s.id; caja.appendChild(b);
-      }
-      body.appendChild(caja);
-    } else if (!aqui && (twitch || !ss.length)) {
-      if (twitch) body.appendChild(lootLabel(repite ? 'PASARLO A ESTA PESTAÑA' : ss.length ? 'ACTIVAR TAMBIÉN EN ESTE CANAL' : 'ACTIVAR EN ESTE CANAL'));
-      body.appendChild(selectorModoClaim(null, twitch));
-    }
-    const mal = ss.find((s) => s.claimRechazado);
-    const nota = mal ? 'Twitch no ha dejado cobrar los últimos puntos en ' + canalClaim(mal) + '. Recarga su pestaña y, si sigue igual, cóbralos a mano.'
-      : ss.length > 1 || (ss.length && twitch && !aqui && !repite) ? 'Los puntos cuentan en los dos canales. Los drops, en uno a la vez.'
-      : ss.length ? '' : twitch ? 'Reclama los puntos y los drops por ti.' : 'Abre un canal de Twitch para activarlo.';
-    if (nota) { const hint = document.createElement('div'); hint.className = 'loot-hint'; hint.textContent = nota; body.appendChild(hint); }
-  } else {
-    const pts = loot.filter((l) => l.kind === 'points').length, drops = loot.filter((l) => l.kind === 'drop').length;
-    body.appendChild(lootLabel('LOOT OBTENIDO', pts + ' cofres · ' + drops + ' drops'));
-    if (!loot.length) { const e = document.createElement('div'); e.className = 'loot-empty'; e.textContent = 'Aún no se ha reclamado nada.'; body.appendChild(e); }
-    // Agrupado por canal: nº de cofres de puntos + saldo, y los drops con su nombre.
-    const groups = new Map();
-    for (const l of loot) { const k = (l.channel || 'Twitch').replace(/^www\./, ''); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(l); }
-    const order = [...groups.entries()].sort((a, b) => b[1][0].t - a[1][0].t);
-    for (const [chan, items] of order) {
-      const ptsItems = items.filter((x) => x.kind === 'points');
-      const dropItems = items.filter((x) => x.kind === 'drop');
-      const bals = ptsItems.map((x) => x.balance).filter((x) => typeof x === 'number');
-      const bal = bals.length ? Math.max(...bals) : null;
-      const card = document.createElement('div'); card.className = 'loot-hgroup';
-      const head = document.createElement('div'); head.className = 'lhg-head';
-      const nm = document.createElement('span'); nm.className = 'lhg-name'; nm.textContent = chan;
-      const sum = document.createElement('span'); sum.className = 'lhg-sum';
-      sum.textContent = `${ptsItems.length} cofres` + (bal != null ? ` · ${bal.toLocaleString('es')} pts` : '') + (dropItems.length ? ` · ${dropItems.length} drops` : '');
-      head.append(nm, sum); card.appendChild(head);
-      for (const d of dropItems.slice(0, 40)) {
-        const row = document.createElement('div'); row.className = 'lhg-drop';
-        const ic = document.createElement('span'); ic.className = 'lh-ic'; ic.innerHTML = window.icon('gift');
-        const dn = document.createElement('span'); dn.className = 'lh-name'; dn.textContent = d.name || 'Drop reclamado';
-        const when = document.createElement('span'); when.className = 'lh-when';
-        when.textContent = new Date(d.t).toLocaleString('es', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-        row.append(ic, dn, when); card.appendChild(row);
-      }
-      body.appendChild(card);
-    }
-    if (loot.length) { const c = document.createElement('button'); c.className = 'loot-clear-btn'; c.textContent = 'Vaciar historial'; c.addEventListener('click', () => { loot = []; store.set('naviris.loot', loot); renderLootPanel(); }); body.appendChild(c); }
-  }
-}
-// Un canal que está reclamando: su nombre, lo que lleva y sus botones.
-function ponFilaClaim(row, s) {
-  row.querySelector('.ls-name').textContent = canalClaim(s);
-  row.querySelector('.ls-time').textContent = resumenClaim(s);
-}
-function filaClaim(s) {
-  const row = document.createElement('div'); row.className = 'loot-ses'; row.dataset.id = s.id;
-  row.innerHTML = '<span class="ls-dot"></span><span class="ls-info"><span class="ls-name"></span><span class="ls-time"></span></span>';
-  ponFilaClaim(row, s);
-  const boton = (texto, clase, alPulsar) => { const b = document.createElement('button'); b.className = clase; b.textContent = texto; b.addEventListener('click', alPulsar); row.appendChild(b); };
-  if (!tabALaVista(s)) boton('Ir', 'ls-btn', () => activateTab(s.id));
-  boton('Apagar', 'ls-btn stop', () => setAutoLoot(s, false));
-  return row;
-}
-function lootLabel(t, extra) {
-  const d = document.createElement('div'); d.className = 'loot-lbl';
-  d.innerHTML = '<span></span><span class="ll-x"></span>';
-  d.firstChild.textContent = t; d.querySelector('.ll-x').textContent = extra || '';
-  return d;
-}
-els.sbLoot.addEventListener('click', () => toggleLootPanel());
-els.lootClose.addEventListener('click', () => toggleLootPanel(false));
-els.lootTabSes.addEventListener('click', () => { lootView = 'ses'; renderLootPanel(); });
-els.lootTabHist.addEventListener('click', () => { lootView = 'hist'; renderLootPanel(); });
-
-/* ============ AutoLoot (por pestaña) ============ */
 /* Dos modos (Ether, 2026-12-25), que deciden a la vez la calidad y el sonido:
      fondo  -> mudo y en la calidad mínima (tab.lowRes); lo de siempre.
      viendo -> la calidad y el sonido de la persona; solo reclama.
-   Se cambia con el AutoClaim en marcha y al salir de «fondo» vuelve lo que había.
-   Las tarjetas del panel son SIEMPRE de lo que tienes a la vista, y tocarlas lo pone en marcha o lo
-   cambia. Con un directo de fondo y otro a la vista, «Lo estoy viendo» mandaba sobre el de
-   fondo y lo hacía sonar encima del que veías (Dosa, 2026-12-25). */
-const MODOS_CLAIM = [
-  ['fondo', 'moon-zzz', 'De fondo', 'Sin sonido y en la calidad mínima'],
-  ['viendo', 'eye', 'Lo estoy viendo', 'Con tu sonido y tu calidad']
-];
+   Se cambia con el AutoClaim en marcha y al salir de «fondo» vuelve lo que había. El modo solo se cambia en
+   el canal que tienes a la vista: con un directo de fondo y otro delante, «viéndolo» lo hacía sonar encima
+   del que veías (Dosa, 2026-12-25). */
 const tabALaVista = (t) => t.id === activeId || t.id === divId;
 /* Hasta DOS canales a la vez (Dosa, 2026-12-25): uno que ves y otro de fondo, o como quieras. Medido en su cuenta
    el 2026-12-26: los dos suman puntos al ritmo normal y a los dos les sale el cofre. Los drops, según la ayuda de
    Twitch, avanzan en un canal a la vez. */
 const MAX_CLAIM = 2;
-const sesionesClaim = () => tabs.filter((t) => t.autoLoot).sort((a, b) => (a.lootStart || 0) - (b.lootStart || 0));   // la que empezó antes, arriba
+const sesionesClaim = () => tabs.filter((t) => t.autoLoot).sort((a, b) => (a.lootStart || 0) - (b.lootStart || 0));   // la que empezó antes, primero
 // «(2) RTAinJapan - Twitch» -> «RTAinJapan»
 const canalClaim = (s) => (s.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s+-\s+Twitch$/, '') || s.url;
-const resumenClaim = (s) => { const n = s.twitchClaims || 0; return n + (n === 1 ? ' reclamado' : ' reclamados') + (s.lootStart ? ' · ' + fmtDur(Date.now() - s.lootStart) : ''); };
+/* El canal de una dirección de Twitch, en minúsculas, o '' si esa página no es de un canal: la portada, las
+   categorías, el inventario de drops, un video suelto… */
+const NO_SON_CANALES = new Set('directory drops inventory videos collections settings subscriptions wallet search prime turbo downloads jobs store following friends login signup team u p products payments checkout activate privacy legal annual-recap'.split(' '));
+function canalTwitch(u) {
+  let p = []; try { const x = new URL(u); if (/^((www|m)\.)?twitch\.tv$/.test(x.hostname)) p = x.pathname.toLowerCase().split('/').filter(Boolean); } catch { /* no es una dirección */ }
+  if (/^(moderator|popout|embed)$/.test(p[0])) p.shift();
+  return /^[\w-]{2,}$/.test(p[0] || '') && !NO_SON_CANALES.has(p[0]) ? p[0] : '';
+}
 function mandaClaim(tab) { try { tab.webview?.send('naviris-autoloot', { on: !!tab.autoLoot, lowRes: !!tab.lowRes, espera: !!tab.claimEspera }); } catch { /* aún sin cargar: lo manda su dom-ready */ } }
 function sonidoTab(tab, mudo) {
   tab.muted = mudo;
@@ -208,7 +81,7 @@ function setAutoLoot(tab, on) {
   if (!tab || tab.kind !== 'web') return;
   tab.autoLoot = !!on;
   if (on) { if (!tab.lootStart) tab.lootStart = Date.now(); mandaClaim(tab); } // marca de inicio para el temporizador
-  else { tab.lowRes = false; tab.claimRechazado = false; tab.twitchClaims = 0; delete tab.lootStart; claimDevuelve(tab); }
+  else { tab.lowRes = false; tab.claimRechazado = false; tab.twitchClaims = tab.twitchDrops = 0; delete tab.lootStart; claimDevuelve(tab); }
   renderTabs(); updateLootUI();
 }
 function enModoClaim(tab, modo) {
@@ -216,39 +89,20 @@ function enModoClaim(tab, modo) {
   if (tab.lowRes) { claimCalla(tab); mandaClaim(tab); } else claimDevuelve(tab);
   renderTabs(); updateLootUI();
 }
-function tarjetaClaim(icono, nombre, que, alPulsar) {
-  const b = document.createElement('button'); b.className = 'loot-modo';
-  b.innerHTML = window.icon(icono) + '<span><b></b><small></small></span>';
-  b.querySelector('b').textContent = nombre; b.querySelector('small').textContent = que;
-  b.addEventListener('click', alPulsar);
-  return b;
-}
-// `s`: la sesión de delante; sin ella, tocar una tarjeta activa el AutoClaim aquí.
-function selectorModoClaim(s, vale) {
-  const caja = document.createElement('div'); caja.className = 'loot-modos';
-  for (const [modo, icono, nombre, que] of MODOS_CLAIM) {
-    const on = !!s && !!s.lowRes === (modo === 'fondo');
-    const b = tarjetaClaim(icono, nombre, que, () => { if (s) enModoClaim(s, modo); else activateAutoLoot(activeTab(), modo); });
-    b.classList.toggle('on', on); b.dataset.modo = modo; b.disabled = !vale; b.setAttribute('aria-pressed', on);
-    caja.appendChild(b);
-  }
-  return caja;
-}
 /* Al volver a un directo que está de fondo no se oye y se ve borroso, y el reproductor de Twitch enseña su
    volumen como siempre: se dice por qué, con la salida a mano. */
 function claimAvisa(tab) {
   if (!tab.autoLoot || !tab.lowRes) return;
   toast('Este directo está de fondo: ' + (tab.muted ? 'sin sonido y ' : '') + 'en la calidad mínima', { label: 'Lo estoy viendo', tab: tab.id, alPulsar: () => { if (tab.autoLoot && tabs.includes(tab)) enModoClaim(tab, 'viendo'); } });
 }
-const canalEnUrl = (u) => (String(u).split('twitch.tv/')[1] || '').split(/[/?#]/)[0];
-const mismoCanal = (a, b) => !!canalEnUrl(a.url) && canalEnUrl(a.url).toLowerCase() === canalEnUrl(b.url).toLowerCase() && particionDeTab(a) === particionDeTab(b);
+const mismoCanal = (a, b) => !!canalTwitch(a.url) && canalTwitch(a.url) === canalTwitch(b.url) && particionDeTab(a) === particionDeTab(b);
 const cabeClaim = (tab) => tab.autoLoot || sesionesClaim().length < MAX_CLAIM;
 // `enLugarDe`: con dos canales ya en marcha, el que deja su sitio.
 function activateAutoLoot(tab, modo = 'fondo', enLugarDe = null) {
   if (!tab || tab.kind !== 'web') return;
   // El mismo canal en otra pestaña no suma: se pasa a esta con lo que llevaba.
   const repite = !tab.autoLoot && sesionesClaim().find((t) => mismoCanal(t, tab));
-  if (repite) { tab.twitchClaims = repite.twitchClaims; tab.claimRechazado = repite.claimRechazado; tab.lootStart = repite.lootStart; setAutoLoot(repite, false); }
+  if (repite) { tab.twitchClaims = repite.twitchClaims; tab.twitchDrops = repite.twitchDrops; tab.claimRechazado = repite.claimRechazado; tab.lootStart = repite.lootStart; setAutoLoot(repite, false); }
   if (enLugarDe && enLugarDe !== tab) setAutoLoot(enLugarDe, false);
   if (!cabeClaim(tab)) { toast('AutoClaim ya está en dos canales: apaga uno para activarlo aquí'); return; }
   tab.autoLoot = true;
@@ -260,7 +114,7 @@ function activateAutoLoot(tab, modo = 'fondo', enLugarDe = null) {
 function retomaClaim(tab, claim) {
   if (!claim || !tab || tab.kind !== 'web') return;
   if (!cabeClaim(tab)) { toast('AutoClaim ya está en dos canales de esta ventana: en este se ha apagado', { label: 'Cambiar', tab: tab.id, alPulsar: () => { if (tabs.includes(tab)) toggleLootPanel(true); } }); return; }
-  tab.autoLoot = true; tab.twitchClaims = claim.n; tab.lootStart = claim.desde;
+  tab.autoLoot = true; tab.twitchClaims = claim.n; tab.twitchDrops = claim.drops || 0; tab.lootStart = claim.desde;
   enModoClaim(tab, claim.viendo ? 'viendo' : 'fondo');
   claimAvisa(tab);   // si se la lleva a otra pantalla para verla, que sepa por qué no se oye
 }
@@ -312,7 +166,7 @@ els.sbRat.addEventListener('click', async (e) => {
   e.stopPropagation();
   const open = els.ratPop.classList.contains('hidden'); els.ratPop.classList.toggle('hidden'); els.sbRat.classList.toggle('open', open);
   if (!open) return;
-  anclarPop(els.ratPop, els.sbRat);
+  limpiaBajasRat(); anclarPop(els.ratPop, els.sbRat);
   const tab = activeTab();
   const pedida = ratPedida; ratPedida = null;
   let url = pedida || (tab?.kind === 'web' ? tab.url : '');
@@ -387,7 +241,28 @@ els.ratUrl.addEventListener('focus', () => els.ratUrl.select());
 els.ratClose.addEventListener('click', () => { els.ratPop.classList.add('hidden'); els.sbRat.classList.remove('open'); });
 els.ratImg.addEventListener('error', () => ponFotoRat(''));
 els.ratXcheck.addEventListener('change', async () => { settings = await window.navirisApp.setSettings({ xRevealSensitive: els.ratXcheck.checked }); const tab = activeTab(); if (tab?.kind === 'web' && /(^|\.)(x\.com|twitter\.com)$/.test(hostOf(tab.url))) tab.webview.reload(); toast(els.ratXcheck.checked ? 'Contenido sensible visible en X' : 'Sensibilidad de X restaurada'); });
-async function ratGrab(mode) { const url = els.ratUrl.value.trim(); if (!/^https?:/.test(url)) { toast('Pega un enlace válido'); return; } const quality = mode === 'video' ? els.ratQuality.value : ''; els.ratPop.classList.add('hidden'); els.sbRat.classList.remove('open'); toggleDownloads(true); await window.navirisApp.ytDownload(url, mode, quality); toast(mode === 'audio' ? 'Extrayendo MP3…' : (quality ? `Descargando video (${quality}p)…` : 'Descargando video…')); }
+/* La descarga sale debajo del panel, con su avance (Dosa eligió la 2, «la descarga debajo», 2026-12-28): se ve
+   cómo va sin cerrarlo ni abrir el de descargas. Las que ya han acabado se quitan la próxima vez que se abre. */
+const ratFilas = new Map();   // id de la descarga -> su fila
+function quitaBajaRat(id) { ratFilas.get(id)?.remove(); ratFilas.delete(id); }
+function pintaBajaRat(m) { const fila = ratFilas.get(m.id); if (fila) pintaFilaDescarga(fila, m, () => quitaBajaRat(m.id)); }
+function limpiaBajasRat() { for (const id of [...ratFilas.keys()]) if (dlMeta.get(id)?.state !== 'progressing') quitaBajaRat(id); }
+let ratPreparando = false;
+async function ratGrab(mode) {
+  const url = els.ratUrl.value.trim();
+  if (!/^https?:/.test(url)) { toast('Pega un enlace válido'); return; }
+  if (ratPreparando) return;
+  ratPreparando = true;
+  const tarda = setTimeout(() => toast('Preparando el descargador…'), 900);   // la primera vez tiene que bajarlo
+  let id = null;
+  try { id = await window.navirisApp.ytDownload(url, mode, mode === 'video' ? els.ratQuality.value : ''); } catch { /* se dice abajo */ }
+  clearTimeout(tarda); ratPreparando = false;
+  const m = id && dlMeta.get(id);
+  if (!m) { toast('No se pudo empezar la descarga'); return; }
+  while (ratFilas.size > 2) quitaBajaRat(ratFilas.keys().next().value);   // tres a la vista como mucho; el resto sigue en Descargas
+  const fila = filaDescarga(id); ratFilas.set(id, fila); els.ratBajas.prepend(fila); pintaBajaRat(m);
+  if (!els.ratPop.classList.contains('hidden')) anclarPop(els.ratPop, els.sbRat);   // ha crecido
+}
 els.ratVideo.addEventListener('click', () => ratGrab('video'));
 els.ratAudio.addEventListener('click', () => ratGrab('audio'));
 

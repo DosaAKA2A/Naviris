@@ -1289,6 +1289,16 @@ if (/(^|\.)twitch\.tv$/.test(location.hostname)) {
       return (r && r.data && r.data.channel && r.data.channel.self && r.data.channel.self.communityPoints) || null;
     });
   }
+  /* El nombre y la foto de esos canales, para el panel de AutoClaim. Es público: se pregunta sin decir quién eres. */
+  ipcRenderer.on('naviris-caras', function (_e, canales) {
+    const l = (Array.isArray(canales) ? canales : []).filter(function (c) { return /^[\w-]{2,30}$/.test(c); }).slice(0, 90);
+    if (!l.length) return;
+    fetch('https://gql.twitch.tv/gql', { method: 'POST', headers: { 'Client-Id': GQL_CLIENT_ID }, body: JSON.stringify({ query: 'query($l: [String!]) { users(logins: $l) { login displayName profileImageURL(width: 300) } }', variables: { l: l } }) })
+      .then(function (r) { return r.json(); }).then(function (r) {
+        const u = (r && r.data && r.data.users) || [];
+        ipcRenderer.sendToHost('naviris-twitch', { type: 'caras', lista: u.filter(Boolean).map(function (x) { return { canal: String(x.login || ''), nombre: String(x.displayName || ''), foto: String(x.profileImageURL || '') }; }) });
+      }).catch(function () { /* sin foto: sale su inicial */ });
+  });
   // Detección: si hay drops pendientes, avisa al host para que abra el webview-claimer.
   function checkPendingDrops(force) {
     if (!force && Date.now() - lastDropCheck < 20000) return; // cada ~20s (antes 60s): recorta la espera del reclamo
