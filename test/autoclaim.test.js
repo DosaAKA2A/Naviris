@@ -67,6 +67,26 @@ test('AutoClaim: el saldo ya no junta los Bits con los puntos y entiende las abr
   }
 });
 
+// Al reiniciarse la gráfica el reproductor a veces se queda en un error, y de noche nadie pulsa «recargar» (2026-12-26)
+test('AutoClaim: si el reproductor se rinde lo recarga, sin insistir de más; el aviso de contenido no lo toca', () => {
+  const monta = (texto, b) => {
+    const caja = { querySelector: () => b, textContent: texto }, p = twitch({ '[data-a-target="player-overlay-content-gate"]': { textContent: texto, closest: () => caja, querySelector: () => null } });
+    p.atascado = () => p.enviados.filter((m) => m.canal === 'naviris-twitch' && m.datos.type === 'atascado').length;
+    return p;
+  };
+  const b = boton('Haz clic aquí para recargar el reproductor'), p = monta('El navegador no ha podido descodificar el vídeo. (Error #3000)', b);
+  p.enciende(); assert.strictEqual(b.clics, 1);
+  p.avanza(8000); p.corre('interval'); assert.strictEqual(b.clics, 1);     // le da tiempo
+  p.avanza(8000); p.corre('interval'); assert.strictEqual(b.clics, 2);
+  p.avanza(16000); p.corre('interval'); assert.strictEqual(b.clics, 3); assert.strictEqual(p.atascado(), 0);
+  p.avanza(16000); p.corre('interval'); assert.strictEqual(b.clics, 3); assert.strictEqual(p.atascado(), 1);   // a la cuarta, la página
+  const sin = monta('Este vídeo no está disponible. (Error #4000)', null);
+  sin.enciende(); assert.strictEqual(sin.atascado(), 1);
+  const ver = boton('Empezar a ver'), q = monta('Espera un momento... Juego para adultos', ver);
+  q.enciende(); q.avanza(16000); q.corre('interval');
+  assert.strictEqual(ver.clics, 0); assert.strictEqual(q.atascado(), 0);
+});
+
 // En la cuenta de Dosa Twitch los rechazaba todos (2026-12-26) y AutoClaim los contaba como cobrados.
 test('AutoClaim: un cofre solo se cuenta cuando Twitch dice que está cobrado', async () => {
   const monta = (porCobrar) => {

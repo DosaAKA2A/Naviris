@@ -1289,6 +1289,16 @@ if (/(^|\.)twitch\.tv$/.test(location.hostname)) {
       return (r && r.data && r.data.channel && r.data.channel.self && r.data.channel.self.communityPoints) || null;
     });
   }
+  /* El nombre y la foto de esos canales, para el panel de AutoClaim. Es público: se pregunta sin decir quién eres. */
+  ipcRenderer.on('naviris-caras', function (_e, canales) {
+    const l = (Array.isArray(canales) ? canales : []).filter(function (c) { return /^[\w-]{2,30}$/.test(c); }).slice(0, 90);
+    if (!l.length) return;
+    fetch('https://gql.twitch.tv/gql', { method: 'POST', headers: { 'Client-Id': GQL_CLIENT_ID }, body: JSON.stringify({ query: 'query($l: [String!]) { users(logins: $l) { login displayName profileImageURL(width: 300) } }', variables: { l: l } }) })
+      .then(function (r) { return r.json(); }).then(function (r) {
+        const u = (r && r.data && r.data.users) || [];
+        ipcRenderer.sendToHost('naviris-twitch', { type: 'caras', lista: u.filter(Boolean).map(function (x) { return { canal: String(x.login || ''), nombre: String(x.displayName || ''), foto: String(x.profileImageURL || '') }; }) });
+      }).catch(function () { /* sin foto: sale su inicial */ });
+  });
   // Detección: si hay drops pendientes, avisa al host para que abra el webview-claimer.
   function checkPendingDrops(force) {
     if (!force && Date.now() - lastDropCheck < 20000) return; // cada ~20s (antes 60s): recorta la espera del reclamo
@@ -1345,9 +1355,26 @@ if (/(^|\.)twitch\.tv$/.test(location.hostname)) {
     const b = vez > 1 && document.querySelector('[data-a-target="player-play-pause-button"][data-a-player-state="paused"]');
     if (b) b.click(); else v.play().catch(function () { /* nada */ });
   }
+  /* El reproductor a veces se rinde («Error #3000. Haz clic aquí para recargar el reproductor») y se queda así: con
+     AutoClaim no hay nadie para pulsarlo. Sale, por ejemplo, al reiniciarse la gráfica (2026-12-26, vigila-dibujo.js).
+     Se pulsa su botón y, si a la tercera sigue igual o es de los que no traen botón (#4000), se pide a la interfaz que
+     recargue la página. El aviso de contenido para adultos sale en el mismo sitio pero sin número de error: ese lo
+     tiene que aceptar una persona. */
+  let rendido = 0, otraVezEn = 0;
+  function recargaReproductor() {
+    const g = document.querySelector('[data-a-target="player-overlay-content-gate"]');
+    if (!g || !/#\d{4}/.test(g.textContent || '')) return false;
+    if (Date.now() < otraVezEn) return true;
+    otraVezEn = Date.now() + 15000;
+    const b = ((g.closest && g.closest('.content-overlay-gate')) || g).querySelector('button');
+    if (b && ++rendido <= 3) b.click(); else ipcRenderer.sendToHost('naviris-twitch', { type: 'atascado' });
+    return true;
+  }
   function keepAlive() {
     try {
+      if (recargaReproductor()) return;
       var v = document.querySelector('video');
+      if (v && !v.paused && v.videoHeight) rendido = 0;
       // Solo de fondo: si lo está viendo y lo pausa, se queda en pausa.
       if (v && v.paused && deFondo) reanuda(v, ++parado); else parado = 0;
       document.querySelectorAll('button').forEach(function (el) {

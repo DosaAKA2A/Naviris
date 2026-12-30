@@ -105,12 +105,12 @@ test('el panel carga rat.js y reconoce plataformas y videos', opt, async () => {
 
 test('el texto del panel según el enlace', opt, async () => {
   const texto = (u) => evalua(`(() => { const i = document.getElementById('rat-url'); i.value = ${JSON.stringify(u)};
-    i.dispatchEvent(new Event('input')); return document.getElementById('rat-plat').textContent; })()`);
-  assert.equal(await texto('https://www.twitch.tv/videos/2915087502'), 'Plataforma: Twitch');
-  assert.equal(await texto('https://vimeo.com/98044508'), 'Plataforma: Vimeo');
+    i.dispatchEvent(new Event('input')); return document.getElementById('rat-plat').textContent || document.getElementById('rat-sitio').textContent; })()`);
+  assert.equal(await texto('https://www.twitch.tv/videos/2915087502'), 'Twitch');
+  assert.equal(await texto('https://vimeo.com/98044508'), 'Vimeo');
   assert.match(await texto('https://www.youtube.com/playlist?list=PLM6OA8eOe83s'), /^Es una lista de reproducción/);
   assert.match(await texto('https://www.tiktok.com/foryou'), /^Abre un video concreto/);
-  assert.equal(await texto('https://otro-sitio.example/algo'), 'Se intentará con yt-dlp.');
+  assert.equal(await texto('https://otro-sitio.example/algo'), 'otro-sitio.example');
   await texto('');
 });
 
@@ -125,6 +125,8 @@ test('motor listo y yt-dlp revisado contra GitHub sin errores', opt, async () =>
 test('calidades reales en el selector (YouTube con Deno) y ninguna para una lista', opt, async () => {
   const q = await evalua(`window.navirisApp.ytFormats('https://www.youtube.com/watch?v=aqz-KE-bpKQ')`);
   assert.ok(q.includes(1080) && q.includes(720), JSON.stringify(q));
+  const f = await evalua(`window.navirisApp.ytFicha('https://www.youtube.com/watch?v=aqz-KE-bpKQ')`);
+  assert.match(f.titulo, /Big Buck Bunny/); assert.match(f.imagen, /^https:/); assert.ok(f.calidades.includes(1080));
   assert.deepEqual(await evalua(`window.navirisApp.ytFormats('https://www.youtube.com/playlist?list=PLM6OA8eOe83s')`), []);
 });
 
@@ -172,6 +174,29 @@ test('cancelar no deja nada en Descargas ni en la carpeta temporal', opt, async 
   assert.ok(!fs.existsSync(path.join(carpeta, enMarcha.name)), 'quedó el archivo en Descargas');
   const nuevos = [...tempsRat()].filter((d) => !antes.has(d));
   assert.deepEqual(nuevos, [], 'quedó la carpeta temporal');
+});
+
+// Con Dailymotion: YouTube a ratos pide a la conexión que demuestre que no es un robot, y aquí se prueba el panel
+test('desde el panel, la descarga sale debajo, se ve cómo va y se cancela ahí mismo', opt, async () => {
+  const antes = tempsRat();
+  await evalua(`els.sbRat.click(); els.ratUrl.value = 'https://www.dailymotion.com/video/x5kesuj'; els.ratQuality.value = ''; els.ratVideo.click(); els.ratVideo.click(); 1`);
+  const id = await hasta(() => evalua('[...ratFilas.keys()].at(-1) || ""'), 20000, 'su fila debajo del panel');
+  // Ni se cierra el panel ni se abre el de descargas, las dos piezas caben en la ventana y dos toques seguidos son uno
+  await espera(1500);
+  assert.deepEqual(await evalua(`[els.ratPop.classList.contains('hidden'), els.dlPanel.classList.contains('hidden'), els.ratBajas.children.length, els.ratPop.getBoundingClientRect().bottom <= innerHeight]`), [false, true, 1, true]);
+  const m = await hasta(async () => { const u = await ultimo(id); return u && (u.percent > 0 || u.state !== 'progressing') && u; }, 90000, 'que empiece a bajar');
+  assert.equal(m.state, 'progressing', m.error);
+  assert.match(await evalua('els.ratBajas.textContent'), /Office Christmas Party.*\d+%/);
+  const carpeta = await evalua(`window.navirisApp.downloadPath(${JSON.stringify(id)})`);
+  await evalua(`els.ratBajas.querySelector('.dl-act:not(.dl-act2)').click(); 1`);
+  await espera(6000);
+  assert.equal((await ultimo(id)).state, 'cancelled');
+  assert.match(await evalua('els.ratBajas.textContent'), /Cancelada/);
+  assert.ok(!fs.existsSync(path.join(carpeta, m.name)), 'quedó el archivo en Descargas');
+  assert.deepEqual([...tempsRat()].filter((d) => !antes.has(d)), [], 'quedó la carpeta temporal');
+  await evalua(`els.ratClose.click(); els.sbRat.click(); 1`);
+  assert.equal(await evalua('els.ratBajas.children.length'), 0, 'al volver a abrirlo, las que ya acabaron no están');
+  await evalua(`els.ratClose.click(); 1`);
 });
 
 test('al arrancar borra solo los restos viejos del Rat Tool', opt, async () => {

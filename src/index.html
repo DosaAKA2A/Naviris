@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="enlace.css" />
   <link rel="stylesheet" href="funciones.css" />
   <link rel="stylesheet" href="formas.css" />
+  <link rel="stylesheet" href="autoclaim.css" />
   <link rel="stylesheet" href="tor.css" />
 </head>
 <body>
@@ -226,7 +227,7 @@
             <button id="hub-customize" class="hub-fab" title="Aspecto del hub: fondo y transparencia"><span data-ico="photo"></span></button>
             <button id="hub-addons" class="hub-fab" title="Addons: extensiones instalables"><span data-ico="puzzle-piece"></span><span class="lbl">Addons</span></button>
           </div>
-          <div id="hub-version" title="Versión de Naviris">Naviris</div>
+          <div id="hub-version" title="Versión de Naviris"><span class="logotipo">Naviris</span> <span id="hub-version-n"></span></div>
           <!-- Dock de accesos (reforma 2.8.1): abajo al centro, lo pinta renderDock() -->
           <div id="hub-dock"></div>
 
@@ -315,7 +316,7 @@
           <button id="novp-x" class="novp-x" data-ico="x-mark" title="Cerrar (Esc)" aria-label="Cerrar"></button>
           <div class="novp-inner">
             <header class="novp-hero">
-              <span class="novp-marca"><span class="iris-slot" data-iris="40"></span></span>
+              <span class="novp-marca firma"><span class="iris-slot" data-iris="40"></span><span class="logotipo">Naviris</span></span>
               <span class="novp-linea" id="novp-linea"></span>
               <h1 id="novp-tit">Novedades</h1>
               <p id="novp-sub" class="novp-sub"></p>
@@ -447,8 +448,6 @@
     </div>
   </div>
 
-  <!-- ===== AutoLoot (herramienta independiente, aparece solo en Twitch) ===== -->
-  <!-- ===== AutoLoot (panel del sidebar izquierdo) ===== -->
   <!-- Panel del reproductor de Spotify: cerrar NO detiene la música (el
        webview sigue vivo oculto); solo el botón del sidebar lo gobierna. -->
   <aside id="sp-panel" class="hidden">
@@ -461,16 +460,24 @@
     <div id="sp-grip" title="Arrastra para ensanchar"></div>
   </aside>
 
-  <aside id="loot-panel" class="hidden side-panel-left">
-    <div class="lp-head">
-      <span class="lp-title"><span data-ico="twitch"></span> AutoClaim</span>
-      <button id="loot-close" class="lp-x" data-ico="x-mark" title="Cerrar"></button>
+  <!-- ===== AutoClaim: los canales de Twitch que reclaman (renderer/autoclaim.js) ===== -->
+  <aside id="loot-panel" class="hidden side-panel-left" aria-label="AutoClaim">
+    <div class="ac-cuerpo">
+      <div class="ac-sombra"></div>
+      <div class="ac-tapa">
+        <header class="ac-cab">
+          <h2>AutoClaim</h2>
+          <button type="button" class="ac-total" aria-expanded="false" aria-controls="ac-historial"><span class="ac-tx ac-muda"></span><i data-ico="chevron-down"></i></button>
+          <button type="button" class="ac-cerrar" data-ico="x-mark" title="Cerrar" aria-label="Cerrar"></button>
+        </header>
+        <div class="ac-escenario"><div class="ac-frase"></div><div class="ac-opciones" role="group"></div></div>
+        <div class="ac-historial" id="ac-historial">
+          <div class="ac-totales"><span><b class="ac-muda" data-n="cofres"></b><span data-u="cofres"></span></span><span><b class="ac-muda" data-n="drops"></b><span data-u="drops"></span></span></div>
+          <div class="ac-lista"></div>
+        </div>
+        <div class="ac-voz" aria-live="polite"></div>
+      </div>
     </div>
-    <div class="lp-tabs">
-      <button id="loot-tab-ses" class="lp-tab active">Ahora</button>
-      <button id="loot-tab-hist" class="lp-tab">Historial</button>
-    </div>
-    <div id="loot-body" class="lp-body"></div>
   </aside>
 
   <!-- ===== Información del sitio (candado de la barra) ===== -->
@@ -525,24 +532,23 @@
   </div>
 
   <!-- ===== Rat Tool (descarga vídeo/audio · modo Twitch) ===== -->
-  <div id="rat-pop" class="hidden">
-    <div class="rat-head"><span class="rat-brand">Rat Tool</span><span class="rat-sub" id="rat-headsub">Descargar video o audio</span></div>
-
-    <!-- Modo normal: descarga -->
-    <div id="rat-normal">
-      <div id="rat-detect" class="rat-detect hidden"><span id="rat-detect-logo"></span><div class="rat-detect-info"><div id="rat-detect-name"></div><div id="rat-detect-url"></div></div></div>
-      <input id="rat-url" type="text" spellcheck="false" placeholder="Pega un enlace de YouTube, Instagram, X, TikTok…" />
-      <div class="rat-plat" id="rat-plat"></div>
-      <label id="rat-qrow" class="rat-qrow hidden"><span>Resolución</span><select id="rat-quality"><option value="">Máxima</option></select></label>
-      <div class="rat-btns">
-        <button id="rat-video" class="rat-btn"><span data-ico="film"></span> Video MP4</button>
-        <button id="rat-audio" class="rat-btn"><span data-ico="musical-note"></span> Audio MP3</button>
-      </div>
-      <label id="rat-xtoggle" class="rat-xrow hidden"><span>Mostrar contenido sensible en X</span><span class="switch"><input type="checkbox" id="rat-xcheck" /><span class="slider"></span></span></label>
-      <div class="rat-note" id="rat-note"></div>
+  <div id="rat-pop" class="hidden"><div class="rat-caja">
+    <div id="rat-foto" class="rat-foto">
+      <img id="rat-img" class="hidden" alt="" />
+      <div class="rat-marca"><span data-ico="mouse"></span>Rat Tool</div>
+      <button id="rat-close" class="rat-x" data-ico="x-mark" title="Cerrar"></button>
+      <div class="rat-pie"><div class="rat-de"><span id="rat-logo"></span><span id="rat-sitio"></span></div><div id="rat-tit"></div></div>
     </div>
-
-  </div>
+    <div id="rat-fila" class="rat-fila">
+      <label class="rat-cal"><span>Calidad</span><select id="rat-quality"><option value="">Máxima</option></select><i data-ico="chevron-down"></i></label>
+      <button id="rat-video" class="rat-btn fuerte" title="Descargar el video en MP4"><span data-ico="arrow-down-tray"></span>Video</button>
+      <button id="rat-audio" class="rat-btn" title="Descargar solo el audio en MP3"><span data-ico="musical-note"></span>Audio</button>
+    </div>
+    <label class="rat-enlace"><span data-ico="link"></span><input id="rat-url" type="text" spellcheck="false" placeholder="Pega un enlace de YouTube, TikTok, X…" aria-label="Enlace del video" /></label>
+    <div class="rat-plat" id="rat-plat"></div>
+    <label id="rat-xtoggle" class="rat-xrow hidden"><span>Mostrar contenido sensible en X</span><span class="switch"><input type="checkbox" id="rat-xcheck" /><span class="slider"></span></span></label>
+    <div class="rat-note" id="rat-note"></div>
+  </div><div id="rat-bajas"></div></div>
 
   <!-- ===== Panel recursos gráficos ===== -->
   <aside id="media-panel" class="hidden side-panel">
@@ -557,9 +563,10 @@
   <div id="esp-pop" class="hidden"></div>
 
   <aside id="perf-panel" class="hidden side-panel">
-    <div class="mp-head"><span>Rendimiento</span><span class="mp-tools"><button id="perf-close" data-ico="x-mark" title="Cerrar"></button></span></div>
-    <div id="perf-resumen" class="perf-resumen"></div>
+    <div class="mp-head"><span>Rendimiento<small id="perf-total-cpu"></small></span><span class="mp-tools"><button id="perf-close" data-ico="x-mark" title="Cerrar"></button></span></div>
+    <div id="perf-resumen"></div>
     <div id="perf-list"></div>
+    <div id="perf-interfaz" class="perf-fila perf-fija"><i class="perf-pt"></i><div class="perf-info"><div class="perf-tit">Interfaz de Naviris</div></div><div class="perf-num"><div class="perf-mb"></div></div></div>
     <div class="mp-foot perf-foot"><span id="perf-nota"></span></div>
   </aside>
 
@@ -641,8 +648,6 @@
     <div id="dl-list"></div>
   </aside>
 
-  <!-- ===== Panel Loot (recompensas de auto-reclamo) ===== -->
-
   <!-- ===== Paleta de comandos (Ctrl+K, renderer/paleta.js) ===== -->
   <div id="paleta" class="hidden">
     <div class="pal-caja" role="dialog" aria-modal="true" aria-label="Buscar pestañas y acciones">
@@ -706,7 +711,7 @@
     </div>
   </div>
 
-  <div id="about-modal" class="modal hidden"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="about-modal-tit"><h3 id="about-modal-tit">Naviris <span id="about-version"></span></h3><p>Navegador ligero de <b>Irios Studio y MIRAI</b>, sobre motor Chromium.</p><p id="about-gpu" class="about-gpu"></p>
+  <div id="about-modal" class="modal hidden"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="about-modal-tit"><h3 id="about-modal-tit"><span class="firma"><span class="iris-slot" data-iris="25"></span><span class="logotipo">Naviris</span></span> <span id="about-version"></span></h3><p>Navegador ligero de <b>Irios Studio y MIRAI</b>, sobre motor Chromium.</p><p id="about-gpu" class="about-gpu"></p>
     <div class="upd-box"><div id="upd-status">Comprueba las versiones disponibles.</div>
       <div id="upd-lines" class="upd-lines hidden">
         <div class="upd-line"><div class="ul-info"><b>Naviris</b><span class="ul-sub">Estable</span></div><span class="ul-ver" id="upd-stable-ver"></span><button id="upd-stable-btn" class="ul-btn">Instalar</button></div>
@@ -773,6 +778,7 @@
   <script src="renderer/paneles.js" defer></script>
   <script src="renderer/contrasenas.js" defer></script>
   <script src="renderer/herramientas.js" defer></script>
+  <script src="renderer/autoclaim.js" defer></script>
   <script src="renderer/menu-principal.js" defer></script>
   <script src="renderer/traductor.js" defer></script>
   <script src="renderer/mensajes-paginas.js" defer></script>

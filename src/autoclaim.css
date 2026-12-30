@@ -1,0 +1,138 @@
+/* AutoClaim, «dos asientos» (renderer/autoclaim.js). Dosa lo eligió el 2026-12-28 entre seis prototipos.
+   Los colores salen del tema: las superficies, de la de los menús; la luz del aro, de los tonos del acento
+   (--acento-* en styles.css). Solo se mueven transform, opacity y el recorte del panel. */
+#loot-panel {
+  --ac-tapa: var(--menu-fondo); --ac-boton: color-mix(in srgb, var(--text) 9%, var(--ac-tapa)); --ac-boton-2: color-mix(in srgb, var(--text) 14%, var(--ac-tapa));
+  --ac-hueco: color-mix(in srgb, #000 28%, var(--ac-tapa)); --ac-pista: color-mix(in srgb, var(--text) 7%, var(--ac-tapa));
+  --ac-estado: color-mix(in srgb, var(--text) 12%, var(--ac-tapa)); --ac-estado-2: color-mix(in srgb, var(--text) 17%, var(--ac-tapa));
+  --ac-realce: var(--fuerte); --ac-sobre: var(--sobre-fuerte); --ac-velo: #0b0c10; --ac-velo-op: .42; --ac-canto: rgba(255,255,255,.1);
+  --ac-frena: cubic-bezier(.23,1,.32,1);
+  width: 320px; height: 290px; max-height: none; background: none; box-shadow: none; overflow: visible; border-radius: var(--r-m); -webkit-user-select: none; user-select: none; font: 450 12.5px/17px "Inter Var", sans-serif; color: var(--text);
+}
+:root:is(.light, .rosa) #loot-panel { --ac-hueco: color-mix(in srgb, var(--text) 5%, var(--ac-tapa)); --ac-pista: color-mix(in srgb, var(--text) 12%, var(--ac-tapa)); --ac-velo: #ffffff; --ac-velo-op: .44; --ac-canto: rgba(0,0,0,.08); }
+#loot-panel.seco, #loot-panel.seco * { transition: none !important; }
+#loot-panel button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+#loot-panel svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#loot-panel :focus-visible { outline: 2px solid var(--realce); outline-offset: 2px; }
+.ac-cuerpo { position: absolute; inset: 0; }
+.ac-sombra { position: absolute; inset: 0; border-radius: var(--r-m); box-shadow: 0 0 0 1px var(--menu-aro), var(--elev-pop); transform-origin: 50% 0; }
+.ac-tapa { position: absolute; inset: 0; border-radius: var(--r-m); background: var(--ac-tapa); }
+.ac-muda { display: grid; } .ac-muda > .ac-capa { grid-area: 1/1; }
+
+/* --- Cabecera --- */
+.ac-cab { position: absolute; z-index: 2; inset: 14px 14px auto 16px; height: 30px; display: flex; align-items: center; pointer-events: none; }
+.ac-cab > * { pointer-events: auto; }
+.ac-cab h2 { font-size: 15px; font-weight: 650; line-height: 30px; letter-spacing: -.012em; color: var(--text-strong); }
+#loot-panel .ac-total { position: relative; min-width: 0; height: 30px; margin-left: 3px; padding: 0 7px; border-radius: 9px; display: flex; align-items: center; gap: 4px; line-height: 30px; color: var(--muted); white-space: nowrap; }
+.ac-total .ac-tx { min-width: 0; text-align: left; } .ac-total .ac-capa { overflow: hidden; text-overflow: ellipsis; } .ac-total i { display: grid; }
+#loot-panel .ac-total svg { width: 13px; height: 13px; stroke-width: 1.9; transition: transform .28s var(--ac-frena); }
+#loot-panel .ac-total[aria-expanded="true"] svg { transform: rotate(-180deg); }
+#loot-panel .ac-cerrar { position: relative; flex: none; margin-left: auto; width: 30px; height: 30px; border-radius: 50%; background: var(--ac-boton); display: grid; place-items: center; }
+.ac-cerrar svg { width: 15px; height: 15px; }
+.ac-total > *, .ac-cerrar svg, .ac-op, .ac-aparte, .ac-vaciar { transition: transform .13s var(--ac-frena); }
+.ac-cerrar:active svg { transform: scale(.86); } .ac-total:active .ac-tx { transform: scale(.97); }
+#loot-panel .ac-total:hover { color: var(--text); } #loot-panel .ac-cerrar:hover { background: var(--ac-boton-2); }
+
+/* --- Las fichas: cada canal es una, con su asiento --- */
+.ac-escenario { position: absolute; inset: 0; }
+.ac-ficha { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 1; transition: opacity .2s .06s; }
+.ac-ficha:is(.nueva, .se-va, .aparta) { opacity: 0; } .ac-ficha:is(.se-va, .aparta) { pointer-events: none; transition: opacity .1s; }
+#loot-panel .ac-plato { position: absolute; left: -74px; top: -74px; width: 148px; height: 148px; border-radius: 50%; touch-action: none; transition: opacity .16s; } #loot-panel .ac-plato:focus-visible { outline-offset: 4px; }
+.ac-hueco { position: absolute; inset: 0; border-radius: 50%; background: var(--ac-hueco); }
+.ac-aro, .ac-onda { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; overflow: visible; pointer-events: none; }
+#loot-panel .ac-aro path { stroke-width: 8; stroke-dasharray: 80.6 200; stroke-dashoffset: -19.4; transition: stroke-dasharray .26s var(--ac-frena), stroke-dashoffset .26s var(--ac-frena), opacity .06s .17s; }
+.ac-pista { stroke: var(--ac-pista); } .ac-luz { transition: opacity .24s; }
+#loot-panel .ac-luz path { stroke-dasharray: 0 200; opacity: 0; }
+#loot-panel .ac-ficha:is([data-estado="viendo"], [data-estado="fondo"]) .ac-luz path { stroke-dasharray: 80.6 200; opacity: 1; transition: stroke-dasharray .5s cubic-bezier(.33,.9,.3,1), stroke-dashoffset .3s var(--ac-frena), opacity 0s; }
+.ac-ficha[data-estado="fondo"] .ac-luz { opacity: .6; }
+/* Sin etiqueta delante, el aro se cierra entero */
+#loot-panel .ac-ficha:is(.abierta, .fuera) .ac-pista path, #loot-panel .ac-ficha.abierta .ac-luz path, #loot-panel .ac-ficha.sin-pil .ac-pista path { stroke-dasharray: 100 200; stroke-dashoffset: 0; }
+.ac-onda { border: 8px solid var(--acento-linea); opacity: 0; } .ac-onda.drop { border-color: var(--aro-3); }
+.ac-lema { position: absolute; inset: 26px; display: grid; place-items: center; text-align: center; font-weight: 560; line-height: 16px; color: var(--muted); opacity: 0; transition: opacity .14s; pointer-events: none; }
+.ac-ficha.fuera .ac-lema { opacity: 1; }
+.ac-ficha[data-estado="vacio"] .ac-lema { opacity: 1; font-size: 15px; font-weight: 620; line-height: 20px; letter-spacing: -.008em; color: var(--text-strong); }
+#loot-panel .ac-ficha[data-estado="vacio"] .ac-plato { cursor: default; } .ac-ficha[data-estado="vacio"] .ac-nombre { font-size: 13px; font-weight: 450; line-height: 19px; letter-spacing: 0; color: var(--muted); }
+
+.ac-cara { position: absolute; left: -62px; top: -62px; width: 124px; height: 124px; border-radius: 50%; overflow: hidden; cursor: pointer; touch-action: none; will-change: transform; }
+.ac-ficha[data-estado="vacio"] .ac-cara { display: none; }
+.ac-cara :is(img, .ac-inicial) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
+.ac-inicial { display: grid; place-items: center; font-weight: 650; color: var(--sobre-acento); background: var(--luz); } .ac-cara .ac-inicial { font-size: 52px; line-height: 1; }
+.ac-cara::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--ac-canto); }
+.ac-cara img { transition: transform .5s var(--ac-frena); } .ac-ficha:not([data-estado="espera"], .en-mano):hover .ac-cara img { transform: scale(1.045); }
+.ac-velo { position: absolute; inset: 0; background: var(--ac-velo); opacity: 0; transition: opacity .24s; } .ac-ficha[data-estado="fondo"] .ac-velo { opacity: var(--ac-velo-op); }
+.ac-ficha.en-mano { z-index: 5; } #loot-panel .ac-ficha.en-mano :is(.ac-cara, .ac-plato) { cursor: grabbing; } .ac-ficha.en-mano .ac-velo { opacity: 0; }
+.ac-ficha:is([data-estado="bandeja"], [data-estado="viendo"], [data-estado="fondo"]) .ac-cara { cursor: grab; }
+.ac-ficha[data-estado="bandeja"] :is(.ac-plato, .ac-pil) { opacity: 0; pointer-events: none; }
+
+/* Si uno se levanta y otro se sienta en el mismo sitio, el asiento no parpadea: solo cambia quien lo ocupa */
+.ac-ficha.mismo { opacity: 1; transition: none; } .ac-ficha.mismo .ac-plato { transition: none; } .ac-ficha.mismo .ac-cara { transition: opacity .2s .05s; }
+.ac-ficha.mismo.nueva :is(.ac-cara, .ac-pil, .ac-pie) { opacity: 0; }
+.ac-ficha.mismo.se-va { z-index: 2; } .ac-ficha.mismo.se-va :is(.ac-hueco, .ac-pista) { opacity: 0; } .ac-ficha.mismo.se-va :is(.ac-cara, .ac-pil, .ac-pie, .ac-luz, .ac-lema) { opacity: 0; transition: opacity .1s; }
+
+/* La etiqueta del aro: gris = cómo está; blanca = botón de lo que toca; con color = lo que acaba de caer */
+.ac-pil { position: absolute; left: -58px; top: -13px; width: 116px; height: 26px; transition: opacity .2s .09s; }
+#loot-panel .ac-pildora { display: block; position: relative; left: 6px; width: 104px; height: 26px; border-radius: 13px; box-shadow: 0 0 0 3.5px var(--ac-tapa); background: var(--ac-tapa); font-size: 12px; font-weight: 600; line-height: 26px; transition: transform .13s var(--ac-frena); }
+#loot-panel .ac-pil.larga .ac-pildora { left: 0; width: 116px; }
+.ac-pildora::before { content: ""; position: absolute; inset: -4px -8px -12px; }
+.ac-pildora .ac-capa { position: absolute; inset: 0; border-radius: 13px; display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
+#loot-panel .ac-pildora svg { width: 13px; height: 13px; stroke-width: 1.9; } #loot-panel .ac-pildora svg.punta { width: 11px; height: 11px; margin-left: -2px; opacity: .55; stroke-width: 2.4; }
+.ac-pildora:active, .ac-ficha.apretada .ac-pildora { transform: scale(.96); }
+.ac-capa.estado { background: var(--ac-estado); color: var(--text-strong); } .ac-ficha:hover .ac-capa.estado { background: var(--ac-estado-2); }
+.ac-capa.accion, #loot-panel .ac-op.accion, #loot-panel .ac-deshacer { background: var(--ac-realce); color: var(--ac-sobre); }
+.ac-capa.nueva { background: var(--acento-boton); color: var(--sobre-boton); }
+.ac-ficha:is(.abierta, .fuera) .ac-pil, .en-historial .ac-pil { opacity: 0; pointer-events: none; transition: opacity .1s; }
+
+/* Debajo de cada cara */
+.ac-pie { position: absolute; left: -134px; top: 0; width: 268px; text-align: center; pointer-events: none; transition: opacity .2s .16s; }
+.ac-nombre { max-width: 268px; margin: 0 auto; font-size: 13.5px; font-weight: 600; line-height: 18px; letter-spacing: -.006em; color: var(--text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-escenario .ac-nombre, .ac-datos { pointer-events: auto; } .ac-ficha:is([data-estado="viendo"], [data-estado="fondo"]) :is(.ac-nombre, .ac-datos) { cursor: pointer; }
+.ac-ficha.media .ac-nombre { max-width: 128px; } .ac-ficha.abierta .ac-nombre { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }   /* abierta, hay sitio para el nombre entero */
+.ac-lleva { height: 30px; margin-top: 2px; justify-items: center; line-height: 30px; color: var(--muted); white-space: nowrap; }
+.ac-datos { display: flex; gap: 11px; justify-content: center; align-items: baseline; } .ac-dato { display: flex; align-items: baseline; gap: 5px; }
+.ac-lleva b { font-size: 25px; font-weight: 680; letter-spacing: -.035em; color: var(--text-strong); }
+.media .ac-lleva b { font-size: 22px; } .media .ac-datos { gap: 9px; } .media .ac-datos.ancho { gap: 6px; font-size: 11.5px; } .media .ancho b { font-size: 17px; } .media .ancho .ac-dato { gap: 4px; }
+.ac-lleva .premio-nuevo { max-width: 268px; overflow: hidden; text-overflow: ellipsis; font-weight: 560; color: var(--aro-3); } .media .ac-lleva .premio-nuevo { max-width: 144px; }
+:root:is(.light, .rosa) .ac-lleva .premio-nuevo { color: var(--acento-linea); }
+#loot-panel .ac-aparte { position: relative; pointer-events: auto; color: var(--text); height: 28px; margin-top: 3px; padding: 0 13px 0 10px; border-radius: 14px; background: var(--ac-boton); display: inline-flex; align-items: center; gap: 6px; font-weight: 560; line-height: 28px; } #loot-panel .media .ac-aparte { padding: 0 13px; }
+.ac-aparte svg { width: 13px; height: 13px; }
+.ac-aparte::before, .ac-total::before { content: ""; position: absolute; inset: -7px 0; } .ac-cerrar::before { content: ""; position: absolute; inset: -7px; }
+.ac-aparte:active, .ac-op:active, .ac-vaciar:active { transform: scale(.97); }
+#loot-panel :is(.ac-aparte, .ac-op:not(.accion)):hover { background: var(--ac-boton-2); }
+.ac-frase { position: absolute; inset: 0; pointer-events: none; transition: opacity .2s .2s; } .ac-frase .ac-capa { position: absolute; left: 16px; right: 16px; text-align: center; color: var(--muted); text-wrap: balance; }
+
+/* --- Lo suyo de una cara: sale a su lado, en el sitio de la otra --- */
+.ac-opciones { position: absolute; left: 0; top: 0; width: 144px; visibility: hidden; } .ac-opciones.si { visibility: visible; }
+.ac-lado { position: absolute; left: 0; top: 0; width: 144px; display: grid; gap: 4px; }
+#loot-panel .ac-op { display: flex; align-items: center; gap: 10px; width: 144px; height: 40px; padding: 0 15px; border-radius: 20px; background: var(--ac-boton); font-size: 13.5px; font-weight: 600; line-height: 40px; letter-spacing: -.004em; white-space: nowrap; }
+#loot-panel .ac-op svg { width: 16px; height: 16px; stroke-width: 1.7; flex: none; }
+.ac-modo { position: relative; width: 144px; height: 84px; padding: 2px; border-radius: 22px; background: var(--ac-hueco); }
+#loot-panel .ac-modo .ac-op { width: 140px; padding: 0 13px; background: none; } .ac-modo .ac-op:active { transform: none; }
+.ac-lente { position: absolute; left: 2px; top: 2px; width: 140px; height: 40px; border-radius: 20px; overflow: hidden; background: var(--ac-realce); pointer-events: none; will-change: transform; } .ac-lente > div { will-change: transform; } #loot-panel .ac-lente .ac-op { color: var(--ac-sobre); }
+.ac-nota { position: absolute; left: 0; width: 144px; text-align: center; color: var(--muted); }
+
+/* --- Historial: las mismas caras, vistas de más lejos --- */
+.ac-historial { position: absolute; inset: 0; visibility: hidden; opacity: 0; transition: opacity .1s, visibility 0s .1s; } .en-historial .ac-historial { visibility: visible; opacity: 1; transition: opacity .2s; }
+.en-historial :is(.ac-pie, .ac-frase) { opacity: 0; transition: opacity .1s; } #loot-panel.en-historial .ac-plato { opacity: 0; } .en-historial .ac-velo { opacity: 0 !important; } .en-historial .ac-ficha { pointer-events: none; }
+.ac-ficha.relevada { opacity: 0; transition: none; }
+.ac-totales { position: absolute; left: 0; right: 0; top: 56px; display: flex; justify-content: center; gap: 20px; font-size: 13.5px; line-height: 46px; color: var(--muted); } .ac-totales > span { display: flex; align-items: baseline; gap: 6px; }
+.ac-totales b { font-size: 42px; font-weight: 700; letter-spacing: -.045em; color: var(--text-strong); } .ac-totales.ancho { gap: 14px; } .ac-totales.ancho b { font-size: 33px; }
+.ac-lista { position: absolute; left: 0; right: 0; top: 116px; max-height: 404px; padding: 0 16px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.ac-lista.sigue { -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), transparent); mask-image: linear-gradient(#000 calc(100% - 36px), transparent); }
+.ac-fila { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); opacity: 0; transform: translateY(10px); transition: opacity .1s, transform .1s; }
+.en-historial .ac-fila { opacity: 1; transform: none; transition: opacity .26s calc(110ms + var(--i) * 36ms), transform .4s calc(110ms + var(--i) * 36ms) var(--ac-frena); }
+.ac-mini { position: relative; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--ac-boton); color: var(--muted); } .ac-mini.espera { opacity: 0; }
+.ac-mini svg { width: 18px; height: 18px; } .ac-mini img { width: 100%; height: 100%; object-fit: cover; } .ac-mini .ac-inicial { width: 100%; height: 100%; font-size: 17px; line-height: 1; }
+.ac-quien { min-width: 0; color: var(--muted); } .ac-quien .ac-nombre { margin: 0; }
+.ac-saldo { text-align: right; line-height: 16px; color: var(--muted); } .ac-saldo b { display: block; font-size: 18px; font-weight: 670; line-height: 20px; letter-spacing: -.028em; color: var(--text-strong); }
+.ac-premio { grid-column: 2/4; display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; color: var(--muted); white-space: nowrap; } .ac-premio span { color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.ac-fin { display: grid; place-items: center; padding: 2px 0 14px; opacity: 0; transition: opacity .1s; } .en-historial .ac-fin { opacity: 1; transition: opacity .3s .2s; }
+#loot-panel .ac-vaciar { height: 34px; padding: 0 16px; border-radius: 17px; font-weight: 560; line-height: 34px; color: var(--muted); } #loot-panel .ac-vaciar:hover { color: var(--text); }
+#loot-panel .ac-deshacer { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 16px 0 13px; border-radius: 17px; font-size: 13px; font-weight: 600; line-height: 34px; transition: transform .13s var(--ac-frena); } .ac-deshacer:active { transform: scale(.97); } .ac-deshacer svg { width: 15px; height: 15px; }
+.ac-nada { display: grid; justify-items: center; gap: 14px; padding: 26px 0 30px; text-align: center; font-size: 13.5px; line-height: 19px; color: var(--muted); }
+.ac-voz { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  #loot-panel, #loot-panel * { transition-property: opacity !important; transition-delay: 0s !important; }
+  #loot-panel .ac-luz path { stroke-dasharray: 80.6 200; }
+  .ac-fila, .ac-cara img { transform: none !important; }
+}

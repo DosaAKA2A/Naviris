@@ -6,23 +6,35 @@ const fmtBytes = (n) => { if (!n) return ''; const u = ['B', 'KB', 'MB', 'GB']; 
 const VIEWABLE = /\.(png|jpe?g|gif|webp|bmp|svg|mp4|webm|ogg|mp3|wav|m4a|flac|pdf|txt|json|html?)$/i;
 // Lo que una web bajó sola y espera respuesta (ver src/descargas-seguras.js en main).
 const RETENIDA = { varias: 'Esperando tu permiso para descargar varios archivos', peligrosa: 'Sin guardar · puede dañar tu equipo' };
+// La fila de una descarga. La usan el panel de descargas y Rat Tool, que enseña las suyas debajo.
+function filaDescarga(id) {
+  const row = document.createElement('div'); row.className = 'dl-item';
+  row.innerHTML = `<div class="dl-top"><div class="dl-kind"></div><div class="dl-info"><div class="dl-name"></div><div class="dl-sub"></div></div><button class="dl-act dl-act2"></button><button class="dl-act"></button></div><div class="dl-bar"><i></i></div>`;
+  row.addEventListener('click', (e) => { if (!e.target.closest('.dl-act')) openDownloadInBrowser(id); });
+  return row;
+}
 function upsertDownload(m) {
   dlMeta.set(m.id, m);
   let row = dlRows.get(m.id);
+  if (!row) { row = filaDescarga(m.id); dlRows.set(m.id, row); els.dlList.prepend(row); }
+  pintaFilaDescarga(row, m, () => { row.remove(); dlRows.delete(m.id); });
+  // La página de descargas, si está abierta, sigue el progreso en vivo
+  if (els.dlPage.classList.contains('active')) renderDlActive();
+  pintaBajaRat(m);
+}
+// `quita`: lo que hace la X de una descarga que falló o se canceló.
+function pintaFilaDescarga(row, m, quita) {
   const pct = m.percent != null ? m.percent : (m.total ? Math.round(m.received / m.total * 100) : 0);
   const done = m.state === 'completed', error = m.state === 'interrupted' || m.state === 'cancelled';
-  if (!row) { row = document.createElement('div'); row.className = 'dl-item'; row.innerHTML = `<div class="dl-top"><div class="dl-kind"></div><div class="dl-info"><div class="dl-name"></div><div class="dl-sub"></div></div><button class="dl-act dl-act2"></button><button class="dl-act"></button></div><div class="dl-bar"><i></i></div>`; dlRows.set(m.id, row); els.dlList.prepend(row); row.addEventListener('click', (e) => { if (e.target.closest('.dl-act')) return; openDownloadInBrowser(m.id); }); }
   row.classList.toggle('done', done); row.classList.toggle('error', error);
   row.querySelector('.dl-kind').innerHTML = window.icon(m.kind === 'audio' ? 'musical-note' : m.kind === 'video' ? 'film' : done ? 'check' : 'arrow-down-tray');
   row.querySelector('.dl-name').textContent = m.name;
   row.querySelector('.dl-sub').textContent = done ? 'Completado · ' + fmtBytes(m.received) + (IS_TOR ? ' · clic para verlo en su carpeta' : ' · clic para abrir') : error ? (m.state === 'cancelled' ? 'Cancelada' : (m.error ? 'Error: ' + m.error : 'Error')) : RETENIDA[m.retenida] || ((m.cortada ? 'Conexión cortada · ' : m.paused ? 'En pausa · ' : '') + pct + '%' + (m.total ? ` · ${fmtBytes(m.received)} / ${fmtBytes(m.total)}` : ''));
   row.querySelector('.dl-sub').title = m.error || '';
   row.querySelector('.dl-bar > i').style.transform = `scaleX(${pct / 100})`;
-  // La página de descargas, si está abierta, sigue el progreso en vivo
-  if (els.dlPage.classList.contains('active')) renderDlActive();
   const act = row.querySelector('.dl-act:not(.dl-act2)');
   if (done) { act.innerHTML = window.icon('folder'); act.title = 'Mostrar en carpeta'; act.onclick = (e) => { e.stopPropagation(); window.navirisApp.revealDownload(m.id); }; }
-  else if (error) { act.innerHTML = window.icon('x-mark'); act.title = 'Cerrar'; act.onclick = (e) => { e.stopPropagation(); row.remove(); dlRows.delete(m.id); }; }
+  else if (error) { act.innerHTML = window.icon('x-mark'); act.title = 'Cerrar'; act.onclick = (e) => { e.stopPropagation(); quita(); }; }
   else { act.innerHTML = window.icon('x-mark'); act.title = m.retenida ? 'Descartar' : 'Cancelar'; act.onclick = (e) => { e.stopPropagation(); window.navirisApp.cancelDownload(m.id); }; }
   accionDescarga(row.querySelector('.dl-act2'), m);
 }

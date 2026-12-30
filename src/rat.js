@@ -174,6 +174,20 @@
     return [...set].sort((a, b) => b - a);
   }
 
+  // La imagen de un video de YouTube se sabe por su enlace, sin preguntar a
+  // yt-dlp (que tarda y a veces se queda en "Sign in to confirm").
+  function imagenDe(url) {
+    const u = urlDe(url); if (!u || !esVideo(url) || plataforma(url)?.id !== 'youtube') return '';
+    const id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:(?:shorts|live|embed|v)\/)?([\w-]{11})(?:\/|$)/) || [])[1] || '';
+    return /^[\w-]{11}$/.test(id) ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '';
+  }
+  // Lo que enseña el panel: título, imagen y calidades. La imagen, solo por
+  // https (la CSP de la interfaz no deja otra cosa).
+  function ficha(info) {
+    const img = String((info && info.thumbnail) || '').replace(/^http:/i, 'https:');
+    return { titulo: String((info && info.title) || '').trim().slice(0, 200), imagen: /^https:\/\//i.test(img) ? img : '', calidades: calidades(info) };
+  }
+
   /* ---------- Sesión ----------
      A YouTube no se le pasan de entrada las cookies: yt-dlp avisa de que usar
      la cuenta puede hacer que YouTube la marque, y casi nada las necesita. Solo
@@ -356,7 +370,7 @@
 
   const api = {
     PLATAFORMAS, plataforma, esVideo, esLista, esDirecto, mensajeDirecto, urlParaYtDlp, formatoVideo, ordenFormatos,
-    argsDescarga, argsFormatos, calidades, leeLinea, creaLector, errorDeYtDlp, pideActualizar,
+    argsDescarga, argsFormatos, calidades, ficha, imagenDe, leeLinea, creaLector, errorDeYtDlp, pideActualizar,
     dominiosCookies, ficheroCookies, cookiesDeEntrada, reintentaConCookies, PREFIJO_TEMPORAL, restosTemporales, dentroDeCarpeta,
     VERSION_MINIMA_YTDLP, BINARIOS, comparaVersiones, esVersionYtDlp, versionDeRedireccion, huellaEnSumas, tocaRevisar,
     literalPs

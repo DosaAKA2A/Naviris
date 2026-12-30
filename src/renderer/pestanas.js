@@ -313,7 +313,7 @@ function attachWebview(tab, url) {
     if (rafaga) { clearTimeout(tab.rafagaTimer); tab.rafagaTimer = setTimeout(saveSession, 3000); }
     else saveSession();
   };
-  wv.addEventListener('page-title-updated', (e) => { if (tab.asleep) return; tab.title = e.title || tab.title; if (tab.id === activeId) recordHistory(tab.url, tab.title); renderTabs(); });
+  wv.addEventListener('page-title-updated', (e) => { if (tab.asleep) return; tab.title = e.title || tab.title; if (tab.id === activeId) recordHistory(tab.url, tab.title); renderTabs(); if (tab.id === activeId || tab.autoLoot) updateLootUI(); });
   /* El icono que declara la propia pagina. Vale mas que el del servicio de
      Google, que para sitios poco populares devuelve un generico o uno de 16
      px — que es lo que se veia pixelado en la barra. */

@@ -34,6 +34,29 @@ const rutas = (vid) => [['https://www.twitch.tv/naviris-*', (url) => {
 }]];
 const SALTA = !fs.existsSync(FFMPEG) && 'falta resources/bin/ffmpeg (npm run fetch-bin)';
 
+/* El panel, con los mismos botones que usa la persona (que se puede tocar y arrastrar de verdad lo prueba
+   autoclaim-panel.test.js). Los canales se nombran por el final: 'fondo' es naviris-prueba-fondo. */
+async function panelDe(nav) {
+  await nav.ui.evalua(`window.P = {
+    ficha: (c) => [...document.querySelectorAll('#loot-panel .ac-ficha:not(.se-va)')].find((f) => f.dataset.canal === c),
+    abre(c) { const f = P.ficha(c), otra = document.querySelector('#loot-panel .ac-ficha.abierta'); if (otra === f) return; if (otra) otra.querySelector('.ac-plato').click(); f.querySelector('.ac-plato').click(); },
+    opcion(c, op) { P.abre(c); document.querySelector('#loot-panel .ac-opciones [data-op="' + op + '"]').click(); return 1; },
+    // Deja así el canal que tienes delante: apagado, lo enciende; reclamando, abre su cara y lo cambia
+    modo(m) { const c = canalTwitch(activeTab().url), f = P.ficha(c); if (f.dataset.estado !== 'espera') return P.opcion(c, m); f.querySelector(m === 'fondo' ? '.ac-aparte' : '.ac-plato').click(); return 1; }
+  }, 1`);
+  const canal = (c) => JSON.stringify('naviris-prueba' + (c ? '-' + c : '')), abre = () => nav.ui.evalua('toggleLootPanel(true), 1');
+  return {
+    abre,
+    modo: async (m) => { await abre(); return nav.ui.evalua(`P.modo('${m}')`); },
+    opcion: async (c, op) => { await abre(); return nav.ui.evalua(`P.opcion(${canal(c)}, '${op}')`); },
+    opciones: async (c) => { await abre(); return nav.ui.evalua(`(P.abre(${canal(c)}), [...document.querySelectorAll('#loot-panel .ac-opciones button[data-op]')].map((b) => b.dataset.op).join())`); },
+    etiqueta: (c) => nav.ui.evalua(`P.ficha(${canal(c)}).querySelector('.ac-pildora .ac-capa:last-child').textContent.trim()`),
+    pulsa: async (c) => { await abre(); return nav.ui.evalua(`(P.ficha(${canal(c)}).querySelector('.ac-pildora').click(), 1)`); },   // el botón de su aro: «Cambiar», «Traer aquí»…
+    // Cada canal con cómo está, y la frase de abajo
+    veo: () => nav.ui.evalua(`[...document.querySelectorAll('#loot-panel .ac-ficha:not(.se-va)')].map((f) => f.dataset.canal.replace(/^naviris-prueba-?/, '') + ' ' + f.dataset.estado).sort().join(', ') + ' | ' + document.querySelector('#loot-panel .ac-frase .ac-capa:last-child').innerText.replace(/\\s+/g, ' ')`)
+  };
+}
+
 test('AutoClaim en un canal de Twitch', { timeout: 180000, skip: SALTA }, async (t) => {
   const vid = videos();
   const nav = await arranca();
@@ -85,9 +108,8 @@ test('AutoClaim en un canal de Twitch', { timeout: 180000, skip: SALTA }, async 
   await web.evalua('window.__ponCofre()');
   await hasta(async () => (await reclamos()) === 3, 10000);
 
-  // «Lo estoy viendo» con el AutoClaim en marcha: vuelven la calidad y el sonido, y sigue reclamando
-  await nav.ui.evalua('toggleLootPanel(true), 1');
-  const modo = (m) => nav.ui.evalua(`document.querySelector('#loot-body [data-modo="${m}"]').click(), 1`);
+  // «Viéndolo» con el AutoClaim en marcha: vuelven la calidad y el sonido, y sigue reclamando
+  const { modo } = await panelDe(nav);
   await modo('viendo');
   await hasta(async () => (await alto()) === 720, 12000);
   await hasta(() => pestana('t.autoLoot && !t.lowRes && !t.muted && !t.webview.isAudioMuted()'), 5000);
@@ -101,7 +123,7 @@ test('AutoClaim en un canal de Twitch', { timeout: 180000, skip: SALTA }, async 
   await hasta(async () => (await alto()) === 160, 20000);
   assert.strictEqual(await pestana('t.muted && t.autoLoot'), true);
   await espera(2000);
-  // Sube la calidad a mano, con clics de verdad: se respeta y pasa solo a «Lo estoy viendo»
+  // Sube la calidad a mano, con clics de verdad: se respeta y pasa solo a «Viéndolo»
   const pulsa = async (sel) => { const [x, y] = await hasta(() => web.evalua(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); const r = e && e.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`), 5000); await web.clic(x, y); };
   await pulsa('[data-a-target="player-settings-button"]');
   await pulsa('[data-a-target="player-settings-menu-item-quality"]');
@@ -127,14 +149,11 @@ test('dos directos a la vez: reclaman los dos sin estorbarse, y el panel dice cu
       est: () => nav.ui.evalua(`(() => { const t = tabs.find((x) => x.id === ${id}); return [!!t.autoLoot, !!t.lowRes, !!t.muted, t.webview.isAudioMuted(), t.twitchClaims || 0].join(); })()`) };
   };
   const llega = (fn, valor, ms = 12000) => hasta(async () => (await fn()) === valor, ms).catch(async () => assert.strictEqual(await fn(), valor));
-  const abrePanel = () => nav.ui.evalua('toggleLootPanel(true), 1'), panel = () => nav.ui.evalua('els.lootBody.textContent');
-  const tarjeta = (m) => nav.ui.evalua(`document.querySelector('#loot-body [data-modo="${m}"]').click(), 1`);
-  const enLugarDe = (c) => nav.ui.evalua(`document.querySelector('#loot-body [data-en-lugar-de="${c.id}"]').click(), 1`);
-  const apaga = (c) => nav.ui.evalua(`document.querySelector('#loot-body .loot-ses[data-id="${c.id}"] .stop').click(), 1`);
+  const panel = await panelDe(nav), { modo } = panel;
 
   const fondo = await abre('-fondo');
   await llega(fondo.alto, 720);
-  await abrePanel(); await tarjeta('fondo');   // tocarla ya lo activa
+  await modo('fondo');   // «Dejarlo de fondo» ya lo enciende
   await llega(fondo.alto, 160);
   const visto = await abre('-visto');   // y este se queda delante
   await llega(visto.alto, 720);
@@ -147,36 +166,37 @@ test('dos directos a la vez: reclaman los dos sin estorbarse, y el panel dice cu
   assert.deepStrictEqual([await visto.alto(), await visto.cofres(), await fondo.alto()], [720, 0, 160]);
 
   // Desde el que ves se activa también aquí, y el de fondo sigue
-  await abrePanel();
-  assert.strictEqual(await nav.ui.evalua('document.querySelectorAll("#loot-body .loot-modo.on").length'), 0, 'aquí aún no hay ninguno puesto');
-  assert.match(await panel(), /RECLAMANDO EN OTRA PESTAÑA.*naviris-prueba-fondo.*ACTIVAR TAMBIÉN EN ESTE CANAL/);
-  await tarjeta('viendo');
+  await panel.abre();
+  assert.strictEqual(await panel.veo(), 'fondo fondo, visto espera | Caben los dos a la vez');
+  await modo('viendo');
   await llega(visto.est, 'true,false,false,false,1');   // su cofre seguía ahí
   await espera(6000);
   await fondo.web.evalua('window.__ponCofre()'); await visto.web.evalua('window.__ponCofre()');
   await llega(fondo.est, 'true,true,true,true,2'); await llega(visto.est, 'true,false,false,false,2');
   assert.deepStrictEqual([await visto.alto(), await fondo.alto()], [720, 160]);
   assert.strictEqual(await nav.ui.evalua('loot.map((l) => l.channel.split("-").pop()).sort().join()'), 'fondo,fondo,visto,visto', 'cada cofre, en el historial de su canal');
-  // Los dos en el panel, y los modos solo debajo del que tienes delante
-  const forma = () => nav.ui.evalua('[...els.lootBody.children].filter((n) => /^loot-/.test(n.className)).map((n) => n.className.slice(5)).join()');
-  assert.strictEqual(await forma(), 'lbl,ses,ses,modos,hint');
-  assert.strictEqual(await nav.ui.evalua('document.querySelector("#loot-body .loot-modo.on").dataset.modo'), 'viendo');
+  // Los dos en el panel, y el modo solo se cambia en el que tienes delante
+  await panel.abre();
+  assert.strictEqual(await panel.veo(), 'fondo fondo, visto viendo | Puntos en los dos, drops en uno a la vez');
+  assert.deepStrictEqual([await panel.opciones('fondo'), await panel.opciones('visto')], ['ir,apagar', 'viendo,fondo,apagar']);
 
   await t.test('en pantalla dividida, cada uno con sus modos', async () => {
-    await nav.ui.evalua(`dividirCon(tabs.find((x) => x.id === ${fondo.id})), 1`); await abrePanel();
-    assert.strictEqual(await forma(), 'lbl,ses,modos,ses,modos,hint');
-    await tarjeta('viendo');   // el primero es el de fondo, que ahora está en la otra mitad
+    await nav.ui.evalua(`dividirCon(tabs.find((x) => x.id === ${fondo.id})), 1`);
+    assert.deepStrictEqual([await panel.opciones('fondo'), await panel.opciones('visto')], ['viendo,fondo,apagar', 'viendo,fondo,apagar']);
+    await panel.opcion('fondo', 'viendo');   // el de fondo, que ahora está en la otra mitad
     await llega(fondo.est, 'true,false,false,false,2'); await llega(fondo.alto, 720);
     assert.strictEqual(await visto.est(), 'true,false,false,false,2');
-    await abrePanel(); await tarjeta('fondo'); await llega(fondo.alto, 160); await llega(fondo.est, 'true,true,true,true,2');
+    await panel.opcion('fondo', 'fondo'); await llega(fondo.alto, 160); await llega(fondo.est, 'true,true,true,true,2');
     await nav.ui.evalua('salirDivision(), 1');
   });
 
   // Un tercero: se elige a cuál sustituye, y al otro no se le toca
   const otro = await abre('-otro');
-  await llega(otro.alto, 720); await abrePanel();
-  assert.match(await panel(), /RECLAMANDO EN DOS CANALES.*CAMBIAR A ESTE CANAL.*En lugar de naviris-prueba-fondo.*En lugar de naviris-prueba-visto/);
-  await enLugarDe(fondo);
+  await llega(otro.alto, 720); await panel.abre();
+  assert.strictEqual(await panel.veo(), 'fondo fondo, otro bandeja, visto viendo | ');
+  assert.match(await nav.ui.evalua('els.lootPanel.textContent'), /Solo caben dos. ¿Cuál cambias\?/);
+  assert.deepStrictEqual([await panel.etiqueta('fondo'), await panel.etiqueta('visto')], ['Cambiar', 'Cambiar']);
+  await panel.pulsa('fondo');
   await llega(otro.est, 'true,false,false,false,0');
   await espera(4000);
   assert.strictEqual(await fondo.est(), 'false,false,true,true,0', 'no se ve: sigue callado');
@@ -189,7 +209,7 @@ test('dos directos a la vez: reclaman los dos sin estorbarse, y el panel dice cu
   assert.strictEqual(await otro.est(), 'true,false,false,false,0', 'y los otros siguen reclamando');
 
   // Volver a uno que está de fondo: el aviso dice por qué no se oye y lo devuelve todo con un clic
-  await abrePanel(); await enLugarDe(otro); await abrePanel(); await tarjeta('fondo');
+  await panel.pulsa('otro'); await modo('fondo');
   await llega(fondo.alto, 160);
   const aviso = () => nav.ui.evalua('els.toast.classList.contains("show") && els.toast.querySelector("button")?.textContent || ""');
   await nav.ui.evalua(`activateTab(${visto.id}), 1`); assert.strictEqual(await aviso(), '');
@@ -198,7 +218,7 @@ test('dos directos a la vez: reclaman los dos sin estorbarse, y el panel dice cu
   await nav.ui.evalua(`activateTab(${fondo.id}), els.toast.querySelector('button').click(), 1`);
   await llega(fondo.est, 'true,false,false,false,0'); await llega(fondo.alto, 720);
   // Y darle al altavoz de la pestaña hace lo mismo
-  await abrePanel(); await tarjeta('fondo'); await llega(fondo.alto, 160); await espera(1500);
+  await modo('fondo'); await llega(fondo.alto, 160); await espera(1500);
   await nav.ui.evalua('toggleMute(activeTab()), 1');
   await llega(fondo.est, 'true,false,false,false,0'); await llega(fondo.alto, 720);
 
@@ -214,18 +234,19 @@ test('dos directos a la vez: reclaman los dos sin estorbarse, y el panel dice cu
     await nav.ui.evalua(`activateTab(${fondo.id}), enModoClaim(activeTab(), 'viendo'), 1`); await llega(fondo.alto, 720, 20000);
   });
   await t.test('el mismo canal en otra pestaña no cuenta como otro: se pasa a esta con lo que llevaba', async () => {
-    const copia = await abre('-visto'); await llega(copia.alto, 720); await abrePanel();
-    assert.match(await panel(), /RECLAMANDO EN DOS CANALES.*PASARLO A ESTA PESTAÑA/);
-    await tarjeta('viendo'); await llega(copia.est, 'true,false,false,false,2');
+    const copia = await abre('-visto'); await llega(copia.alto, 720); await panel.abre();
+    assert.strictEqual(await panel.veo(), 'fondo viendo, visto viendo | Lo tienes encendido en otra pestaña');
+    assert.strictEqual(await panel.etiqueta('visto'), 'Traer aquí');
+    await panel.pulsa('visto'); await llega(copia.est, 'true,false,false,false,2');
     assert.strictEqual(await visto.est(), 'false,false,false,false,0');
-    // «Apagar» en su fila apaga ese y deja el otro
-    await abrePanel(); await apaga(copia);
+    // «Apagar» en su cara apaga ese y deja el otro
+    await panel.opcion('visto', 'apagar');
     assert.strictEqual(await copia.est(), 'false,false,false,false,0');
     assert.strictEqual(await fondo.est(), 'true,false,false,false,0');
     await nav.ui.evalua(`closeTab(${copia.id}), activateTab(${fondo.id}), 1`);
   });
   await t.test('de radio: con sonido desde otra pestaña, el aviso no dice que está sin él', async () => {
-    await abrePanel(); await tarjeta('fondo'); await llega(fondo.alto, 160);
+    await modo('fondo'); await llega(fondo.alto, 160);
     await nav.ui.evalua(`activateTab(${visto.id}), toggleMute(tabs.find((x) => x.id === ${fondo.id})), 1`);
     assert.strictEqual(await fondo.est(), 'true,true,false,false,0', 'sigue de fondo, pero suena');
     await nav.ui.evalua(`activateTab(${fondo.id}), 1`);
@@ -233,14 +254,14 @@ test('dos directos a la vez: reclaman los dos sin estorbarse, y el panel dice cu
   });
   await t.test('al cerrar su pestaña desde otra, el icono se apaga y el panel se entera', async () => {
     await nav.ui.evalua(`activateTab(${visto.id}), 1`); await espera(400);   // al coger el foco la página, el panel se cierra
-    await nav.ui.evalua('toggleLootPanel(true), 1');
-    assert.match(await panel(), /RECLAMANDO EN OTRA PESTAÑA/);
+    await panel.abre();
+    assert.strictEqual(await panel.veo(), 'fondo fondo, visto espera | Caben los dos a la vez');
     await nav.ui.evalua(`closeTab(${fondo.id}), 1`);
     assert.strictEqual(await nav.ui.evalua('els.sbLoot.classList.contains("collecting")'), false);
-    assert.match(await nav.ui.evalua('els.lootBody.textContent'), /ACTIVAR EN ESTE CANAL/);
+    assert.strictEqual(await panel.veo(), 'visto espera | ');
   });
   await t.test('al sacarla a otra pantalla sigue, y allí el aviso dice por qué no se oye', async () => {
-    await abrePanel(); await tarjeta('fondo'); await visto.web.evalua('window.__ponCofre()'); await llega(visto.est, 'true,true,true,true,1');
+    await modo('fondo'); await visto.web.evalua('window.__ponCofre()'); await llega(visto.est, 'true,true,true,true,1');
     const ventanas = async () => (await lista()).filter((x) => x.type === 'page' && /index\.html/.test(x.url)), antes = (await ventanas()).map((x) => x.id);
     const [x, y] = await nav.ui.evalua(`(() => { const r = document.querySelector('#tabstrip .tab[data-tab-id="${visto.id}"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
     const raton = (type, a, b) => nav.ui.envia('Input.dispatchMouseEvent', { type, x: a, y: b, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
@@ -283,15 +304,16 @@ test('un drop con dos canales de la misma cuenta: lo reclama una sola página oc
   const aviso = () => nav.ui.evalua('els.toast.classList.contains("show") ? els.toast.textContent : ""');
   await api('pon?rechaza=1'); await b.evalua('window.__ponCofre()');
   await hasta(async () => /no ha dejado cobrar los puntos en naviris-prueba-b/.test(await aviso()), 20000);
-  await nav.ui.evalua('toggleLootPanel(true), 1');
-  assert.match(await nav.ui.evalua('els.lootBody.textContent'), /Twitch no ha dejado cobrar los últimos puntos en naviris-prueba-b/);
+  const panel = await panelDe(nav); await panel.abre();
+  assert.strictEqual(await panel.veo(), 'a fondo, b viendo | Twitch no ha dejado cobrar el último cofre. Recarga la pestaña o cóbralo a mano.');
+  assert.strictEqual(await panel.etiqueta('b'), 'Recargar');
   await nav.ui.evalua('vezDrops.clear(), 1'); await api('pon?drop=Escudo');
   await hasta(async () => /no ha dejado reclamar un drop.*Abrir inventario/.test(await aviso()), 70000);
   assert.deepStrictEqual([await cuenta(), (await api('estado')).reclamados], [2, ['Casco de prueba']]);
   // Y cuando vuelve a aceptarlos, se cuenta y se quita el aviso
   await api('pon?rechaza=0&drop='); await espera(3000); await b.evalua('window.__ponCofre()');
   await hasta(async () => (await cuenta()) === 3, 20000);
-  assert.doesNotMatch(await nav.ui.evalua('els.lootBody.textContent'), /no ha dejado/);
+  assert.doesNotMatch(await panel.veo(), /no ha dejado/);
   assert.strictEqual(await nav.ui.evalua('loot[0].balance'), 1300, 'el saldo que dice Twitch');
 });
 
@@ -300,7 +322,7 @@ test('AutoClaim devuelve TU calidad, también tras los anuncios y con cambios r�
   const web = await nav.abre(CANAL, rutas(videos()));
   const calidad = () => web.evalua('window.__calidad()'), est = () => nav.ui.evalua('(() => { const t = activeTab(); return [!!t.autoLoot, !!t.lowRes, !!t.muted].join(); })()');
   const llega = (fn, valor, ms = 12000) => hasta(async () => (await fn()) === valor, ms).catch(async () => assert.strictEqual(await fn(), valor));
-  const modo = (m) => nav.ui.evalua(`document.querySelector('#loot-body [data-modo="${m}"]').click(), 1`);
+  const { modo } = await panelDe(nav);
   // Elegir una calidad a mano, con clics de verdad
   const elige = async (n) => {
     for (const sel of ['[data-a-target="player-settings-button"]', '[data-a-target="player-settings-menu-item-quality"]', `[data-a-target="player-settings-submenu-quality-option"]:nth-child(${n}) input`]) {
@@ -310,7 +332,6 @@ test('AutoClaim devuelve TU calidad, también tras los anuncios y con cambios r�
     await web.evalua('document.querySelector(\'[data-a-target="player-settings-button"]\').click(), 1');   // cierra el menú
   };
   await hasta(() => web.evalua('document.querySelector("video").videoHeight === 720'), 10000);
-  await nav.ui.evalua('toggleLootPanel(true), 1');
 
   await t.test('vuelve la que tenía puesta, no «Automática»', async () => {
     await elige(2); assert.strictEqual(await calidad(), '720p');

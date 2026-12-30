@@ -194,6 +194,14 @@ test('dos Naviris en la misma sala sincronizan play, pausa y salto en YouTube', 
   await dormir(1500);
   await B.pagina('document.querySelector("#movie_player video").currentTime=300;1');
   await hasta(async () => { const a = await A.video(); return { ok: Math.abs(a.t - 300) < 3, a }; }, 10000, 'salto del invitado a 5:00 llega al anfitrión');
+  // Varios saltos seguidos (la flecha del teclado, arrastrar la barra): cuenta dónde acabas, no el primero
+  await dormir(1500);
+  await B.pagina('(async()=>{const v=document.querySelector("#movie_player video");for(const t of [180,190,200]){v.currentTime=t;await new Promise((r)=>setTimeout(r,250))}return 1})()');
+  await dormir(2500);   // con un latido de por medio, que antes te devolvía al primero
+  await hasta(() => juntos(true, 200), 6000, 'tres saltos seguidos del invitado: los dos acaban en el último');
+  // Un latido que el anfitrión mandó antes de enterarse de tu salto no te devuelve atrás
+  assert.ok(Math.abs(await B.pagina('(async()=>{const v=document.querySelector("#movie_player video");v.currentTime=240;await new Promise((r)=>v.addEventListener("seeking",r,{once:true}));__navPartyBeat({time:200,paused:true});await new Promise((r)=>setTimeout(r,400));return v.currentTime})()') - 240) < 1, 'el latido que venía de camino no deshace el salto');
+  await hasta(() => juntos(true, 240), 10000, 'y el salto llega');
   await B.pagina('document.querySelector("#movie_player video").play().then(()=>1)');
   await hasta(() => juntos(false), 15000, 'play del invitado llega al anfitrión');
   await B.clic();

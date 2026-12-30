@@ -8,6 +8,11 @@
   font-display: swap;
   src: url('fonts/inter-var.woff2') format('woff2');
 }
+/* EL LOGOTIPO (Dosa, 2026-12-28): NAVIRIS en la misma letra que MIRAI, ancha y extranegra, como en naviris.site.
+   El archivo trae solo esas letras: es un recorte de Mona Sans (SIL OFL, fonts/LICENSE-MonaSans.txt). */
+@font-face { font-family: 'Naviris Logotipo'; font-weight: 800; font-display: block; src: url('fonts/logotipo.woff2') format('woff2'); }
+.logotipo { font-family: 'Naviris Logotipo', Manrope, sans-serif; font-weight: 800; letter-spacing: 0; text-transform: uppercase; }
+.firma { display: inline-flex; align-items: center; gap: .5em; line-height: 1.2; } .firma .iris-slot { display: flex; }
 :root {
   /* Tres niveles de superficie DISTINGUIBLES: fondo, superficie y elevado.
      Antes estaban tan cerca que paneles y popups se fundían con la página. */
@@ -157,7 +162,6 @@
 :root.rosa .ctx-item.danger, :root.rosa .ctx-item.danger .ctx-ic { color: #c9294f; }
 :root.rosa .adp-badge.on { border-color: #bfe3cd; }
 :root.rosa .adp-btn.danger:hover { border-color: #e3a5b0; color: #b3283e; }
-:root.rosa .ls-btn.stop { color: #c25a68; }
 /* Logo de Naviris en rosa: gradiente de rosas con cuerpo (los pasteles del
    oscuro se perdían sobre blanco, igual que en el modo claro). */
 :root.rosa .iris-slot .iris-logo stop.i-a { stop-color: #c93b86; }
@@ -220,7 +224,6 @@
 :root.light .ctx-item.danger, :root.light .ctx-item.danger .ctx-ic { color: #c62f34; }
 :root.light .adp-badge.on { border-color: #bfe3cd; }
 :root.light .adp-btn.danger:hover { border-color: #e3a5b0; color: #b3283e; }
-:root.light .ls-btn.stop { color: #c25a68; }
 /* Logo de Naviris en claro: gradiente rojo→naranja (los pasteles se perdían
    sobre blanco). El splash queda fuera: es momento de marca y va sobre oscuro. */
 :root.light .iris-slot .iris-logo stop.i-a { stop-color: #d93a2b; }
@@ -407,7 +410,6 @@
 :root.mono #content webview.agent-controlled.active { outline-color: #ffffff; }
 :root.mono .adp-badge.on { border-color: #3a3a3a; }
 :root.mono .adp-btn.danger:hover { border-color: #6a6a6a; color: var(--danger); }
-:root.mono .ls-btn.stop { color: #e0e0e0; }
 :root.mono .mp-item.done, :root.mono .mp-item.done .mi-dl { border-color: rgba(255,255,255,.35); }
 :root.mono .mp-item.done::after { background: rgba(0,0,0,.8); border-color: rgba(255,255,255,.30); }
 :root.mono .perm-row .pr-state.allow, :root.mono .perm-row .pr-state.block { background: rgba(255,255,255,.12); }
@@ -430,7 +432,7 @@
    y --t3. El rojo es el de IRIOS. Van encima de .mono, así que heredan superficies,
    textos y el peligro en BLANCO: en color se confundiría con un botón normal. */
 :root.rojo { --t1: #ff2b57; --t2: #f50739; --t3: #c4002a; }
-:root.azul { --t1: #4d8dff; --t2: #1f6bff; --t3: #0a45c4; }
+:root.azul { --t1: #5b8bff; --t2: #2f62f5; --t3: #1226e6; }   /* el azul de naviris.site (2026-12-30) */
 :root.rosanegro { --t1: #ff5fae; --t2: #ec2a8b; --t3: #b3125f; }
 :root.mono.con-color {
   --accent: var(--t2); --accent-hover: var(--t1); --accent-fg: #ffffff;
@@ -440,6 +442,50 @@
   --track-on: var(--t2); --track-knob-on: #ffffff;
   --cal-hoy-bg: var(--t2); --cal-hoy-fg: #ffffff;
   --bar-from: var(--t3); --bar-to: var(--t2);
+}
+/* LA LUZ DE CADA TEMA (Dosa, 2026-12-28: «estos rediseños deben hacerse con el acento del tema seleccionado»).
+   La llevan los paneles que nacieron con naviris.site: la tarjeta de Watch Party y de Rat Tool, el aro de
+   AutoClaim, el anillo de Rendimiento, el tope de Sound Booster y el mapa de la VPN. Allí van en azul; aquí, en
+   el acento de cada tema, que se va a un color que le combina: azul a celeste, rojo a naranja, rosa a violeta,
+   lima a verde. A blanco, solo Naviris («no todos deben ser a blanco», 2026-12-30).
+     --luz              el degradado entero, con --sobre-acento encima
+     --acento-hondo     donde se escribe; --acento, a medio camino; --acento-luz, la esquina
+     --acento-pildora   el botón que va sobre la luz, con las letras en --acento-tinta
+     --acento-boton     relleno liso de una etiqueta, con --sobre-boton
+     --aro-1 a 3        de un extremo a otro de un trazo sobre el panel
+     --tono-1 a 4       cuatro que se distinguen entre sí en un gráfico
+     --acento-linea     el tope de una barra; --junto-al-acento, el resto; --acento-riel, lo vacío; --acento-espera, cuánto se ve el tope sin llegar
+     --fuerte           el botón principal de esos paneles, con --sobre-fuerte
+   Los addons leen estos mismos nombres: no se cambian. */
+:root {
+  --acento-hondo: #b8e351; --acento: #83d162; --acento-luz: #3dbd8b; --sobre-acento: #10130a; --acento-pildora: #10130a; --acento-tinta: #dff59f;
+  --luz: radial-gradient(75% 130% at 100% 20%, var(--acento-luz), var(--acento) 42%, transparent 78%) var(--acento-hondo);
+  --acento-boton: var(--acento-hondo); --sobre-boton: var(--sobre-acento); --aro-1: var(--acento-hondo); --aro-2: var(--acento); --aro-3: var(--acento-luz);
+  --tono-1: var(--text-strong); --tono-2: #b8e351; --tono-3: #4fbf7a; --tono-4: #2c6b4a;
+  --acento-linea: var(--acento-hondo); --junto-al-acento: var(--text); --acento-riel: color-mix(in srgb, var(--text) 13%, transparent); --acento-espera: 45%;
+  --fuerte: var(--text); --sobre-fuerte: var(--bg);
+}
+/* Naviris: plata. El acento ya es blanco, así que lo que lo acompaña en una barra va más apagado. */
+:root.mono {
+  --acento-hondo: #b9b9b9; --acento: #dedede; --acento-luz: #ffffff; --sobre-acento: #131313; --acento-pildora: #131313; --acento-tinta: #ffffff;
+  --acento-boton: #f2f2f2; --aro-1: #8c8c8c; --aro-2: #d0d0d0; --aro-3: #ffffff; --tono-2: #b4b4b4; --tono-3: #7f7f7f; --tono-4: #505050;
+  --acento-linea: #ffffff; --junto-al-acento: color-mix(in srgb, var(--text) 62%, transparent); --acento-espera: 24%;
+}
+:root.mono.con-color, :root.light { --sobre-acento: #ffffff; --acento-pildora: #ffffff; --acento-tinta: color-mix(in srgb, var(--acento-hondo) 74%, #000000); --sobre-boton: #ffffff; }
+:root.mono.con-color { --acento-linea: var(--t2); --acento-boton: var(--t2); --junto-al-acento: var(--text); --acento-espera: 45%; --aro-1: var(--acento-hondo); --aro-2: var(--acento); --aro-3: var(--acento-luz); }
+:root.mono.azul { --acento-hondo: #1226e6; --acento: #3f74ff; --acento-luz: #a9c8ff; --aro-3: #7ba3ff; --tono-2: #7ba3ff; --tono-3: #3f74ff; --tono-4: #1226e6; }   /* el de naviris.site, tal cual */
+:root.mono.rojo { --acento-hondo: #cc0a33; --acento: #ff4636; --acento-luz: #ffa64d; --tono-2: #ff9a45; --tono-3: #f50739; --tono-4: #860a22; }
+:root.mono.rosanegro { --acento-hondo: #cf1f7c; --acento: #bd4be6; --acento-luz: #a48dff; --tono-2: #b18cff; --tono-3: #ec2a8b; --tono-4: #7d0b43; }
+:root.light {
+  --acento-hondo: #d63827; --acento: #f0752f; --acento-luz: #ffc44f; --acento-boton: #d63827; --acento-linea: #d93a2b;
+  --tono-2: #f6b13c; --tono-3: #ec6a2c; --tono-4: #b52d1f; --junto-al-acento: #f4a13d; --acento-riel: #eceef2; --acento-espera: 26%;
+}
+/* Rosa es CLARO, nunca oscuro (Dosa, 2026-08-10): su degradado de siempre, de lavanda a rosa y a coral, con las letras en ciruela */
+:root.rosa {
+  --acento-hondo: #f2a0cd; --acento: #f4a3b8; --acento-luz: #fba78f; --sobre-acento: #47203c; --acento-pildora: #ffffff; --acento-tinta: #a92a70;
+  --luz: radial-gradient(75% 130% at 100% 20%, var(--acento-luz), var(--acento) 46%, transparent 82%), linear-gradient(100deg, #c5b4f5, var(--acento-hondo) 62%);
+  --acento-boton: #d84f96; --sobre-boton: #ffffff; --aro-1: #d84f96; --aro-2: #f083b4; --aro-3: #f99a82; --tono-1: #d84f96; --tono-2: #f2a0cd; --tono-3: #b9a8f0; --tono-4: #f9917c;
+  --acento-linea: #d84f96; --junto-al-acento: #f2a0cd; --acento-riel: #fae6f1; --acento-espera: 28%; --fuerte: #d84f96; --sobre-fuerte: #ffffff;
 }
 /* ACCESOS (Dosa, 2026-12-22): una sola caja, la baldosa, y el logo entero encima.
    --acc-caja y --acc-logo van por tema y no cambian con la foto de fondo.
@@ -618,10 +664,6 @@ html.vtabs #vtabs-slot .tab-hueco { flex: none; width: 100%; height: 34px; margi
 .tab.mini.active { background: rgba(140,105,215,.2); border-color: rgba(145,112,214,.5); }
 .tab.mini .t-title { font-size: 12px; }
 @keyframes loot-slide { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
-
-/* Panel Loot */
-#loot-list { flex: 1; overflow-y: auto; padding: 6px 10px 14px; }
-.loot-empty { color: var(--dim); font-size: 12.5px; line-height: 1.5; padding: 8px 4px; }
 
 /* Slider de opacidad para el fondo transparente */
 
@@ -837,7 +879,7 @@ html.vtabs #vtabs-slot .tab-hueco { flex: none; width: 100%; height: 34px; margi
 .bm-folder-pop:not(:has(> :not(.nvs-bar)))::after { content: "Carpeta vacía"; color: var(--dim); font-size: 12px; padding: 8px; display: block; }
 
 /* Popups */
-#menu-pop, #shield-pop, #res-pop, #rat-pop, #loot-pop, #site-pop { position: fixed; z-index: 500; background: var(--bg-3); border: 1px solid var(--line-2); border-radius: var(--r-m); box-shadow: var(--elev-pop); animation: pop-in var(--dur-2) var(--spring) both; max-height: calc(100vh - 90px); overflow-y: auto; overscroll-behavior: contain; }
+#menu-pop, #shield-pop, #res-pop, #rat-pop, #site-pop { position: fixed; z-index: 500; background: var(--bg-3); border: 1px solid var(--line-2); border-radius: var(--r-m); box-shadow: var(--elev-pop); animation: pop-in var(--dur-2) var(--spring) both; max-height: calc(100vh - 90px); overflow-y: auto; overscroll-behavior: contain; }
 @keyframes pop-in { from { opacity: 0; transform: translateY(-8px) scale(.94); } to { opacity: 1; transform: none; } }
 /* El menu NO puede pasar de la pantalla (2026-08-13). En una ventana baja se
    salia por abajo y lo de mas abajo —incluido BUSCAR ACTUALIZACIONES— no habia
@@ -921,32 +963,48 @@ html.vtabs #vtabs-slot .tab-hueco { flex: none; width: 100%; height: 34px; margi
 #res-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: min(52vh, 420px); overflow-y: auto; padding-right: 2px; }
 
 /* Rat Tool */
-#rat-pop { left: calc(var(--sidebar-w) + 8px); bottom: 92px; width: 300px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-.rat-head { display: flex; align-items: baseline; gap: 8px; }
-.rat-brand { font-size: 15px; font-weight: 700; letter-spacing: .3px; }
-.rat-sub { font-size: 11px; color: var(--text-dim); }
-#rat-url { height: 34px; border-radius: 8px; border: 1px solid var(--line-3); background: var(--bg); color: var(--text); padding: 0 11px; font-size: 12.5px; outline: none; }
-#rat-url:focus { border-color: var(--focus); box-shadow: 0 0 0 3px var(--wash); }
-.rat-plat { font-size: 11px; color: var(--text-dim); min-height: 14px; }
-.rat-plat b { color: var(--ok); font-weight: 600; }
-.rat-detect { display: flex; align-items: center; gap: 11px; padding: 10px; border-radius: 10px; background: var(--bg-2); border: 1px solid var(--line); }
-.rat-detect-logo, #rat-detect-logo { width: 30px; height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--text); }
-#rat-detect-logo svg { width: 22px; height: 22px; }
-.rat-detect-info { min-width: 0; flex: 1; }
-#rat-detect-name { font-size: 12.5px; font-weight: 600; }
-#rat-detect-url { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* El panel y, debajo, lo que está descargando: cada pieza lleva su fondo y #rat-pop solo las coloca. */
+#rat-pop { left: calc(var(--sidebar-w) + 8px); bottom: 92px; --rat-b: color-mix(in srgb, var(--text) 9%, transparent); --rat-h: color-mix(in srgb, var(--text) 15%, transparent); width: 320px; border: 0; background: none; box-shadow: none; overflow: visible; }
+.rat-caja, #rat-bajas .dl-item { background: var(--bg-3); border: 1px solid var(--line-2); border-radius: var(--r-m); box-shadow: var(--elev-pop); }
+.rat-caja { padding: 9px; display: flex; flex-direction: column; gap: 8px; }
+#rat-bajas { display: flex; flex-direction: column; gap: 8px; } #rat-bajas:not(:empty) { margin-top: 8px; }
+#rat-bajas .dl-item { animation: baja-entra var(--dur-3) var(--frena); } @keyframes baja-entra { from { opacity: 0; transform: translateY(-10px); } }
+#rat-bajas .dl-name { font-weight: 600; } #rat-bajas .dl-kind { color: var(--text); } #rat-bajas .dl-bar > i { background: var(--acento-linea); }
+/* La imagen del video hace de cabecera; sin imagen queda la tarjeta azul de Watch Party.
+   El texto va siempre sobre foto o azul: blanco en todos los temas. */
+.rat-foto { position: relative; flex: none; aspect-ratio: 16 / 9; border-radius: var(--r-s); overflow: hidden; isolation: isolate; color: var(--sobre-acento); background: var(--luz); }
+.rat-foto.con { color: #fff; }
+.rat-foto img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.rat-foto.con::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(#000000c7, #0003 34%, #0003 42%, #000000e6 88%); }
+.rat-foto.vacia { aspect-ratio: auto; height: 124px; }
+.rat-marca { position: absolute; left: 13px; top: 12px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; }
+.rat-marca span { display: flex; } .rat-marca svg { width: 21px; height: 21px; }
+.rat-x { position: absolute; right: 7px; top: 7px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-2); color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.rat-x:hover { background: var(--btn-hover); } .rat-x svg { width: 14px; height: 14px; }
+.rat-pie { position: absolute; left: 13px; right: 13px; bottom: 11px; }
+.rat-de { display: flex; align-items: center; gap: 7px; min-height: 17px; font-size: 12px; font-weight: 550; } .rat-de span { display: flex; } .rat-de svg { width: 16px; height: 16px; }
+#rat-tit { margin-top: 3px; font-size: 17px; font-weight: 650; line-height: 1.25; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.rat-fila { display: grid; grid-template-columns: 1fr 1.12fr 1fr; gap: 7px; }
+.rat-cal { position: relative; height: 44px; border-radius: var(--r-s); background: var(--rat-b); cursor: pointer; }
+.rat-cal:hover { background: var(--rat-h); }
+.rat-cal > span { position: absolute; left: 11px; top: 5px; font-size: 10.5px; color: var(--text-dim); pointer-events: none; }
+.rat-cal select { appearance: none; width: 100%; height: 100%; padding: 15px 24px 0 11px; border: 0; border-radius: inherit; background: none; color: var(--text); font-family: inherit; font-size: 13px; font-weight: 600; text-overflow: ellipsis; outline: none; cursor: pointer; }
+.rat-cal option { background: var(--bg-3); color: var(--text); }
+.rat-cal i { position: absolute; right: 9px; top: 21px; display: flex; color: var(--text-dim); pointer-events: none; } .rat-cal svg { width: 13px; height: 13px; }
+.rat-btn { height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: var(--r-s); background: var(--rat-b); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; transition: background var(--dur-1); }
+.rat-btn span { display: flex; } .rat-btn svg { width: 16px; height: 16px; }
+.rat-btn:hover { background: var(--rat-h); }
+.rat-btn.fuerte { background: var(--fuerte); color: var(--sobre-fuerte); } .rat-btn.fuerte:hover { background: color-mix(in srgb, var(--fuerte) 86%, var(--sobre-fuerte)); }
+.rat-cal select:focus-visible, .rat-btn:focus-visible, .rat-x:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rat-enlace { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 12px; border-radius: var(--r-s); background: var(--bg); color: var(--text-dim); cursor: text; }
+.rat-enlace:focus-within { box-shadow: 0 0 0 1.5px var(--focus); }
+.rat-enlace span { display: flex; } .rat-enlace svg { width: 15px; height: 15px; }
+#rat-url { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--text-dim); font-family: inherit; font-size: 12.5px; text-overflow: ellipsis; outline: none; }
+#rat-url:focus { color: var(--text); }
+.rat-plat { padding: 0 4px 2px; font-size: 11.5px; line-height: 1.45; color: var(--text-dim); } .rat-plat:empty, .rat-note:empty { display: none; }
+.rat-plat b { font-weight: 600; }
 .rat-xrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--text-dim); padding: 4px 2px; cursor: pointer; }
-.rat-qrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--text-dim); padding: 2px 2px; }
-.rat-qrow select { height: 30px; border-radius: 8px; border: 1px solid var(--line-3); background: var(--bg); color: var(--text); padding: 0 8px; font-size: 12.5px; outline: none; cursor: pointer; min-width: 130px; }
-.rat-qrow select:focus { border-color: var(--focus); box-shadow: 0 0 0 3px var(--wash); }
-.rat-btns { display: flex; gap: 8px; }
-.rat-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--line); background: var(--bg-2); color: var(--text); font-size: 12.5px; padding: 10px; border-radius: 9px; cursor: pointer; transition: background var(--dur-1), border-color var(--dur-1); }
-.rat-btn svg { width: 15px; height: 15px; color: var(--text-dim); }
-.rat-btn:hover { background: var(--hover); border-color: var(--line-3); }
 .rat-note { font-size: 11px; color: var(--dim); line-height: 1.5; }
-/* Rat Tool: modo normal / modo Twitch comparten la disposición en columna */
-#rat-normal { display: flex; flex-direction: column; gap: 10px; }
-/* Rat Tool detecta Twitch en la pestaña activa: acento sutil */
 .sb-btn { position: relative; }
 
 /* Switch */
@@ -1249,11 +1307,11 @@ html.vtabs #vtabs-slot .tab-hueco { flex: none; width: 100%; height: 34px; margi
    una capa viva — los bordes de sus teselas de GPU eran las lineas blancas y
    el sobrecoste, el lag. Horneado aqui, el vidrio desenfoca UN lienzo plano. */
 #hub::before { content: ""; position: absolute; inset: 0; z-index: 0;
-  /* Reforma 2.8.1 (2026-09-09): el fondo es UNA capa plana (degradado del tema o
-     la foto del usuario), anclada al hub. Sin grano ni copias desenfocadas: las
-     baldosas son opacas y no necesitan nada de lo que hay debajo. */
+  /* Reforma 2.8.1 (2026-09-09): el fondo es UNA capa plana (la luz del tema, un
+     degradado o la foto del usuario), anclada al hub, sin copias desenfocadas. El
+     grano de las luces es una imagen más de esta misma capa (hub-aspecto.js). */
   background: var(--hub-bg, linear-gradient(160deg, #161618 0%, #0b0b0c 100%));
-  background-position: center; background-size: cover; background-attachment: scroll; }
+  background-position: center; background-size: var(--hub-bg-tam, cover); background-attachment: scroll; }
 /* GRADIENTE TEXTURIZADO (petición 2026-08-11): grano de ruido estático SOBRE
    el degradado y BAJO el contenido — la textura de "cristal robusto" de la
    referencia sin salirse de la paleta del tema. */
@@ -1451,7 +1509,7 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
 /* Un punto por encima del dock (3): el selector de Temas se abre hacia arriba y,
    en ventanas de 1366, el dock lo tapaba por la derecha. */
 .hub-actions { position: absolute; left: 18px; bottom: 16px; z-index: 4; display: flex; gap: 8px; }
-#hub-version { position: absolute; right: 18px; bottom: 16px; z-index: 3; font-family: var(--mono, ui-monospace, monospace); font-size: 11px; letter-spacing: .5px; color: var(--hub-label); background: var(--hub-card); border-radius: 999px; padding: 5px 11px; pointer-events: none; -webkit-font-smoothing: antialiased; }
+#hub-version { position: absolute; right: 18px; bottom: 16px; z-index: 3; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--hub-label); background: var(--hub-card); border-radius: 999px; padding: 5px 11px; pointer-events: none; -webkit-font-smoothing: antialiased; }
 .hub-fab { display: inline-flex; align-items: center; gap: 7px; overflow: hidden; border: 1px solid transparent; background: var(--hub-fab); color: var(--text); font-size: 12.5px; padding: 9px 13px; border-radius: var(--r-full); cursor: pointer; box-shadow: none; transition: border-color var(--dur-2) var(--ease), background var(--dur-2) var(--ease), transform var(--dur-2) var(--spring); }
 .hub-fab:hover { transform: translateY(-1px); }
 .hub-fab:active { transform: translateY(0) scale(.97); }
@@ -1474,7 +1532,7 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
 .tema-sw { width: 22px; height: 22px; border-radius: 7px; flex-shrink: 0; border: none; box-shadow: inset 0 0 0 1px var(--hub-hairline), 0 2px 6px -2px rgba(0,0,0,.55); }
 .sw-mono   { background: linear-gradient(125deg, #ffffff 0%, #dcdcdc 44%, #232323 44%, #131313 100%); }
 .sw-rojo   { background: linear-gradient(125deg, #ff2b57 0%, #f50739 44%, #232323 44%, #131313 100%); }
-.sw-azul   { background: linear-gradient(125deg, #4d8dff 0%, #1f6bff 44%, #232323 44%, #131313 100%); }
+.sw-azul   { background: linear-gradient(125deg, #5b8bff 0%, #2f62f5 44%, #232323 44%, #131313 100%); }
 .sw-rosanegro { background: linear-gradient(125deg, #ff5fae 0%, #ec2a8b 44%, #232323 44%, #131313 100%); }
 .sw-oscuro { background: linear-gradient(125deg, #eaff77 0%, #b8e351 44%, #1a1a1a 44%, #0b0b0b 100%); }
 .sw-claro  { background: linear-gradient(125deg, #f59a35 0%, #d93a2b 44%, #ffffff 44%, #e6e8ec 100%); }
@@ -1724,11 +1782,7 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
 .tab.farming .t-fav { filter: drop-shadow(0 0 4px rgba(158, 226, 184, .6)); }
 
 
-/* AutoLoot: botón propio en la topbar (solo visible en Twitch) */
-#loot-pop { top: calc(var(--titlebar-h) + var(--navbar-h) + 8px); right: 120px; width: 300px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-#loot-pop .sp-count { line-height: 1.5; }
-
-/* ===== AutoLoot: botón del sidebar + panel izquierdo ===== */
+/* ===== AutoClaim: botón del riel. Su panel, en autoclaim.css ===== */
 /* AutoClaim: el glifo de Twitch con más presencia que el resto del sidebar,
    morado de marca al detectar un canal abierto y verde si está recolectando
    (el verde va después para ganar cuando pasan las dos cosas). */
@@ -1741,7 +1795,7 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
    sistema se queda los clics ANTES de que lleguen a la página — la X del
    encabezado dejaba de funcionar sin dar ni un error. Mismo motivo por el que
    `#tabstrip > *` y `#agent-badge` ya lo llevan. */
-.side-panel-left { position: fixed; left: var(--sidebar-w, 48px); top: 8px; width: 300px; max-height: min(540px, 100vh - 20px); z-index: 400; background: var(--bg-2); border-radius: 26px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 18px 50px var(--shadow-panel); -webkit-app-region: no-drag; transform-origin: left center; transition: opacity 180ms ease, transform 240ms var(--frena), display 240ms allow-discrete; }
+.side-panel-left { position: fixed; left: var(--sidebar-w, 48px); top: 8px; width: 300px; max-height: min(540px, 100vh - 20px); z-index: 400; background: var(--bg-2); border-radius: var(--r-m); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 18px 50px var(--shadow-panel); -webkit-app-region: no-drag; transform-origin: left center; transition: opacity 180ms ease, transform 240ms var(--frena), display 240ms allow-discrete; }
 .side-panel-left.hidden { opacity: 0; transform: translateX(-12px) scale(.985); transition: opacity 120ms ease, transform 160ms var(--acelera), display 160ms allow-discrete; }
 @starting-style { .side-panel-left { opacity: 0; transform: translateX(-12px) scale(.985); } }
 .lp-head { display: flex; align-items: center; padding: 12px 14px 8px; }
@@ -1755,42 +1809,6 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
 .lp-tab.active { background: var(--chip); color: var(--text); }
 .lp-tab:not(.active):hover { color: var(--text); }
 .lp-body { flex: 1; overflow-y: auto; padding: 6px 14px 14px; }
-.loot-hint { font-size: 12px; color: var(--muted); margin: 8px 2px 0; line-height: 1.55; }
-/* Cómo trabaja el AutoClaim: dos tarjetas, la elegida en el color del tema */
-.loot-modos { display: grid; gap: 6px; margin: 8px 0 10px; }
-.loot-modos + .loot-ses { margin-top: 18px; }
-.loot-modo { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--muted); text-align: left; cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease; }
-.loot-modo svg { width: 18px; height: 18px; flex: none; }
-.loot-modo span { display: flex; flex-direction: column; gap: 2px; }
-.loot-modo b { font-size: 13px; font-weight: 600; color: var(--text); }
-.loot-modo small { font-size: 11.5px; line-height: 1.35; }
-.loot-modo:not(:disabled):hover { background: var(--roce); }
-.loot-modo:disabled { opacity: .45; cursor: default; }
-.loot-modo.on { border-color: var(--realce); background: color-mix(in srgb, var(--realce) 12%, transparent); }
-.loot-modo.on svg { color: var(--realce); }
-.loot-lbl { display: flex; align-items: baseline; margin: 16px 2px 8px; font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); }
-.loot-lbl .ll-x { margin-left: auto; letter-spacing: 0; font-weight: 600; }
-.loot-empty { font-size: 12.5px; color: var(--muted); padding: 4px 2px; }
-.loot-ses { display: flex; align-items: center; gap: 9px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; margin: 6px 0; }
-.loot-ses .ls-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
-.loot-ses .ls-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.loot-ses .ls-name { min-width: 0; font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.loot-ses .ls-time { font-size: 11.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ls-btn { border: none; border-radius: 8px; background: var(--chip-dim); color: var(--text); cursor: pointer; font-size: 12px; font-weight: 500; padding: 7px 10px; }
-.ls-btn:hover { background: var(--chip); }
-.ls-btn + .ls-btn { margin-left: -4px; }
-.ls-btn.stop { color: #e6a9b4; }
-/* Historial agrupado por canal */
-.loot-hgroup { margin: 8px 0; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
-.loot-hgroup .lhg-head { display: flex; align-items: baseline; gap: 8px; padding: 9px 11px; background: var(--line, rgba(255,255,255,.03)); }
-.loot-hgroup .lhg-name { font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.loot-hgroup .lhg-sum { margin-left: auto; font-family: var(--mono, ui-monospace, monospace); font-size: 11px; color: var(--muted); white-space: nowrap; }
-.loot-hgroup .lhg-drop { display: flex; align-items: center; gap: 9px; font-size: 12.5px; padding: 7px 11px; border-top: 1px solid var(--line); }
-.loot-hgroup .lhg-drop .lh-ic svg { width: 14px; height: 14px; color: var(--muted); }
-.loot-hgroup .lhg-drop .lh-name { flex: 1; min-width: 0; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.loot-hgroup .lhg-drop .lh-when { font-family: var(--mono, ui-monospace, monospace); font-size: 10.5px; color: var(--muted); }
-.loot-clear-btn { margin-top: 10px; border: 1px solid var(--line-2, #2c2c33); background: none; color: var(--muted); border-radius: 8px; padding: 6px 11px; font-size: 11px; cursor: pointer; }
-.loot-clear-btn:hover { color: var(--text); }
 
 /* ===== Scroll propio de Naviris (2026-08-11) =====
    El scrollbar nativo de Chromium se comía las esquinas redondeadas de las
@@ -1815,7 +1833,7 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
 :root.light .nvs-thumb, :root.rosa .nvs-thumb { background: rgba(20,18,26,.26); }
 :root.light .nvs-bar.rodando .nvs-thumb, :root.rosa .nvs-bar.rodando .nvs-thumb { background: rgba(20,18,26,.5); }
 /* En menus y popovers el hueco es menor: la barra se arrima un poco mas */
-#menu-pop .nvs-bar, #shield-pop .nvs-bar, #res-pop .nvs-bar, #rat-pop .nvs-bar,
+#menu-pop .nvs-bar, #shield-pop .nvs-bar, #res-pop .nvs-bar,
 .bm-folder-pop .nvs-bar, #site-pop .nvs-bar, .ctx-menu .nvs-bar, .temas-pop .nvs-bar { right: 4px; }
 
 /* Texto secundario del hub: sin halos, las superficies son opacas (reforma 2.8.1). */
@@ -2318,6 +2336,8 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
    si esto es la estable o una de desarrollo. */
 .novp-linea { font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
   padding: 5px 12px; border-radius: 999px; background: color-mix(in srgb, var(--realce) 20%, transparent); color: var(--realce); }
+.novp-marca { font-size: 34px; margin-bottom: 6px; } .novp-marca .logotipo { line-height: 1; }
+#about-modal .firma { font-size: 21px; color: var(--text-strong); } #about-version { margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--text-dim); }
 #novp-tit { font-size: 34px; font-weight: 600; letter-spacing: -.5px; line-height: 1.15; }
 .novp-sub { font-size: 15px; color: var(--text-dim); line-height: 1.6; max-width: 54ch; }
 
@@ -2620,12 +2640,23 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
 #find-close { margin-left: 2px; }
 
 /* ===== Panel de rendimiento (qué gasta cada pestaña) ===== */
-#perf-resumen { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
-.perf-caja { flex: 1; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r-s); padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
-.perf-caja .perf-k { font-size: 10px; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); }
-.perf-caja .perf-v { font-size: 16px; font-weight: 600; color: var(--text-strong); font-variant-numeric: tabular-nums; }
-.perf-caja .perf-s { font-size: 10.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#perf-list { display: flex; flex-direction: column; gap: 2px; padding: 8px; max-height: calc(100vh - 260px); overflow-y: auto; }
+#perf-total-cpu { margin-left: 10px; font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--text-dim); }
+#perf-resumen { position: relative; flex: none; padding: 6px 0 14px; }
+#perf-resumen svg { display: block; width: 196px; height: 196px; margin: 0 auto; }
+.perf-n { position: absolute; inset: 0 0 8px; display: grid; place-content: center; text-align: center; color: var(--text-dim); font-size: 12.5px; }
+.perf-n b { font-size: 38px; line-height: 1.05; font-weight: 650; letter-spacing: -.04em; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.perf-pt { width: 11px; height: 11px; border-radius: 3px; flex: none; background: var(--track); }
+#perf-list { display: flex; flex-direction: column; padding: 0 10px; min-height: 0; overflow-y: auto; }
+#perf-panel .perf-fila { gap: 13px; min-height: 48px; padding: 6px 8px 6px 10px; border-radius: 0; border-top: 1px solid var(--line); }
+#perf-list > .perf-fila:first-child { border-top-color: transparent; }
+#perf-panel .perf-fila.activa { background: color-mix(in srgb, var(--text) 7%, transparent); border-radius: var(--r-s); border-color: transparent; } #perf-panel .perf-fila.activa + .perf-fila { border-color: transparent; }
+#perf-panel .perf-tit { font-size: 13.5px; font-weight: 600; }
+#perf-panel .perf-sub:empty, #perf-panel .perf-cpu:empty { display: none; }
+#perf-panel .perf-mb { font-size: 13px; }
+#perf-panel .perf-acc { width: 32px; height: 32px; border-radius: 50%; background: var(--btn); color: var(--text); }
+#perf-panel .perf-acc:hover { background: var(--btn-hover); }
+#perf-panel .perf-fija { flex: none; margin: 0 10px 10px; padding-right: 53px; color: var(--text-dim); cursor: default; }
+#perf-panel .perf-fija:hover { background: none; } #perf-panel .perf-fija .perf-mb { color: var(--text-dim); }
 #perf-list:not(:has(> :not(.nvs-bar)))::after { content: "No hay pestañas abiertas."; color: var(--dim); font-size: 12.5px; padding: 12px 4px; display: block; }
 .perf-fila { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: var(--r-s); cursor: pointer; }
 .perf-fila:hover { background: var(--bg-2); }
@@ -2642,8 +2673,6 @@ button.hub-pill:active { transform: translateY(0) scale(.97); }
 .perf-fila .perf-acc { border: none; background: transparent; color: var(--text-dim); cursor: pointer; width: 26px; height: 26px; border-radius: 6px; flex: none; display: flex; align-items: center; justify-content: center; }
 .perf-fila .perf-acc:hover { color: var(--text); background: var(--bg); }
 .perf-fila .perf-acc svg { width: 14px; height: 14px; }
-.perf-barra { height: 3px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 4px; }
-.perf-barra i { display: block; height: 100%; background: var(--realce); border-radius: 999px; }
 .perf-dormida { opacity: .55; }
 .perf-foot { font-size: 11.5px; color: var(--dim); line-height: 1.45; }
 

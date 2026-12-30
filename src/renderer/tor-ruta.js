@@ -6,7 +6,7 @@
    dentro de la VPN (renderer/tor.js).
 
    Va ligero (Dosa, 2026-12-24: «quizá vaya poco fluido»): el mapa es una imagen de un píxel por
-   punto, unos 7.500 en total, que la tarjeta gráfica agranda, y los redondos los pone una
+   punto, unos 15.000 en total, que la tarjeta gráfica agranda, y los redondos los pone una
    máscara. Dibujar los círculos uno a uno bajaba de 180 a 115 cuadros por segundo. */
 (() => {
   const M = TOR_MAPA, R = window.naviRuta, C = M.centro;
@@ -21,25 +21,25 @@
   window.creaMapaVPN = ({ caja, puntos, marca, trazo, tinte, etiquetas, vetos, titulo, nombre }) => {
     let W = 0, H = 0, e = { modo: 'nada' }, cam = null, sitio = null, viaje = null, sale = 0, cuadro = 0, colores = null, pintado = '';
     let P = 10, columnas = 0, filas = 0, col = null, marco = { x: 0, y: 0 };   // P: de punto a punto
-    const capas = [puntos, marca].map((c, i) => ({ c, g: c.getContext('2d'), radio: [.236, .33][i], img: null, px: null }));
+    const capas = [puntos, marca].map((c, i) => ({ c, g: c.getContext('2d'), radio: [.3, .36][i], img: null, px: null }));
     // Un color de CSS, con sus mezclas, en los cuatro bytes de un píxel
     const gota = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     const enPixel = (c) => { gota.clearRect(0, 0, 1, 1); gota.fillStyle = c; gota.fillRect(0, 0, 1, 1); return new Uint32Array(gota.getImageData(0, 0, 1, 1).data.buffer)[0]; };
     const color = (v) => { tinte.style.color = `var(${v})`; return getComputedStyle(tinte).color; };
-    const tintas = () => (colores ||= { fondo: color('--tm-fondo'), marca: color('--vpn'), linea: color('--text-strong'), px: ['--tm-tierra', '--tm-luz', '--vpn'].map((v) => enPixel(color(v))) });
+    const tintas = () => (colores ||= { fondo: color('--tm-fondo'), marca: color('--tm-viva'), linea: color('--text-strong'), px: ['--tm-tierra', '--tm-luz', '--tm-viva'].map((v) => enPixel(color(v))) });
     const escala = () => (caja.classList.contains('chica') ? .82 : 1);
 
     function pintaMapa(encendidos, elegido) {
-      const { x: cx, y: cy, lon, lat, esc } = cam, K = Math.cos(entre(lat, -60, 60) * Math.PI / 180) * esc, [tierra, luz, viva] = tintas().px;
+      const { x: cx, y: cy, lon, alto, esc } = cam, [tierra, luz, viva] = tintas().px;
       // Lo mismo que ya está pintado no se repite: mientras se trazan las líneas, el mapa no cambia.
-      const clave = [lon, lat, esc, cx, cy, elegido, [...encendidos], e.modo === 'conecta' ? e.avance : '', tierra, viva].join('|');
+      const clave = [lon, alto, esc, cx, cy, elegido, [...encendidos], e.modo === 'conecta' ? e.avance : '', tierra, viva].join('|');
       if (clave === pintado) return; pintado = clave;
       const suyo = num[elegido] || -1, luces = new Uint8Array(256), hasta = e.modo === 'conecta' ? e.avance * columnas : -1, [base, alta] = capas.map((x) => x.px);
       for (const c of encendidos) luces[num[c] || 0] = 1;
-      for (let k = 0; k < columnas; k++) { const d = ((k + .5) * P - cx) / K; col[k] = d > 180 || d < -180 ? -1 : Math.floor(((lon + d + 180) % 360 + 360) % 360 / M.paso) % M.ancho; }
+      for (let k = 0; k < columnas; k++) { const d = ((k + .5) * P - cx) / esc; col[k] = d > 180 || d < -180 ? -1 : Math.floor(((lon + d + 180) % 360 + 360) % 360 / M.paso) % M.ancho; }
       base.fill(0); alta.fill(0);
       for (let j = 0, i = 0; j < filas; j++) {
-        const fila = Math.floor((M.norte - lat + ((j + .5) * P - cy) / esc) / M.paso); if (fila < 0 || fila >= M.alto) { i += columnas; continue; }
+        const fila = Math.floor((M.norte - R.baja(alto - ((j + .5) * P - cy) / esc)) / M.paso); if (fila < 0 || fila >= M.alto) { i += columnas; continue; }
         for (let k = 0; k < columnas; k++, i++) { const c = col[k] < 0 ? 0 : malla[fila * M.ancho + col[k]]; if (!c) continue; if (c === suyo) alta[i] = viva; else base[i] = luces[c] || k < hasta ? luz : tierra; }
       }
       for (const x of capas) x.g.putImageData(x.img, 0, 0);
@@ -68,7 +68,7 @@
       if (viaje) {
         const p = Math.min(1, (t - viaje.t0) / VIAJE), k = suave(p), de = viaje.de, a = viaje.a, m = (x, y) => x + (y - x) * k;
         // Si va lejos, se aleja a mitad de camino.
-        cam = p === 1 ? a : { lon: m(de.lon, a.lon), lat: m(de.lat, a.lat), x: m(de.x, a.x), y: m(de.y, a.y), esc: Math.exp(m(Math.log(de.esc), Math.log(a.esc))) * (1 - viaje.lejos * Math.sin(Math.PI * p)) };
+        cam = p === 1 ? a : { lon: m(de.lon, a.lon), alto: m(de.alto, a.alto), x: m(de.x, a.x), y: m(de.y, a.y), esc: Math.exp(m(Math.log(de.esc), Math.log(a.esc))) * (1 - viaje.lejos * Math.sin(Math.PI * p)) };
         if (p < 1) { pintaMapa(new Set(), e.elegido); pide(); return; }
         viaje = null; sale = t;
       }
@@ -103,7 +103,7 @@
       else {
         for (const x of etiquetas) x.classList.remove('ver'); trazo.getContext('2d').clearRect(marco.x, marco.y, W, H);
         const de = { ...cam }; while (de.lon - a.lon > 180) de.lon -= 360; while (de.lon - a.lon < -180) de.lon += 360;
-        const grados = Math.hypot(de.lon - a.lon, de.lat - a.lat); viaje = { de, a, t0: performance.now(), lejos: grados > 25 ? .4 * Math.min(1, grados / 90) : 0 };
+        const grados = Math.hypot(de.lon - a.lon, de.alto - a.alto); viaje = { de, a, t0: performance.now(), lejos: grados > 25 ? .4 * Math.min(1, grados / 90) : 0 };
         if (grados < .5 && Math.abs(de.esc / a.esc - 1) < .02) { viaje = null; cam = a; sale = performance.now(); }
       }
       pide();
@@ -113,7 +113,7 @@
       const antes = W; W = w; H = h; if (W < 50 || H < 50) return;
       caja.classList.toggle('chica', W < 1000 || H < 560);
       // De punto a punto, un número entero de píxeles de la pantalla: la máscara y la imagen no se descuadran.
-      const d = window.devicePixelRatio || 1; pintado = ''; P = Math.max(1, Math.round(entre(W / 115, 8.6, 17) * d)) / d; columnas = Math.ceil(W / P); filas = Math.ceil(H / P); col = new Int32Array(columnas);
+      const d = window.devicePixelRatio || 1; pintado = ''; P = Math.max(1, Math.round(entre(W / 165, 7, 12) * d)) / d; columnas = Math.ceil(W / P); filas = Math.ceil(H / P); col = new Int32Array(columnas);
       for (const x of capas) {
         x.c.width = columnas; x.c.height = filas; x.img = new ImageData(columnas, filas); x.px = new Uint32Array(x.img.data.buffer);
         const r = P * x.radio, m = `radial-gradient(circle, #000 ${(r - .45 / d).toFixed(2)}px, transparent ${(r + .5 / d).toFixed(2)}px)`;

@@ -15,18 +15,23 @@
     return lons.map((l) => (l < corte ? l + 360 : l));
   }
 
-  // El mapa que enseña a todos: { lon, lat, x, y, esc }: qué punto del mundo cae en (x, y), y píxeles por grado.
+  /* La proyección de Miller, la de muchos atlas, igual que en naviris.site. Antes la longitud se encogía según
+     la altura de la ruta, y en cuanto pasaba por el norte África y Sudamérica salían estrechas («mapa mundo
+     deformado», Dosa, 2026-12-28). `alza`: a qué altura del mapa cae una latitud, en grados de longitud. */
+  const alza = (lat) => Math.asinh(Math.tan(lat * .8 * RAD)) * 1.25 / RAD, baja = (alto) => Math.atan(Math.sinh(alto * RAD / 1.25)) / RAD / .8;
+
+  // El mapa que enseña a todos: { lon, alto, x, y, esc }: qué punto del mundo cae en (x, y), y píxeles por grado de longitud.
   function camara(W, H, sitios, titulo = 150, otra = false) {
-    const lons = seguidas(sitios.map((s) => s[0])), lats = sitios.map((s) => s[1]);
-    const lon = (Math.min(...lons) + Math.max(...lons)) / 2, lat = (Math.min(...lats) + Math.max(...lats)) / 2;
-    const dlon = Math.max(...lons) - Math.min(...lons), dlat = Math.max(...lats) - Math.min(...lats), K = Math.cos(entre(lat, -60, 60) * RAD);
+    const lons = seguidas(sitios.map((s) => s[0])), altos = sitios.map((s) => alza(s[1]));
+    const lon = (Math.min(...lons) + Math.max(...lons)) / 2, alto = (Math.min(...altos) + Math.max(...altos)) / 2;
+    const dlon = Math.max(...lons) - Math.min(...lons), dalto = Math.max(...altos) - Math.min(...altos);
     // A la derecha del título o, si no caben cerca, por debajo de él y a todo lo ancho.
     const zonas = [[.36, .17, .44, .54], [.14, Math.max(.27, (titulo + 46) / H), .7, 0]].map(([x, y, w, h]) => ({ x: x * W, y: y * H, w: w * W, h: (h || Math.max(.2, .71 - y)) * H }));
-    const cabe = (z) => Math.min(21 * Math.max(.75, Math.min(1.35, W / 1216)), z.w / Math.max(.01, dlon * K), z.h / Math.max(.01, dlat));
+    const cabe = (z) => Math.min(14.5 * Math.max(.75, Math.min(1.35, W / 1216)), z.w / Math.max(.01, dlon), z.h / Math.max(.01, dalto));
     const z = (cabe(zonas[0]) >= cabe(zonas[1]) * .8) !== otra ? zonas[0] : zonas[1];
-    return { lon, lat, x: z.x + z.w / 2, y: z.y + z.h / 2, esc: cabe(z), lons };
+    return { lon, alto, x: z.x + z.w / 2, y: z.y + z.h / 2, esc: cabe(z), lons };
   }
-  const punto = (c, lon, lat) => [c.x + (lon - c.lon) * Math.cos(entre(c.lat, -60, 60) * RAD) * c.esc, c.y - (lat - c.lat) * c.esc];
+  const punto = (c, lon, lat) => [c.x + (lon - c.lon) * c.esc, c.y - (alza(lat) - c.alto) * c.esc];
 
   // Una curva de a a b que se abre hacia un lado: su punto de control, y unos cuantos puntos por los que pasa.
   const control = ([a, b], [c, d], k) => [(a + c) / 2 + (d - b) * k, (b + d) / 2 - (c - a) * k];
@@ -94,6 +99,6 @@
     return { cam, nodos, curvas, letreros: sitio, mal: menos };
   }
 
-  const api = { coloca, camara, punto, control, pasa, seguidas, pisa };
+  const api = { coloca, camara, alza, baja, punto, control, pasa, seguidas, pisa };
   if (typeof module === 'object' && module.exports) module.exports = api; else raiz.naviRuta = api;
 })(typeof window !== 'undefined' ? window : globalThis);

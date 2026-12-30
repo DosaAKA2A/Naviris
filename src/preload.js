@@ -93,6 +93,7 @@ contextBridge.exposeInMainWorld('navirisApp', {
 
   download: (url, isPrivate, particion) => ipcRenderer.send('download:url', { url, isPrivate, particion }),
   ytDownload: (url, mode, quality) => ipcRenderer.invoke('yt:download', { url, mode, quality }),
+  ytFicha: (url) => ipcRenderer.invoke('yt:ficha', url),
   ytFormats: (url) => ipcRenderer.invoke('yt:formats', url),
   ytAvailable: () => ipcRenderer.invoke('yt:available'),
   importAvailable: () => ipcRenderer.invoke('import:available'),

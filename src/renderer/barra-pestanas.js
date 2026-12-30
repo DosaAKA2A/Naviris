@@ -142,7 +142,7 @@ window.addEventListener('pointermove', (e) => {
         zona: { x: z.left, y: z.top, width: z.width, height: z.height },
         url: tab.kind === 'web' ? (tab.sleptUrl || tab.url) : null, contenedor: tab.contenedor ? tab.contenedor.id : null,
         titulo: tab.title, icono: tab.favicon || '', wc, historial: tab.asleep ? tab.historial || null : null, sola: tabs.length < 2,
-        claim: tab.autoLoot ? { viendo: !tab.lowRes, n: tab.twitchClaims || 0, desde: tab.lootStart } : null
+        claim: tab.autoLoot ? { viendo: !tab.lowRes, n: tab.twitchClaims || 0, drops: tab.twitchDrops || 0, desde: tab.lootStart } : null
       });
     } else window.navirisApp.arrastreCancela();
   }
