@@ -95,11 +95,28 @@ document.addEventListener('click', (e) => {
   if (!els.customizePanel.contains(e.target) && !els.hubCustomize.contains(e.target)) els.customizePanel.classList.add('hidden');
 });
 
-// Fondos oscuros pero con tinte de color distinguible (gris oscuro por defecto)
+/* LAS LUCES (2026-12-30): los fondos de naviris.site, en los colores de cada tema. La primera es la de fábrica.
+   Son propias (build/luces.py), así que van dentro del programa: src/fondos/<luz>-<tema>.webp, y encima su grano.
+   Lo que se guarda es su valor, y al pintar se traduce al archivo del tema. El de la primera es el que tenía el
+   liso de fábrica: quien no había elegido otro la estrena, y el liso sigue más abajo. Los demás son grises
+   normales, que es lo que enseña una versión anterior si los recibe por la cuenta. */
+const LUCES = [
+  ['haz', 'Luz en diagonal', 'radial-gradient(130% 100% at 80% 0%, #1c1c1c 0%, #121212 45%, #0a0a0a 100%)'],
+  ['alza', 'Luz desde abajo', 'radial-gradient(120% 90% at 50% 110%, #2b2b2b 0%, #141414 60%, #0b0b0b 100%)'],
+  ['ondas', 'Ondas', 'radial-gradient(90% 120% at 50% 110%, #303030 0%, #151515 62%, #0b0b0b 100%)'],
+  // En Naviris las tres de arriba van en azul, como en su web, y estas en plata
+  ['haz-mono', 'Luz en diagonal, plata', 'radial-gradient(130% 100% at 80% 0%, #262626 0%, #131313 45%, #0a0a0a 100%)'],
+  ['alza-mono', 'Luz desde abajo, plata', 'radial-gradient(120% 90% at 50% 110%, #333333 0%, #161616 60%, #0b0b0b 100%)'],
+  ['ondas-mono', 'Ondas, plata', 'radial-gradient(90% 120% at 50% 110%, #383838 0%, #181818 62%, #0b0b0b 100%)']
+];
+const lucesDe = (tema) => LUCES.filter(([n]) => tema === 'mono' || !n.includes('-'));
+const archivoLuz = (n, tema) => (n.includes('-') ? n : n + '-' + (tema === 'mono' ? 'azul' : tema)) + '.webp';
+
+// Fondos lisos: oscuros pero con tinte de color distinguible (gris oscuro el primero)
 const BACKGROUNDS = [
-  // Predeterminado: CARBÓN puro. El lima es color de ESTADO (hover, activo),
-  // NO tiñe el fondo. La textura la pone el grano de #hub::after.
-  'radial-gradient(130% 100% at 80% 0%, #1c1c1c 0%, #121212 45%, #0a0a0a 100%)',
+  // CARBÓN puro, el de fábrica hasta la 3.0.2. El lima es color de ESTADO (hover, activo),
+  // NO tiñe el fondo.
+  'radial-gradient(130% 100% at 80% 0%, #1c1c1c 0%, #121212 46%, #0a0a0a 100%)',
   'linear-gradient(135deg, #2f2f38 0%, #16161b 100%)',                 // Grafito claro
   'radial-gradient(120% 80% at 50% -10%, #2a1d44 0%, #0c0a16 62%)',    // Violeta
   'radial-gradient(120% 80% at 50% -10%, #132a4a 0%, #080d18 62%)',    // Azul
@@ -162,12 +179,11 @@ const BACKGROUNDS_MONO = [
   'radial-gradient(120% 80% at 50% 110%, #333333 0%, #171717 60%)',    // Suelo
   'linear-gradient(135deg, #444444 0%, #232323 45%, #151515 100%)'     // Humo
 ];
-/* Fondo por defecto: SIEMPRE el degradado plano del tema (2026-08-12, Dosa).
+/* Fondo de fábrica: la primera luz, en los colores del tema (bgForTheme la traduce).
    Las fotos de src/temas/<tema>/ NO son fondos y nunca lo fueron: son el
    material de los WIDGETS DE IMAGEN, que cargan la del tema activo por su
-   `slot` (ver imagenDeTema). Se devuelve la identidad canonica y bgForTheme
-   la traduce al juego del tema (grafito en oscuro, gris claro, Aurora rosa). */
-function defaultBgTema() { return BACKGROUNDS[0]; }
+   `slot` (ver imagenDeTema). */
+function defaultBgTema() { return LUCES[0][2]; }
 // Un fondo de temas/ guardado como fondo del hub es de la version que se
 // equivoco: se descarta y el tema vuelve a su degradado.
 const esFotoDeTema = (v) => typeof v === 'string' && /url\("?temas\//.test(v);
@@ -186,6 +202,8 @@ function migraFondoPorTema() {
 // del usuario se dejan intactas: son suyas y no se reinterpretan.
 function bgForTheme(v) {
   if (!v || v.startsWith('url(')) return v;
+  const luz = LUCES.find((l) => l[2] === v);
+  if (luz) return `url("fondos/grano.webp"), url("fondos/${archivoLuz(luz[0], temaActual())}") center/cover no-repeat var(--marco)`;
   const i = BACKGROUNDS.indexOf(v);
   if (i < 0) return v;
   const raiz = document.documentElement.classList;
@@ -194,8 +212,8 @@ function bgForTheme(v) {
   return raiz.contains('light') ? BACKGROUNDS_LIGHT[i] : BACKGROUNDS[i];
 }
 function applyBackground(v) {
-  if (v === 'transparent') v = BACKGROUNDS[0]; // el modo transparente se retiró (creaba capas de sombra)
-  if (esFotoDeTema(v)) v = BACKGROUNDS[0];     // las fotos de los widgets no son fondo (ni llegando por sincronización)
+  if (v === 'transparent') v = defaultBgTema(); // el modo transparente se retiró (creaba capas de sombra)
+  if (esFotoDeTema(v)) v = defaultBgTema();     // las fotos de los widgets no son fondo (ni llegando por sincronización)
   // Identidades viejas del fondo predeterminado (antes de la gama cálida):
   // quien lo tenía elegido pasa al predeterminado nuevo, no a "fondo custom"
   if (v === 'linear-gradient(160deg, #26262d 0%, #191920 100%)' || v === 'linear-gradient(160deg, #fdf1f6 0%, #f6dde9 100%)'
@@ -203,12 +221,13 @@ function applyBackground(v) {
     || v === 'radial-gradient(110% 85% at 70% 8%, #232323 0%, #141414 52%, #0d0d0d 100%)'
     || v === 'linear-gradient(160deg, #eceef2 0%, #dfe2e8 100%)'
     || v === 'radial-gradient(130% 100% at 80% 0%, #322752 0%, #1c1730 45%, #100d17 100%)'
-    || v === 'radial-gradient(130% 100% at 80% 0%, #23260f 0%, #141508 42%, #0a0a06 100%)') v = BACKGROUNDS[0];
+    || v === 'radial-gradient(130% 100% at 80% 0%, #23260f 0%, #141508 42%, #0a0a06 100%)') v = defaultBgTema();
   let i = BACKGROUNDS_LIGHT.indexOf(v);
   if (i < 0) i = BACKGROUNDS_ROSA.indexOf(v);
   if (i < 0) i = BACKGROUNDS_MONO.indexOf(v);
   if (i >= 0) v = BACKGROUNDS[i]; // se guarda siempre el valor oscuro como identidad
   els.hub.style.setProperty('--hub-bg', bgForTheme(v));
+  els.hub.style.setProperty('--hub-bg-tam', LUCES.some((l) => l[2] === v) ? 'auto, cover' : 'cover');   // las luces llevan el grano encima, a su tamaño
   store.set(bgThemeKey(), v);
   // Liquid glass Fase 2: la refracción SVG solo vale la pena sobre una FOTO
   // cuando el fondo es una imagen del usuario (valor url(...)).
@@ -283,21 +302,23 @@ if (els.opSlider) {
 aplicaOpacidad(store.get('naviris.hubTransparencia', 0));
 function renderBgPresets() {
   els.bgPresets.innerHTML = '';
-  // Solo degradados: el aspecto del hub es plano. Las fotos de src/temas/ son
-  // de los widgets de imagen y no se ofrecen aqui.
-  const saved = store.get(bgThemeKey(), defaultBgTema());
+  // Las luces y los lisos. Las fotos de src/temas/ son de los widgets de imagen y no se ofrecen aqui.
+  const saved = store.get(bgThemeKey(), defaultBgTema()), tema = temaActual();
+  const muestra = (bg, pintado, nombre) => {
+    const th = document.createElement('div');
+    th.className = 'bg-thumb' + (saved === bg ? ' sel' : '');
+    th.style.background = pintado; th.style.backgroundOrigin = 'border-box'; th.dataset.bg = bg; if (nombre) th.title = nombre;
+    th.addEventListener('click', () => applyBackground(bg));
+    els.bgPresets.appendChild(th);
+  };
+  for (const [n, nombre, bg] of lucesDe(tema)) muestra(bg, `url("fondos/mini/${archivoLuz(n, tema)}") center/cover`, nombre);
   // Sin repetidos: en rosa, el primero y el ultimo son la misma Aurora, y se
   // veian dos miniaturas identicas. Se pinta la primera vez que aparece.
   const vistos = new Set();
   for (const bg of BACKGROUNDS) {
     const pintado = bgForTheme(bg);
     if (vistos.has(pintado)) continue;
-    vistos.add(pintado);
-    const th = document.createElement('div');
-    th.className = 'bg-thumb' + (saved === bg ? ' sel' : '');
-    th.style.background = pintado; th.dataset.bg = bg;
-    th.addEventListener('click', () => applyBackground(bg));
-    els.bgPresets.appendChild(th);
+    vistos.add(pintado); muestra(bg, pintado);
   }
 }
 /* Fondo propio: se abre el diálogo del SISTEMA (el <input type="file"> no
