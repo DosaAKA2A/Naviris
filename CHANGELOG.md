@@ -2,8 +2,17 @@
 
 Lo que cambia en cada versión de Naviris, de la más nueva a la más vieja. Las del móvil (Android) van marcadas como «Android». Las versiones **estables** llegan a todas las instalaciones; las **dev** (con `-dev`) solo a NavirisDev. Las notas largas de cada versión, con imágenes, están en `novedades/`.
 
-## 3.0.2-dev.18 · dev · 26 de diciembre de 2026
+## 3.0.2-dev.18 · dev · 30 de diciembre de 2026
 
+- **El inicio, con la luz de naviris.site**: cada tema estrena fondo, y en «Aspecto del hub» tienes otros dos para elegir (en el tema Naviris, también en plata). Si ya habías puesto el tuyo, no cambia.
+- **AutoClaim nuevo**: cada canal es una cara en su sitio, con un aro encendido mientras reclama. La enciendes tocándola y la apagas sacándola de ahí. Si llega un tercer canal, eliges a cuál cambias. El historial dice qué has ganado en cada uno y, si lo vacías sin querer, se deshace.
+- **Rat Tool nuevo**: enseña la imagen y el título del video, y lo que descargas avanza justo debajo, sin cerrar el panel.
+- **Watch Party 2.10.0 y Sound Booster 1.1.0**: paneles nuevos, y Watch Party va también con HBO Max. Actualízalos en Addons.
+- **Watch Party va más fino**: si das varios saltos seguidos, la sala va a donde acabas y no al primero, y una pausa tuya ya no vuelve a arrancar sola un momento.
+- **Rendimiento**: un anillo enseña de un vistazo qué pestañas gastan más memoria.
+- **Todo en el color de tu tema**: esos paneles y el mapa de la VPN llevan el color del tema que tengas puesto.
+- **El mapa de la VPN** ya no sale estirado: tiene la forma del mundo.
+- **Logotipo nuevo** en el inicio, en Novedades y en «Acerca de».
 - **Si Naviris se queda congelado por la tarjeta gráfica, se recupera solo** en unos 10 segundos, sin cerrar nada ni perder pestañas. Antes la ventana podía quedarse parada más de un minuto, o hasta que la cerraras.
 - **AutoClaim no se queda en un error de Twitch**: si el reproductor falla y pide recargarlo, lo hace él.
 

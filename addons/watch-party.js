@@ -29,6 +29,9 @@
    derecha. El protocolo no cambia: la lista de personas se arma con lo que ya
    llegaba (quién entra, sale o manda algo) y, si falta alguien, se dice cuántos.
    Se añade HBO Max (hbomax.com/video/watch/<id>; max.com redirige ahí).
+   Varios saltos seguidos del invitado llegan todos (antes contaba solo el
+   primero y volvías a él), y lo que haces no se deshace un momento por un
+   latido del anfitrión que venía de camino.
    v2.9.1 (2026-12-25): si pausabas justo después de una orden del otro (o de
    un ajuste automático), tu pausa se tomaba por eco: no salía de tu equipo y
    el video volvía a arrancar solo.
@@ -83,12 +86,13 @@
   var SERVER = localStorage.__navPartyServer || 'wss://naviris-party.studio-iris2026.workers.dev';
   var DRIFT = 1.5;      // segundos de desvío tolerado antes de re-seek
   var ECHO_MS = 900;    // ventana ignorando eventos locales tras aplicar un remoto
+  var MIO_MS = 1500;    // y al revés: lo que tarda en llegar al anfitrión lo que acabas de hacer
   var ID = 'watch-party';
   var BTN_ID = 'adt-' + ID;
 
   /* ---------- Agente que se inyecta en la página (mundo de la página) ---------- */
   var AGENT = '(function(){' +
-    'if(window.__navPartyAgent)return;window.__navPartyAgent=1;var mute=0,gesto=0;' +
+    'if(window.__navPartyAgent)return;window.__navPartyAgent=1;var mute=0,gesto=0,propio=0,cola=0;' +
     // Lo que haces con el ratón o el teclado es tuyo aunque caiga en la ventana
     // anti-eco: sin esto, pausar justo después de una orden remota se perdía.
     '["pointerdown","pointerup","keydown"].forEach(function(t){document.addEventListener(t,function(e){if(e.isTrusted)gesto=Date.now()},true)});' +
@@ -121,13 +125,15 @@
     // película): un latido con tiempo 0 de un reproductor vacío pausaba a todos.
     'window.__navPartyState=function(){var v=vid();var ad=isYt&&ytAnuncio();var src=!!v&&(v.readyState>0||!!v.currentSrc);' +
     'return{time:v?v.currentTime:0,paused:v?v.paused:true,has:src&&!ad,ad:!!ad}};' +
-    'window.__navPartyApply=function(m){mute=Date.now()+' + ECHO_MS + ';var st=window.__navPartyState();' +
+    'window.__navPartyApply=function(m){mute=Date.now()+' + ECHO_MS + ';propio=0;clearTimeout(cola);cola=0;var st=window.__navPartyState();' +
     'if(m.kind==="seek")doSeek(m.time);' +
     'else if(m.kind==="play"){if(typeof m.time==="number"&&Math.abs(st.time-m.time)>' + DRIFT + ')doSeek(m.time);doPlay()}' +
     // La pausa solo salta si hay desvío: un salto de más dispara "seeking" y, si
     // el reproductor lo resuelve pasada la ventana anti-eco, vuelve a la sala.
     'else if(m.kind==="pause"){doPause();if(typeof m.time==="number"&&Math.abs(st.time-m.time)>' + DRIFT + ')doSeek(m.time)}};' +
-    'window.__navPartyBeat=function(m){if(Date.now()<mute)return;var st=window.__navPartyState();if(!st.has)return;' +
+    // Un latido que el anfitrión mandó ANTES de enterarse de lo tuyo te devolvía
+    // atrás un momento (saltabas y volvías; pausabas y arrancaba): se espera al siguiente.
+    'window.__navPartyBeat=function(m){if(Date.now()<mute||Date.now()<propio)return;var st=window.__navPartyState();if(!st.has)return;' +
     'if(m.paused&&!st.paused){mute=Date.now()+' + ECHO_MS + ';doPause()}' +
     'else if(!m.paused&&st.paused){mute=Date.now()+' + ECHO_MS + ';doPlay()}' +
     'if(typeof m.time==="number"&&Math.abs(st.time-m.time)>' + DRIFT + '){mute=Date.now()+' + ECHO_MS + ';doSeek(m.time)}};' +
@@ -147,16 +153,19 @@
     'while(fsBox.children.length>4)fsBox.firstChild.remove();setTimeout(function(){l.remove()},6000);return true};' +
     'document.addEventListener("fullscreenchange",function(){if(!document.fullscreenElement&&fsBox){fsBox.remove();fsBox=null}});' +
     'var wired=null,last={k:"",at:0};' +
+    'function manda(kind){last={k:kind,at:Date.now()};console.log("NAVPARTY|"+JSON.stringify({kind:kind,time:(vid()||{currentTime:0}).currentTime}))}' +
     'function emit(kind){return function(){if(Date.now()<mute&&Date.now()-gesto>400)return;' +
     'if(isYt&&ytAnuncio())return;' + // los play/pause del anuncio no son tuyos: no difundir
-    'var now=Date.now();if(last.k===kind&&now-last.at<1200)return;last={k:kind,at:now};' + // dedup de eventos repetidos (stalls del player)
-    'console.log("NAVPARTY|"+JSON.stringify({kind:kind,time:(vid()||{currentTime:0}).currentTime}))}}' +
+    'var now=Date.now();propio=now+' + MIO_MS + ';' +
+    // Eventos repetidos (stalls del player): uno. Pero varios saltos seguidos (la flecha
+    // del teclado, arrastrar la barra) son tuyos: se manda también dónde has acabado.
+    'if(last.k===kind&&now-last.at<1200){if(kind==="seek"&&!cola)cola=setTimeout(function(){cola=0;manda("seek")},1200-(now-last.at));return}manda(kind)}}' +
     // "seeking" y no "seeked": es inmediato (los saltos remotos caen SIEMPRE dentro
     // del mute, sin eco aunque el buffering DRM tarde) y Crunchyroll no dispara
     // "seeked" de forma fiable en saltos programáticos.
     'function wire(){var v=vid();if(!v||v===wired)return;wired=v;v.addEventListener("play",emit("play"));v.addEventListener("pause",emit("pause"));v.addEventListener("seeking",emit("seek"))}' +
     'var iv=setInterval(wire,1500);wire();' +
-    'window.__navPartyStop=function(){clearInterval(iv);wired=null;window.__navPartyAgent=0;if(fsBox){fsBox.remove();fsBox=null}};' +
+    'window.__navPartyStop=function(){clearInterval(iv);clearTimeout(cola);wired=null;window.__navPartyAgent=0;if(fsBox){fsBox.remove();fsBox=null}};' +
     '})();';
 
   /* ---------- Estilos (panel propio acoplado; tokens del core con fallback) ---------- */

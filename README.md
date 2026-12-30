@@ -33,7 +33,7 @@ Naviris es un navegador para Windows hecho sobre Chromium. Trae dentro lo que en
 
 **Rat Tool.** Detecta el video de la página y lo baja en MP4, o solo el audio en MP3, con la calidad que elijas. Funciona con YouTube, Instagram, X, TikTok (sin marca de agua), Twitch y más. La primera vez que lo abres baja yt-dlp, ffmpeg y Deno, que es lo que usa por dentro.
 
-**Watch Party.** Comparte un código y la reproducción queda sincronizada para todos, también al cambiar de capítulo, con un chat al lado. Va con Crunchyroll, Netflix, Disney+, YouTube y MOOVIN, y cada quien entra con su propia cuenta.
+**Watch Party.** Comparte un código y la reproducción queda sincronizada para todos, también al cambiar de capítulo, con un chat al lado. Va con Crunchyroll, Netflix, Disney+, HBO Max, YouTube y MOOVIN, y cada quien entra con su propia cuenta.
 
 **Espacios protegidos.** Cada espacio agrupa sus pestañas, su historial y sus marcadores. Si le pones un código, además tiene su propia sesión, que sigue separada al cerrar Naviris o reiniciar el equipo.
 
